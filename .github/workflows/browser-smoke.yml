@@ -2,9 +2,13 @@ name: Hyperfootball Browser Smoke
 
 on:
   push:
-    branches: [main, pm/phase1-browser-smoke]
+    branches: [main]
   pull_request:
   workflow_dispatch:
+
+concurrency:
+  group: browser-smoke-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   webgl-playtest:
@@ -33,6 +37,7 @@ jobs:
           cat /tmp/hyperfootball-browser.log
           exit 1
       - name: Exercise WebGL game, controls and training
+        timeout-minutes: 4
         run: node scripts/browser-smoke.mjs
       - name: Upload screenshots and diagnostics
         if: always()
