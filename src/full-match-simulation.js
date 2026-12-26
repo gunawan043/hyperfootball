@@ -1,6 +1,7 @@
 import { FULL_FIELD, demoFullMatchSetup, fullFormationPosition, canOccupyFullSlot } from './full-match-formations.js';
 import { checkOffside, evaluateTackle, applyCard, checkSubstitution,
-  keeperInsideOwnPenaltyArea, goalkeeperEightSecondCorner } from './full-match-rules.js';
+  keeperInsideOwnPenaltyArea, goalkeeperEightSecondCorner,
+  shouldPlayAdvantage } from './full-match-rules.js';
 
 /**
  * E2 opt-in 11v11 match laboratory, not a replacement for 5v5 MatchSimulation.
@@ -104,7 +105,7 @@ export class FullMatchSimulation {
       ...(this.localMultiplayer?{awayControlledId:null,playerMode:'local'}:{}),
       restart:null,offsidePending:null,restartOrigin:null,
       // Open-play keeper possession only: goal kicks are taken with the foot.
-      keeperControl:null,
+      keeperControl:null,advantage:null,
       substitutions:{home:0,away:0},windows:{home:0,away:0},
       stats:{home:{passes:0,shots:0,fouls:0,yellows:0,reds:0,offsides:0},
         away:{passes:0,shots:0,fouls:0,yellows:0,reds:0,offsides:0}},
@@ -146,6 +147,7 @@ export class FullMatchSimulation {
     this.state.offsidePending=null;
     this.state.restartOrigin=null;
     this.state.keeperControl=null;
+    this.state.advantage=null;
     this._goalKickRelease=0;
     this._kickLock=.28;
     const homeAttacker=this._outfield('home').find(p=>p.slot==='ST')||this._outfield('home').at(-1);
@@ -202,6 +204,17 @@ export class FullMatchSimulation {
     return true;
   }
   _stop(type,side,spot,text) {
+    // If the attacking team had no benefit from a recent non-card foul
+    // and the other team would get the restart, recall the ORIGINAL foul.
+    // A GOAL always stands; a new penalty/foul benefiting the victim side
+    // is also more useful than the earlier free kick.
+    const pending=this.state.advantage;
+    if(pending && type!=='kickoff' && side!==pending.side){
+      type='direct-free-kick';side=pending.side;
+      spot=pending.spot;
+      text='Advantage recalled: direct free kick for '+pending.side;
+    }
+    this.state.advantage=null;
     this.state.phase='stoppage';
     this.state.restart={type,side,spot:{x:spot.x,z:spot.z}};
     this.state.ball.owner=null;
@@ -343,11 +356,21 @@ export class FullMatchSimulation {
     this.state.ball.vz=dz/mag*27;
     this.state.ball.lastTouched=player.id;
     this.state.offsidePending=null;this._passCandidate=null;
+    // A useful shot completes the advantage even if the keeper saves it.
+    this.state.advantage=null;
     this.state.restartOrigin=null;this.state.keeperControl=null;this._goalKickRelease=0;
     this._kickLock=.25;this._aiClock=0;
     this.state.stats[player.team].shots++;
     this._event('shot',player.name+' shoots!');
     return true;
+  }
+  _reviewAdvantagePossession(){
+    const pending=this.state.advantage;
+    if(!pending||this.state.phase!=='playing'||!this.state.ball.owner)return;
+    const current=this._actor(this.state.ball.owner);
+    if(current?.team && current.team!==pending.side)
+      this._stop('direct-free-kick',pending.side,pending.spot,
+        'Advantage recalled after losing possession');
   }
   _tackle(player){
     if(!player)return;
@@ -382,6 +405,19 @@ export class FullMatchSimulation {
         }
         this._event('card',result.card+' for '+player.name,{playerId:player.id});
       }
+      if(!this.state.advantage && shouldPlayAdvantage({
+        decision:result,victim:owner,ballOwnerId:this.state.ball.owner,
+        direction:dirFor(owner.team,this.state.period),field:FULL_FIELD,
+      })){
+        // Offence and foul statistic stand, but no whistle while the
+        // non-offending team keeps the ball in a promising attacking area.
+        this.state.advantage={
+          side:owner.team,offenderId:player.id,
+          spot:{x:result.spot.x,z:result.spot.z},remaining:2.5,
+        };
+        this._event('advantage','Play on: advantage to '+owner.team);
+        return;
+      }
       const mark=result.type==='penalty'
         ? {x:0,z:dirFor(owner.team,this.state.period)*(FULL_FIELD.length/2-11)}
         : result.spot;
@@ -399,6 +435,7 @@ export class FullMatchSimulation {
       this._goalKickRelease=0;
       this._kickLock=.13;
       this._event('tackle',player.name+' wins possession');
+      this._reviewAdvantagePossession();
     }
   }
   _claimBall(){
@@ -433,6 +470,7 @@ export class FullMatchSimulation {
     // Human possession follows the selected receiver, not an AI controller.
     if(claim.role!=='keeper'&&(claim.team==='home'||this.localMultiplayer))
       this._setSelected(claim.team,claim.id);
+    this._reviewAdvantagePossession();
   }
   _ball(dt){
     const ball=this.state.ball;
@@ -483,6 +521,14 @@ export class FullMatchSimulation {
     state.minute=Math.floor(state.elapsed/this.duration*90);
     state.match.remaining=Math.max(0,this.duration-state.elapsed);
     const home=orders.home, away=orders.away;
+    if(state.advantage){
+      state.advantage.remaining=Math.max(0,state.advantage.remaining-dt);
+      if(state.advantage.remaining<=EPS){
+        const side=state.advantage.side;
+        state.advantage=null;
+        this._event('advantage-realised','Advantage realised by '+side);
+      }
+    }
     if(home.switchPressed)this._switch('home');
     if(this.localMultiplayer&&away.switchPressed)this._switch('away');
     this._manual(this._selected('home'),home,dt);
