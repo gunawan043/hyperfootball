@@ -651,17 +651,26 @@ function updateReplayHUD() {
 }
 
 function readInput() {
-  const screenX = (pressed.has('KeyD') || pressed.has('ArrowRight') ? 1 : 0) - (pressed.has('KeyA') || pressed.has('ArrowLeft') ? 1 : 0) + touchMove.x;
-  const screenY = (pressed.has('KeyW') || pressed.has('ArrowUp') ? 1 : 0) - (pressed.has('KeyS') || pressed.has('ArrowDown') ? 1 : 0) - touchMove.y;
-  const move = view.movement(screenX, screenY);
+  const local = selectedMode === 'match' && matchPlayerMode === 'local';
+  const axes = readKeyboardAxes(pressed, local);
+  const move = view.movement(axes.home.x + touchMove.x, axes.home.y - touchMove.y);
+  const awayMove = axes.away ? view.movement(axes.away.x, axes.away.y) : null;
   return {
     ...move,
-    sprint: pressed.has('ShiftLeft') || pressed.has('ShiftRight') || touchSprint,
-    closeControl: pressed.has('KeyE') || touchClose,
+    sprint: axes.home.sprint || touchSprint,
+    closeControl: axes.home.closeControl || touchClose,
     shootHeld: keyboardShot || touchShot,
-    // Left/right movement adjusts the assisted target inside the goal mouth.
+    // Player One keeps the legacy assisted shot aim and touch controls.
     aimX: (keyboardShot || touchShot || edges.shootReleased) ? move.moveX * 0.8 : 0,
     ...edges,
+    ...(awayMove ? { away: {
+      ...awayMove,
+      sprint: axes.away.sprint,
+      closeControl: axes.away.closeControl,
+      shootHeld: awayKeyboardShot,
+      aimX: (awayKeyboardShot || awayEdges.shootReleased) ? awayMove.moveX * 0.8 : 0,
+      ...awayEdges,
+    } } : {}),
   };
 }
 
@@ -806,12 +815,14 @@ function drawRadar(state) {
   for (const player of state.players) {
     const px = x(Math.max(-halfWidth, Math.min(halfWidth, player.x)));
     const py = y(Math.max(minZ, Math.min(maxZ, player.z)));
-    if (player.id === state.controlledId) {
+    if (player.id === state.controlledId || (state.playerMode === 'local' && player.id === state.awayControlledId)) {
       radar.beginPath(); radar.arc(px, py, 10, 0, Math.PI * 2);
       radar.strokeStyle = '#dcf777'; radar.lineWidth = 1.5; radar.stroke();
     }
     radar.beginPath(); radar.arc(px, py, player.role === 'keeper' ? 5.5 : 6, 0, Math.PI * 2);
-    radar.fillStyle = player.team === 'home' ? player.id === state.controlledId ? '#dcf777' : player.role === 'keeper' ? '#f1c270' : '#a4d7ee' : player.role === 'keeper' ? '#dcb0f3' : '#f5917c';
+    radar.fillStyle = player.id === state.awayControlledId ? '#ffe19c'
+      : player.team === 'home' ? player.id === state.controlledId ? '#dcf777' : player.role === 'keeper' ? '#f1c270' : '#a4d7ee'
+        : player.role === 'keeper' ? '#dcb0f3' : '#f5917c';
     radar.fill();
   }
   radar.beginPath(); radar.arc(x(Math.max(-halfWidth, Math.min(halfWidth, state.ball.x))), y(Math.max(minZ, Math.min(maxZ, state.ball.z))), 3.7, 0, Math.PI * 2);
@@ -867,6 +878,12 @@ function onKeyDown(event) {
   if (event.code === 'KeyQ') edges.switchPressed = true;
   if (event.code === 'KeyF' && selectedMode === 'match') edges.tacklePressed = true;
   if (event.code === 'Space' || event.code === 'KeyK') keyboardShot = true;
+  if (selectedMode === 'match' && matchPlayerMode === 'local') {
+    if (event.code === 'KeyU') awayEdges.passPressed = true;
+    if (event.code === 'KeyO') awayEdges.switchPressed = true;
+    if (event.code === 'KeyP') awayEdges.tacklePressed = true;
+    if (event.code === 'KeyI') awayKeyboardShot = true;
+  }
 }
 
 function onKeyUp(event) {
@@ -875,6 +892,11 @@ function onKeyUp(event) {
     const stillHeld = pressed.has('Space') || pressed.has('KeyK');
     if (keyboardShot && !stillHeld && simulation.state.phase === 'playing' && !activeModal) edges.shootReleased = true;
     keyboardShot = stillHeld;
+  }
+  if (event.code === 'KeyI') {
+    if (awayKeyboardShot && selectedMode === 'match' && matchPlayerMode === 'local'
+      && simulation.state.phase === 'playing' && !activeModal) awayEdges.shootReleased = true;
+    awayKeyboardShot = false;
   }
 }
 
@@ -1005,6 +1027,7 @@ $('retry-button').addEventListener('click', () => window.location.reload());
 for (const button of document.querySelectorAll('[data-close]')) button.addEventListener('click', () => closeModal());
 for (const button of document.querySelectorAll('[data-scenario]')) button.addEventListener('click', () => chooseScenario(button.dataset.scenario));
 for (const button of document.querySelectorAll('[data-mode]')) button.addEventListener('click', () => chooseMode(button.dataset.mode));
+for (const button of document.querySelectorAll('[data-player-mode]')) button.addEventListener('click', () => choosePlayerMode(button.dataset.playerMode));
 $('difficulty').value = preferences.difficulty;
 $('guides').checked = preferences.guides;
 $('auto-replay').checked = preferences.autoReplay;
@@ -1065,6 +1088,7 @@ try {
       if (started && !activeModal && !session.playback) {
         session.step(fixedStep, readInput());
         edges.passPressed = edges.switchPressed = edges.shootReleased = edges.tacklePressed = false;
+        awayEdges.passPressed = awayEdges.switchPressed = awayEdges.shootReleased = awayEdges.tacklePressed = false;
       }
       accumulator -= fixedStep;
     }
