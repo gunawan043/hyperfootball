@@ -1,5 +1,5 @@
 import { chromium } from 'playwright';
-import { createDemoCatalog } from '../src/roster.js';
+import { createDemoCatalog, parseRosterImport } from '../src/roster.js';
 import { mkdir, writeFile } from 'node:fs/promises';
 
 const out = new URL('../browser-artifacts/', import.meta.url);
@@ -66,10 +66,45 @@ try {
   await verifyMenuActions('single');
   await screenshot('01-menu.png');
 
+  // Phase B: the compact console MUST use the validated Worker data endpoint,
+  // not require navigating to the dense legacy import/editor screen first.
+  const sourceFixture = parseRosterImport({
+    get: 'players/squads', errors: [], results: 1, paging: { current: 1, total: 1 },
+    response: [{
+      team: {id: 9001, name:'Browser API Club'},
+      players:['Goalkeeper','Defender','Midfielder','Midfielder','Attacker','Attacker']
+        .map((position, index) => ({
+          id:900100+index, name:'Verified Player '+index,
+          number:index+1,position,age:25,
+        })),
+    }],
+  }, { now: '2026-12-26T00:00:00.000Z' });
+  const sourceRoute = route => route.fulfill({
+    status:200,
+    contentType:'application/json',
+    body:JSON.stringify({ status:'ready', catalog:sourceFixture, message:'API source available', refreshIntervalDays:7 }),
+  });
+  await page.route('**/api/squads', sourceRoute);
   // B0.2: select positions from the pitch, substitute from the bench and
   // exchange outfield players without changing the five-slot match contract.
   await page.locator('#fc-nav-squad').click();
   await page.waitForFunction(() => !document.querySelector('#squad-modal')?.classList.contains('hidden'));
+  await page.waitForFunction(() => document.querySelector('.fc-source-badge')?.dataset.status === 'ready', null, {timeout:15000});
+  check((await page.locator('.fc-source-badge').innerText()).includes('1 KLUB'),
+    'Compact FC management must identify the actual imported API club count');
+  check(await page.locator('.fc-club-select[data-side="home"] option[value="api-football:team:9001"]').count() === 1,
+    'Source-backed club must become selectable without opening Advanced settings');
+  const demoChoice = await page.locator('.fc-club-select[data-side="home"]').inputValue();
+  await page.locator('.fc-club-select[data-side="home"]').selectOption('api-football:team:9001');
+  check(await page.locator('.fc-player[data-side="home"]').count() === 5
+    && (await page.locator('.fc-player-rating').allTextContents()).every(text => text === '—'),
+    'Real players show position-based starters but must never invent official FIFA ratings');
+  await page.locator('.fc-club-select[data-side="home"]').selectOption(demoChoice);
+  await page.unroute('**/api/squads', sourceRoute);
+  await page.locator('.fc-source-badge').click();
+  await page.waitForFunction(() => document.querySelector('.fc-source-badge')?.dataset.status === 'unavailable', null, {timeout:15000});
+  check(await page.locator('.fc-club-select[data-side="home"] option[value="api-football:team:9001"]').count() === 1,
+    'Transient API outage must keep already loaded roster choices intact');
   check(await page.locator('.fc-tabs .fc-tab').count() === 3
     && await page.locator('.fc-tab.active').innerText() === 'SQUAD',
     'Simplified console UI must expose exactly Squad, Tactics and Assignments tabs');

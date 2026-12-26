@@ -6,6 +6,7 @@ import { formationBoard } from './formation-board.js';
 import { FORMATION_IDS, resolveFormation } from './formation-presets.js';
 import { eligibleForPosition } from './formation-lineup.js';
 import { createSquadUI as createAdvancedSquadUI } from './squad-ui.js';
+import { fetchRosterSource } from './roster-source-client.js';
 
 /*
  * A compact, original Team Management interface informed by FC 26's layout:
@@ -88,6 +89,10 @@ export function createSquadUI({ container, onApply, onClose }) {
   let open = false;
   let advancedActive = false;
   let notice = '';
+  let source = { status: 'loading', message: 'Memeriksa data skuad…', importedClubs: 0 };
+  let sourceController = null;
+  let sourceTimeout = null;
+  let sourceRequest = 0;
   const selectedSlot = { home: null, away: null };
   const chosenBench = { home: null, away: null };
 
@@ -99,6 +104,73 @@ export function createSquadUI({ container, onApply, onClose }) {
     const node = container.querySelector('.fc-notice');
     if (node) node.textContent = notice;
   }
+  function sourceBadge() {
+    const text = source.status === 'ready' ? 'API TERSEDIA · ' + source.importedClubs + ' KLUB'
+      : source.status === 'partial' ? 'DATA SEBAGIAN'
+        : source.status === 'loading' ? 'MEMERIKSA DATA'
+          : source.status === 'unconfigured' ? 'DATA DEMO' : 'DATA OFFLINE';
+    const node = button(text, 'fc-source-badge', () => refreshSource());
+    node.dataset.status = source.status;
+    node.disabled = source.status === 'loading';
+    node.title = source.message + ' Klik untuk memeriksa sumber lagi.';
+    node.setAttribute('aria-label', text + '. ' + source.message + ' Tekan untuk memeriksa ulang.');
+    return node;
+  }
+
+  function updateSourceBadge() {
+    const node = container.querySelector('.fc-source-badge');
+    if (!node) return;
+    const replacement = sourceBadge();
+    node.replaceWith(replacement);
+  }
+
+  async function refreshSource() {
+    if (!open || advancedActive) return;
+    sourceController?.abort();
+    if (sourceTimeout !== null) clearTimeout(sourceTimeout);
+    const requestId = ++sourceRequest;
+    const controller = new AbortController();
+    sourceController = controller;
+    let timedOut = false;
+    sourceTimeout = setTimeout(() => { timedOut = true; controller.abort(); }, 22000);
+    source = { status: 'loading', message: 'Skuad yang sedang diedit tetap aman.', importedClubs: 0 };
+    updateSourceBadge();
+    try {
+      const result = await fetchRosterSource(catalog, { signal: controller.signal });
+      if (!open || advancedActive || requestId !== sourceRequest) return;
+      if (result.status === 'ready' || result.status === 'partial') {
+        const oldLineups = JSON.stringify([selection.homeLineup, selection.awayLineup]);
+        catalog = result.catalog;
+        repair();
+        source = result;
+        if (oldLineups !== JSON.stringify([selection.homeLineup, selection.awayLineup])) {
+          notice = 'Skuad berubah: periksa pemain inti sebelum menyimpan.';
+        }
+        render();
+      } else {
+        source = result;
+        updateSourceBadge();
+      }
+    } catch (error) {
+      if (!open || advancedActive || requestId !== sourceRequest) return;
+      if (controller.signal.aborted && !timedOut) return;
+      source = {
+        status: 'unavailable', importedClubs: 0,
+        message: timedOut ? 'Sumber belum merespons. Skuad tersimpan tetap aman.'
+          : error?.message === 'Respons sumber skuad melebihi 2 MB.'
+            ? 'Data sumber terlalu besar. Skuad tersimpan tetap aman.'
+            : 'Sumber belum dapat dibuka. Skuad demo dan data tersimpan tetap dapat digunakan.',
+      };
+      updateSourceBadge();
+    } finally {
+      if (requestId === sourceRequest) {
+        clearTimeout(sourceTimeout);
+        sourceTimeout = null;
+        sourceController = null;
+      }
+    }
+  }
+
   function repair() {
     for (const side of SIDES) {
       const chosen = club(side);
@@ -223,10 +295,21 @@ export function createSquadUI({ container, onApply, onClose }) {
     const select = create('select', 'fc-club-select');
     select.setAttribute('aria-label', 'Pilih klub ' + side);
     select.dataset.side = side;
-    for (const row of catalog.clubs) {
-      const opt = create('option', '', row.name);
-      opt.value = row.id;
-      select.append(opt);
+    // Use the supplied provenance, never guess leagues or official ratings.
+    const groups = [
+      ['KLUB API-FOOTBALL', catalog.clubs.filter(row => row.source?.provider === 'api-football')],
+      ['KLUB LOKAL / DEMO', catalog.clubs.filter(row => row.source?.provider !== 'api-football')],
+    ];
+    for (const [label, rows] of groups) {
+      if (!rows.length) continue;
+      const group = create('optgroup');
+      group.label = label;
+      for (const row of rows) {
+        const opt = create('option', '', row.name);
+        opt.value = row.id;
+        group.append(opt);
+      }
+      select.append(group);
     }
     select.value = selection[side + 'ClubId'] || '';
     select.addEventListener('change', event => changeClub(side, event.target.value));
@@ -396,7 +479,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     }
     const closeButton = button('×', 'fc-x', () => onClose());
     closeButton.setAttribute('aria-label', 'Tutup Team Management');
-    top.append(logo, product, nav, closeButton);
+    top.append(logo, product, nav, sourceBadge(), closeButton);
     const main = create('main', 'fc-main');
     const teams = create('div', 'fc-teams');
     teams.append(teamPanel('home'));
@@ -426,6 +509,8 @@ export function createSquadUI({ container, onApply, onClose }) {
     status.setAttribute('role', 'status');
     const actions = create('div', 'fc-footer-actions');
     const advancedButton = button('OPSI LAINNYA', 'fc-action fc-secondary', () => {
+      sourceRequest++;
+      sourceController?.abort();
       advancedActive = true;
       container.className = '';
       advanced.open({ catalog, selection, editorMode });
@@ -440,6 +525,11 @@ export function createSquadUI({ container, onApply, onClose }) {
   }
 
   function clear() {
+    sourceRequest++;
+    sourceController?.abort();
+    sourceController = null;
+    clearTimeout(sourceTimeout);
+    sourceTimeout = null;
     open = false;
     advancedActive = false;
     advanced.close();
@@ -447,6 +537,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     container.removeAttribute('data-editor-mode');
     container.className = '';
     notice = '';
+    source = { status: 'loading', message: 'Memeriksa data skuad…', importedClubs: 0 };
     selectedSlot.home = selectedSlot.away = null;
     chosenBench.home = chosenBench.away = null;
   }
@@ -467,6 +558,7 @@ export function createSquadUI({ container, onApply, onClose }) {
       repair();
       open = true;
       render();
+      refreshSource();
     },
     close: clear,
   };
