@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HYPERFOOTBALL · 11V11 LAB (FASE E)</title>
+<link rel="stylesheet" href="/src/full-match-lab.css">
+</head>
+<body>
+<div class="shell">
+<header class="top">
+  <div class="brand"><span>HF</span> HYPERFOOTBALL <strong>11V11 LAB</strong></div>
+  <a class="home" href="/">← KICK OFF 5V5</a>
+</header>
+<div class="subhead">FASE E · PROTOTIPE 11 LAWAN 11 <span>MEKANIK MASIH EKSPERIMENTAL · TANPA DATA API</span></div>
+<main class="layout">
+  <section class="field-area" aria-label="Pratinjau pertandingan sepak bola 11v11">
+    <div class="scoreboard"><strong id="home-name">DEMO HOME</strong><span id="score">0 — 0</span>
+      <strong id="away-name">DEMO AWAY</strong><span class="clock" id="clock">00'</span></div>
+    <div class="canvas-wrap"><canvas id="field" width="880" height="660" role="img"
+      aria-label="Lapangan top-down 105 kali 68 meter, dengan sebelas pemain tiap tim"></canvas></div>
+    <div class="event" id="event" role="status">Dua tim dengan masing-masing 11 pemain.</div>
+    <div class="controls">
+      <button id="start">MULAI PERTANDINGAN</button>
+      <button id="continue" disabled>LANJUTKAN PERMAINAN</button>
+      <button id="reset">ULANG</button>
+    </div>
+    <div class="keyguide"><span>P1: <strong>W A S D</strong> gerak · <strong>J</strong> umpan ·
+      <strong>K</strong> tembak · <strong>Q</strong> ganti · <strong>F</strong> tekel</span>
+      <span>P2: <strong>← ↑ ↓ →</strong> gerak · <strong>U</strong> umpan ·
+        <strong>I</strong> tembak · <strong>O</strong> ganti · <strong>P</strong> tekel</span></div>
+  </section>
+  <aside class="panel">
+    <h1>PERTANDINGAN 11V11</h1>
+    <p>Eksperimen permainan sepak bola penuh tanpa mengganti mode 5v5 asli. Lapangan 105 × 68 m.</p>
+    <label>FORMASI HOME
+      <select id="home-formation">
+        <option>4-3-3</option><option>4-4-2</option><option>4-2-3-1</option>
+        <option>4-2-2-2</option><option>3-5-2</option>
+      </select>
+    </label>
+    <label>FORMASI AWAY
+      <select id="away-formation">
+        <option>4-3-3</option><option>4-4-2</option><option>4-2-3-1</option>
+        <option>4-2-2-2</option><option>3-5-2</option>
+      </select>
+    </label>
+    <label class="mode-row"><input type="checkbox" id="two-player"> 2 PEMAIN LOKAL, SATU KEYBOARD</label>
+    <div class="divider"></div>
+    <h2>PERGANTIAN PEMAIN</h2>
+    <p class="hint">Hanya saat bola mati atau jeda babak. Maksimal 5 pergantian/3 kesempatan.</p>
+    <label>KELUAR
+      <select id="sub-out"></select>
+    </label>
+    <label>MASUK
+      <select id="sub-in"></select>
+    </label>
+    <button id="substitute" class="secondary">GANTI PEMAIN</button>
+    <div class="divider"></div>
+    <h2>LIGA MINI · OFFLINE</h2>
+    <p class="hint">Contoh kompetisi dua klub orisinal tanpa data/API resmi.</p>
+    <div id="table" role="table" aria-label="Klasemen liga fiktif"></div>
+    <button id="record-result" class="secondary" disabled>CATAT HASIL KE LIGA</button>
+    <button id="clear-season" class="secondary">RESET LIGA</button>
+    <p id="save-status" class="hint" role="status"></p>
+  </aside>
+</main>
+<footer>ENGINE E2: 22 PEMAIN · OFFSIDE · KARTU · PENALTI · PERGANTIAN · 2 BABAK. PROTOTIPE BUKAN ATURAN FIFA LENGKAP.</footer>
+</div>
+<script type="module" src="/src/full-match-lab.js"></script>
+</body>
+</html>
