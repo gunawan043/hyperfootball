@@ -3,9 +3,21 @@ import { readFile, readdir, mkdir, cp, rm } from 'node:fs/promises';
 import { resolve, extname, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const client = resolve(root, '.site-build/client');
+// Revisions identify the exact source baked into this Worker, not the UI label.
+function sourceRevision() {
+  const provided = process.env.HYPERFOOTBALL_REVISION || process.env.GITHUB_SHA;
+  if (provided && /^[0-9a-f]{7,40}$/i.test(provided)) return provided.toLowerCase();
+  try {
+    const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    if (/^[0-9a-f]{40}$/i.test(sha)) return sha.toLowerCase();
+  } catch { /* A source archive may not contain Git history. */ }
+  return 'unknown';
+}
+const buildRevision = sourceRevision();
 await build({ root, configFile: false, build: { outDir: client, emptyOutDir: true } });
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
 const assets = Object.create(null);
@@ -25,7 +37,7 @@ assert.ok(assets['/index.html'], 'The game HTML must be included');
 await rm(resolve(root, 'dist'), { recursive: true, force: true });
 await build({
   root, configFile: false, publicDir: false,
-  plugins: [{ name: 'hyperfootball-worker-assets', resolveId(id) { if (id === 'virtual:hyperfootball-assets') return '\0hyperfootball-assets'; }, load(id) { if (id === '\0hyperfootball-assets') return `export default ${JSON.stringify(assets)};`; } }],
+  plugins: [{ name: 'hyperfootball-worker-assets', resolveId(id) { if (id === 'virtual:hyperfootball-assets') return '\0hyperfootball-assets'; }, load(id) { if (id === '\0hyperfootball-assets') return `export default ${JSON.stringify(assets)}; export const buildRevision = ${JSON.stringify(buildRevision)};`; } }],
   build: { outDir: 'dist/server', emptyOutDir: true, target: 'es2022', minify: false,
     lib: { entry: resolve(root, 'worker/index.js'), formats: ['es'], fileName: () => 'index.js' },
     rollupOptions: { output: { inlineDynamicImports: true } },
