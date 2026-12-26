@@ -216,6 +216,7 @@ export function createSquadUI({ container, onApply, onClose }) {
 
   function selectPosition(side, slot) {
     if (!opened || !LINEUP_SLOTS.includes(slot) || !clubFor(side)) return;
+    activeSide = side;
     selectedSlots[side] = slot;
     const card = teamElements.get(side);
     for (const [code, marker] of card.markers) {
@@ -409,23 +410,30 @@ export function createSquadUI({ container, onApply, onClose }) {
     card.ratingNote.textContent = unrated ? `${unrated} pemain belum dinilai. Tanda — menunjukkan nilai yang belum tersedia; permainan memakai kemampuan dasar.` : 'OVR mengikuti profil pemain. Pilihan posisi di sini menentukan peran dalam susunan 5v5.';
   }
 
-  // FC-style Team Management shows one full-width formation at a time.
-  // Both draft lineups remain intact while browsing home and away.
+  // Both teams remain visible together. The quick navigation only identifies
+  // which team's menus to operate on, never hides the other formation.
   function showSide(side, focus = false) {
     if (!teamElements.has(side)) return;
     activeSide = side;
     for (const key of ['home', 'away']) {
       const card = teamElements.get(key);
-      card.card.hidden = key !== side;
-      const tab = elements.teamTabs?.get(key);
-      if (tab) {
+      card.card.hidden = false;
+      card.card.classList.toggle('squad-focused-team', key === side);
+      const shortcut = elements.teamTabs?.get(key);
+      if (shortcut) {
         const club = clubFor(key);
-        tab.textContent = (key === 'home' ? 'TIM KAMU' : 'LAWAN') + (club ? '  ·  ' + (club.shortName || club.name) : '');
-        tab.setAttribute('aria-selected', String(key === side));
-        tab.tabIndex = key === side ? 0 : -1;
+        shortcut.textContent = (key === 'home' ? 'TIM KAMU' : 'LAWAN')
+          + (club ? ' · ' + (club.shortName || club.name) : '');
+        shortcut.setAttribute('aria-pressed', String(key === side));
+        shortcut.tabIndex = 0;
       }
     }
-    if (focus) elements.teamTabs?.get(side)?.focus({ preventScroll: true });
+    if (focus) {
+      const card = teamElements.get(side).card;
+      card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      elements.teamTabs?.get(side)?.focus({ preventScroll: true });
+    }
+    renderMenu?.();
   }
 
   function renderTeams() {
@@ -577,15 +585,15 @@ export function createSquadUI({ container, onApply, onClose }) {
     const nav = element('div', 'squad-navigation');
     const label = element('span', 'squad-nav-label', 'SQUAD');
     const tabs = element('div', 'squad-team-tabs');
-    tabs.setAttribute('role', 'tablist');
-    tabs.setAttribute('aria-label', 'Pilih tim yang diatur');
+    tabs.setAttribute('role', 'group');
+    tabs.setAttribute('aria-label', 'Navigasi kedua tim - keduanya tetap ditampilkan');
     const teamTabs = new Map();
     for (const side of ['home', 'away']) {
       const tab = button(side === 'home' ? 'TIM KAMU' : 'LAWAN', 'squad-team-tab', () => showSide(side, true));
       tab.id = 'squad-team-tab-' + side;
       tab.dataset.side = side;
-      tab.setAttribute('role', 'tab');
       tab.setAttribute('aria-controls', 'squad-team-panel-' + side);
+      tab.setAttribute('aria-pressed', 'false');
       tabs.append(tab);
       teamTabs.set(side, tab);
     }
@@ -594,7 +602,7 @@ export function createSquadUI({ container, onApply, onClose }) {
       event.preventDefault();
       showSide(activeSide === 'home' ? 'away' : 'home', true);
     });
-    nav.append(label, tabs, element('span', 'squad-nav-format', '5V5  /  FORMATION 1–2–1'));
+    nav.append(label, tabs, element('span', 'squad-nav-format', 'DUA TIM · 5V5  /  FORMATION 1–2–1'));
     header.append(titleBar, nav);
     const scroll = element('div', 'squad-scroll');
     const source = element('section', 'squad-source-status');
@@ -631,7 +639,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     for (const side of ['home', 'away']) {
       const card = element('section', `squad-team squad-team-${side}`);
       card.id = 'squad-team-panel-' + side;
-      card.setAttribute('role', 'tabpanel');
+      card.setAttribute('role', 'region');
       card.setAttribute('aria-labelledby', 'squad-team-tab-' + side);
       const teamHeader = element('div', 'squad-team-heading');
       const label = element('label', 'squad-club-label', SIDE_NAMES[side]);
