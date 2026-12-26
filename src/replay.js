@@ -68,7 +68,9 @@ function interpolateState(before, after, alpha) {
   // Events, ownership, statistics, IDs, and action names change only at their
   // recorded frame. Looking ahead to a future goal must not change the score.
   const result = clone(before);
-  interpolateFields(result, before, after, ['elapsed', 'attemptTime', 'charge'], alpha);
+  // Both humans' shot meters interpolate smoothly in replay; absent awayCharge
+  // in Single Player is skipped by interpolateFields for compatibility.
+  interpolateFields(result, before, after, ['elapsed', 'attemptTime', 'charge', 'awayCharge'], alpha);
   if (before.match && after.match) {
     interpolateFields(result.match, before.match, after.match, ['remaining'], alpha);
   }
