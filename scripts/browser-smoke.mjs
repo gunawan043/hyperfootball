@@ -68,8 +68,37 @@ try {
 
   // B0.2: select positions from the pitch, substitute from the bench and
   // exchange outfield players without changing the five-slot match contract.
-  await page.locator('#squad-button').click();
+  await page.locator('#fc-nav-squad').click();
   await page.waitForFunction(() => !document.querySelector('#squad-modal')?.classList.contains('hidden'));
+  check(await page.locator('.fc-tabs .fc-tab').count() === 3
+    && await page.locator('.fc-tab.active').innerText() === 'SQUAD',
+    'Simplified console UI must expose exactly Squad, Tactics and Assignments tabs');
+  check(await page.locator('.fc-team').count() === 1
+    && await page.locator('.fc-player[data-side="home"]').count() === 5,
+    'Single-player menu must show one team with 5 starters on the pitch');
+  check(await page.locator('.fc-reserve[data-side="home"]').count() >= 4
+    && await page.locator('.fc-reserve[data-side="away"]').count() === 0,
+    'FC-inspired menu must keep reserves separate from all five pitch starters');
+  const compactPitch = await page.locator('.fc-pitch').first().boundingBox();
+  const compactBench = await page.locator('.fc-bench').first().boundingBox();
+  check(Boolean(compactPitch && compactBench) && compactBench.y >= compactPitch.y + compactPitch.height - 3,
+    'Bench should be below the pitch in FC-style layout');
+  await screenshot('01-new-console-solo-1366x768.png', { fallbackSelector: '#squad-modal' });
+  await page.locator('.fc-tab[data-tab="tactics"]').click();
+  check(await page.locator('.fc-option-tile').count() >= 6,
+    'Tactics tab should show compact styles and formation choices');
+  await page.locator('.fc-tab[data-tab="assignments"]').click();
+  check(await page.locator('.fc-assign-select').count() === 3,
+    'Assignments must have only captain and two available set-piece choices');
+  await page.locator('.fc-tab[data-tab="squad"]').click();
+  const firstField = page.locator('.fc-player[data-side="home"][data-slot="ST"]');
+  await firstField.click();
+  check(await firstField.getAttribute('aria-pressed') === 'true',
+    'Pitch starter selection did not work');
+  await firstField.click();
+  await page.locator('.fc-footer-actions .fc-secondary').first().click();
+  check(await page.locator('.squad-team-home').isVisible(),
+    'Optional advanced editor must remain accessible without cluttering the default UI');
   const compositor = await page.evaluate(() => ({
     editor: document.body.classList.contains('is-managing-squad'),
     canvas: getComputedStyle(document.querySelector('#game')).visibility,
@@ -129,8 +158,14 @@ try {
     'Welcome must show the two-player keyboard contract and second human team');
   await verifyMenuActions('local');
   await screenshot('01-local-menu.png');
-  await page.locator('#squad-button').click();
+  await page.locator('#fc-nav-squad').click();
   await page.waitForFunction(() => !document.querySelector('#squad-modal')?.classList.contains('hidden'));
+  check(await page.locator('.fc-team').count() === 2
+    && await page.locator('.fc-player').count() === 10
+    && await page.locator('.fc-bench').count() === 2,
+    'Local 2P must display both compact FC-style squads with separate reserves');
+  await screenshot('01-new-console-local-1366x768.png', { fallbackSelector: '#squad-modal' });
+  await page.locator('.fc-footer-actions .fc-secondary').first().click();
   check(await page.locator('#squad-content').getAttribute('data-editor-mode') === 'local',
     'Playable multiplayer must directly select the two-team editor layout');
   check(await home.isVisible() && await away.isVisible()
