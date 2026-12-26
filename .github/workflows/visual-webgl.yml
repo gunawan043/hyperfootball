@@ -1,0 +1,54 @@
+name: VISUAL-01 WebGL diagnostic
+
+on:
+  pull_request:
+    paths:
+      - 'src/footballer.js'
+      - 'src/player-motion.js'
+      - 'src/player-materials.js'
+      - 'src/visual-benchmark.js'
+      - 'visual-benchmark.html'
+      - 'scripts/visual-browser-check.mjs'
+      - '.github/workflows/visual-webgl.yml'
+  workflow_dispatch:
+
+jobs:
+  visual-webgl:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Run complete repository tests
+        run: npm test
+      - name: Build production application
+        run: npm run build
+      - name: Install isolated browser test dependencies
+        run: |
+          npm install --no-save --package-lock=false playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Launch Vite diagnostic server
+        run: |
+          npm run dev -- --port 4173 --strictPort > /tmp/hyperfootball-visual-vite.log 2>&1 &
+          echo $! > /tmp/hyperfootball-visual-vite.pid
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:4173/visual-benchmark.html > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/hyperfootball-visual-vite.log
+          exit 1
+      - name: Render actual athletes and collect WebGL evidence
+        run: node scripts/visual-browser-check.mjs
+      - name: Upload screenshots, renderer details, and measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-01-webgl-evidence
+          path: visual-artifacts/
+          if-no-files-found: warn
