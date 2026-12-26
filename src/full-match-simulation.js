@@ -155,6 +155,13 @@ export class FullMatchSimulation {
     if(this.state.phase!=='stoppage'||!this.state.restart)return false;
     const restart=this.state.restart;
     const side=restart.side,spot=restart.spot;
+    if(restart.type==='kickoff') {
+      this._prepareKickoff(side);
+      this.state.phase='playing';
+      this._openWindow={home:false,away:false};
+      this._event('restart','Kickoff for '+side);
+      return true;
+    }
     const taker=restart.type==='goal-kick'?this._team(side).find(p=>p.role==='keeper'):
       this._outfield(side).reduce((a,b)=>
         !a||distance(b,spot)<distance(a,spot)?b:a,null);
@@ -318,7 +325,10 @@ export class FullMatchSimulation {
         }
         this._event('card',result.card+' for '+player.name,{playerId:player.id});
       }
-      this._stop(result.type,owner.team,result.spot,
+      const mark=result.type==='penalty'
+        ? {x:0,z:dirFor(owner.team,this.state.period)*(FULL_FIELD.length/2-11)}
+        : result.spot;
+      this._stop(result.type,owner.team,mark,
         result.type+' awarded to '+owner.team);
       return;
     }
@@ -442,8 +452,10 @@ export class FullMatchSimulation {
     this._accumulator+=Math.min(dt,.1);
     while(this._accumulator+EPS>=STEP&&this.state.phase==='playing'){
       this._accumulator-=STEP;
-      const tick={home:{...orders.home,...this._edges.home},
-        away:{...orders.away,...this._edges.away}};
+      const edgesFor=side=>Object.fromEntries(pressKeys.map(key=>
+        [key,Boolean(this._edges[side][key])]));
+      const tick={home:{...orders.home,...edgesFor('home')},
+        away:{...orders.away,...edgesFor('away')}};
       this._tick(STEP,tick);
       this._edges={home:{},away:{}};
     }
