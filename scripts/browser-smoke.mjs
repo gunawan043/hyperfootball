@@ -183,11 +183,27 @@ try {
   await page.locator('.squad-tactic-option[data-side="away"][data-style="defensive"]').click();
   check(await page.locator('.squad-tactic-option[data-side="home"][data-style="attacking"]').getAttribute('aria-pressed') === 'true',
     'Home attacking style was not selected');
+  check(await page.locator('.squad-instruction-select').count() === 16,
+    'Each team must offer attack/defense instructions for four outfield slots');
+  await page.locator('.squad-instruction-select[data-side="home"][data-slot="CB"][data-phase="attack"]').selectOption('forward');
+  await page.locator('.squad-instruction-select[data-side="home"][data-slot="CB"][data-phase="defense"]').selectOption('hold');
+  await page.locator('.squad-instruction-select[data-side="away"][data-slot="RM"][data-phase="defense"]').selectOption('press');
+  check(await page.locator('.squad-instruction-select[data-side="home"][data-slot="CB"][data-phase="attack"]').inputValue() === 'forward',
+    'Position-specific attacking instruction did not persist');
 
   await page.locator('.squad-mode-option[data-menu="roles"]').click();
   await page.locator('.squad-role-team').first().locator('.squad-role-option').nth(1).click();
   check(await home.locator('.squad-captain-badge').count() === 1,
     'Captain selection should mark exactly one on-pitch player');
+  check(await page.locator('.squad-setpiece-select').count() === 4,
+    'Both teams must have real corner and kick-in taker controls');
+  const chosenHomeCorner = await page.locator('#squad-home-lm').inputValue();
+  const chosenHomeKickin = await page.locator('#squad-home-rm').inputValue();
+  await page.locator('.squad-setpiece-select[data-side="home"][data-kind="CornerTakerId"]').selectOption(chosenHomeCorner);
+  await page.locator('.squad-setpiece-select[data-side="home"][data-kind="KickinTakerId"]').selectOption(chosenHomeKickin);
+  check(await page.locator('.squad-setpiece-select[data-side="home"][data-kind="CornerTakerId"]').inputValue() === chosenHomeCorner,
+    'Assigned corner taker did not remain selected');
+  await screenshot('02-instructions-and-roles.png');
   await page.locator('.squad-mode-option[data-menu="players"]').click();
   check(await page.locator('.squad-profile-team').count() === 2,
     'Player details must cover both teams');
@@ -206,6 +222,9 @@ try {
   check(await home.locator('.squad-candidate[data-kind="field"]').count() === 0
     && await away.locator('.squad-candidate[data-kind="field"]').count() === 0,
     'Right-hand panels must contain substitutes, not duplicated field players');
+  check(await home.locator('.squad-focus-card').count() === 0
+    && await away.locator('.squad-focus-card').count() === 0,
+    'Starter details must not be duplicated inside either right-hand bench panel');
   check(await home.locator('.squad-candidate[data-kind="bench"]').count() >= 4,
     'Bench should display non-selected players before a slot is chosen');
   const benchFits = await home.locator('.squad-candidate[data-kind="bench"]').last().evaluate(node => {
