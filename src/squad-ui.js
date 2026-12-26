@@ -3,6 +3,7 @@ import {
   createDefaultLineup, validateLineup, createMatchSetup,
 } from './roster.js';
 import { formationBoard } from './formation-board.js';
+import { gamepadEdges, nextManagementMenu } from './management-gamepad.js';
 import { clubFacets, discoverClubs, describeClubCategory } from './club-discovery.js';
 import { resolveFormation, FORMATION_IDS, isFormation } from './formation-presets.js';
 import { eligibleForPosition, editLineupPosition } from './formation-lineup.js';
@@ -74,6 +75,9 @@ export function createSquadUI({ container, onApply, onClose }) {
   const pendingBench = { home: null, away: null };
   let activeSide = 'home';
   let activeMenu = 'lineup';
+  let padFrame = null;
+  let lastPadButtons = [];
+  let padStatus = false;
   const clubQueries = { home: '', away: '' };
   const clubFilters = { home: {country:'',league:''}, away: {country:'',league:''} };
 
@@ -83,6 +87,9 @@ export function createSquadUI({ container, onApply, onClose }) {
 
   function close() {
     opened = false;
+    if (padFrame !== null) cancelAnimationFrame(padFrame);
+    padFrame = null;
+    lastPadButtons = [];
     generation++;
     requestNumber++;
     controller?.abort();
@@ -523,6 +530,66 @@ export function createSquadUI({ container, onApply, onClose }) {
     activeMenu = name;
     renderMenu();
     if (name === 'clubs') elements.menuContext?.querySelector('input')?.focus({ preventScroll: true });
+  }
+
+  // Poll only while Team Management is open. Inputs are edge-triggered, so
+  // holding a shoulder or Cross cannot cause repeated substitutions.
+  function pollManagementPad() {
+    if (!opened) return;
+    try {
+      const pads = navigator.getGamepads?.() || [];
+      const pad = Array.from(pads).find(item => item?.connected && item.mapping === 'standard');
+      if (pad) {
+        const { pressed, actions } = gamepadEdges(pad.buttons, lastPadButtons);
+        lastPadButtons = pressed;
+        if (!padStatus) {
+          padStatus = true;
+          elements.padHint?.classList.add('connected');
+          if (elements.padHint) elements.padHint.textContent = 'CONTROLLER TERHUBUNG';
+          elements.padShortcuts?.classList.add('visible');
+        }
+        for (const action of actions) {
+          if (action === 'nextMenu' || action === 'previousMenu') {
+            const next = nextManagementMenu(activeMenu, action === 'nextMenu' ? 1 : -1, MENU_ITEMS.map(item => item[0]));
+            setMenu(next);
+            elements.modeButtons?.get(next)?.focus({ preventScroll: true });
+          } else if (action === 'back') {
+            if (activeMenu !== 'lineup') setMenu('lineup');
+            else requestClose();
+          } else if (action === 'select') {
+            const focused = container.contains(document.activeElement) ? document.activeElement : null;
+            if (focused?.matches('button:not(:disabled)')) focused.click();
+            else {
+              setMenu('lineup');
+              teamElements.get(activeSide)?.board?.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
+            }
+          } else if (action === 'left' || action === 'right') {
+            showSide(action === 'left' ? 'home' : 'away', false);
+            const side = action === 'left' ? 'home' : 'away';
+            teamElements.get(side)?.board?.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
+          } else if (action === 'up' || action === 'down') {
+            const candidates = [...(teamElements.get(activeSide)?.board?.querySelectorAll('button:not(:disabled)') || []),
+              ...(teamElements.get(activeSide)?.reserves?.querySelectorAll('button:not(:disabled)') || [])];
+            if (candidates.length) {
+              const current = candidates.indexOf(document.activeElement);
+              const next = current < 0 ? 0 : (current + (action === 'down' ? 1 : -1) + candidates.length) % candidates.length;
+              candidates[next].focus({ preventScroll: true });
+            }
+          }
+          if (!opened) break;
+        }
+      } else {
+        lastPadButtons = [];
+        padStatus = false;
+        elements.padHint?.classList.remove('connected');
+        if (elements.padHint) elements.padHint.textContent = 'KEYBOARD / MOUSE';
+        elements.padShortcuts?.classList.remove('visible');
+      }
+    } catch {
+      // The browser may deny the Gamepad API; keyboard and pointer still work.
+      lastPadButtons = [];
+    }
+    if (opened) padFrame = requestAnimationFrame(pollManagementPad);
   }
 
   function resetTeamLineup(side) {
@@ -1040,6 +1107,32 @@ export function createSquadUI({ container, onApply, onClose }) {
     }
   }
 
+  // Keyboard remains the primary PC input: arrow keys move focus without
+  // changing the lineup. Enter/Space activates the focused player normally.
+  // All field-to-field swaps still happen ONLY between pitch markers.
+  function movePlayerFocus(target, key) {
+    const team = target.closest?.('.squad-team');
+    const pitch = target.matches?.('.squad-pitch-player');
+    const bench = target.matches?.('.squad-candidate');
+    if (!team || (!pitch && !bench)) return false;
+    const peers = [...team.querySelectorAll(pitch
+      ? '.squad-pitch-player:not(:disabled)' : '.squad-candidate:not(:disabled)')];
+    const index = peers.indexOf(target);
+    if (index < 0) return false;
+    let next = null;
+    if (key === 'arrowup' || key === 'arrowdown') {
+      next = peers[(index + (key === 'arrowdown' ? 1 : -1) + peers.length) % peers.length];
+    } else if (key === 'arrowright' && pitch) {
+      next = team.querySelector('.squad-candidate:not(:disabled)');
+    } else if (key === 'arrowleft' && bench) {
+      next = team.querySelector('.squad-pitch-player[aria-pressed="true"]')
+        || team.querySelector('.squad-pitch-player:not(:disabled)');
+    }
+    if (!next) return false;
+    next.focus({ preventScroll: true });
+    return true;
+  }
+
   function build() {
     teamElements.clear();
     const header = element('header', 'squad-header');
@@ -1189,9 +1282,18 @@ export function createSquadUI({ container, onApply, onClose }) {
     const footer = element('footer', 'squad-footer');
     const summary = element('p', 'squad-footer-summary');
     const shortcuts = element('div', 'squad-controller-help');
+    const padHint = element('strong', 'squad-pad-status', 'KEYBOARD / MOUSE');
+    const padShortcuts = element('span', 'squad-pad-shortcuts');
+    padShortcuts.append(
+      element('span', '', 'L1 / R1 · MENU'),
+      element('span', '', '✕ · PILIH  ○ · KEMBALI'),
+      element('span', '', 'D-PAD · PEMAIN / TIM'));
     shortcuts.append(
+      padHint,
+      padShortcuts,
       element('span', '', 'Q / E · GANTI TIM'),
       element('span', '', '1–7 · MENU'),
+      element('span', '', 'PANAH · NAVIGASI'),
       element('span', '', 'ENTER · PILIH'),
       element('span', '', 'ESC · KEMBALI'));
     const actions = element('div', 'squad-footer-actions');
@@ -1222,9 +1324,13 @@ export function createSquadUI({ container, onApply, onClose }) {
         const next = (index + (key === 'arrowright' ? 1 : -1) + MENU_ITEMS.length) % MENU_ITEMS.length;
         setMenu(MENU_ITEMS[next][0]);
         elements.modeButtons?.get(activeMenu)?.focus({ preventScroll:true });
+      } else if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)
+        && movePlayerFocus(event.target, key)) {
+        event.preventDefault();
+        event.stopPropagation();
       }
     };
-    elements = { message, validation: validationBox, apply, summary, export: exportButton, import: importButton, remote: source, remoteTitle: sourceTitle, remoteMessage: sourceMessage, refresh, teamTabs, modeButtons, menuContext, utilities };
+    elements = { message, validation: validationBox, apply, summary, export: exportButton, import: importButton, remote: source, remoteTitle: sourceTitle, remoteMessage: sourceMessage, refresh, teamTabs, modeButtons, menuContext, utilities, padHint, padShortcuts };
     renderTeams();
     updateRemote();
   }
@@ -1237,6 +1343,8 @@ export function createSquadUI({ container, onApply, onClose }) {
       repairSelection(copy(initialSelection || {}));
       remote = { state: 'loading', message: 'Skuad yang sedang kamu susun tetap tersedia.' };
       build();
+      padStatus = false;
+      padFrame = requestAnimationFrame(pollManagementPad);
       refreshSource();
     },
     close,

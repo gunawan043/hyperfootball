@@ -1029,13 +1029,20 @@ try {
       accumulator -= fixedStep;
     }
     if (session.playback && !replayUIActive) enterReplayUI();
-    if (session.playback) {
-      const renderState = activeModal ? session.playback.sample() : session.playback.advance(dt);
-      view.update(renderState, dt, { replay: { angle: replayAngle, goalZ: session.lastClip?.metadata.goalZ, subjectId: session.lastClip?.metadata.contactPlayerId || session.lastClip?.metadata.scorerId } });
-      updateReplayHUD();
-    } else {
-      view.update(simulation.state, dt, { menu: !started, inspection });
-      if (started) { updateHUD(dt); showFullTime(); }
+    // Team Management is an opaque, full-screen editor. A live Three.js
+    // render behind it has no user-visible benefit and can starve mouse,
+    // keyboard and Gamepad UI on devices with software or low-end WebGL.
+    // The simulation is already paused while a modal is active; keep the
+    // last rendered stadium frame and resume rendering on modal close.
+    if (activeModal !== 'squad') {
+      if (session.playback) {
+        const renderState = activeModal ? session.playback.sample() : session.playback.advance(dt);
+        view.update(renderState, dt, { replay: { angle: replayAngle, goalZ: session.lastClip?.metadata.goalZ, subjectId: session.lastClip?.metadata.contactPlayerId || session.lastClip?.metadata.scorerId } });
+        updateReplayHUD();
+      } else {
+        view.update(simulation.state, dt, { menu: !started, inspection });
+        if (started) { updateHUD(dt); showFullTime(); }
+      }
     }
     updatePerformance(now, frameGap);
     requestAnimationFrame(frame);

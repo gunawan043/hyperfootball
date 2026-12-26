@@ -1303,3 +1303,56 @@
     min-width: 0; flex: 1 1 0;
   }
 }
+
+
+/* Console-facing interaction layer: original Hyperfootball styling, PS5-like clarity. */
+.modal.squad-modal {
+  width: min(1820px, calc(100vw - 32px));
+  max-height: min(96dvh, 1040px);
+  border: 1px solid rgba(219, 250, 228, .25);
+  border-radius: 12px;
+  box-shadow: 0 35px 100px rgba(0, 7, 14, .8), inset 0 1px rgba(255,255,255,.08);
+  background: radial-gradient(ellipse at 50% -10%, #20414b 0, #0b1923 65%);
+}
+.squad-team {
+  background: linear-gradient(145deg, rgba(24,49,59,.94), rgba(8,23,32,.98));
+  border: 1px solid rgba(213,238,226,.2);
+  box-shadow: 0 15px 35px rgba(0,5,10,.18);
+}
+.squad-focused-team {
+  border-color: rgba(207,248,145,.64);
+  box-shadow: 0 0 0 1px rgba(207,248,145,.15), 0 18px 45px rgba(0,5,10,.25);
+}
+.squad-mode-option, .squad-team-tab, .squad-candidate, .squad-player-marker {
+  transition: background-color .14s ease, border-color .14s ease,
+    box-shadow .14s ease, transform .14s ease;
+}
+.squad-mode-option[aria-pressed="true"] {
+  box-shadow: inset 0 -3px 0 #d8f4a2, 0 4px 22px rgba(172,226,138,.12);
+}
+.squad-modal button:focus-visible {
+  outline: 3px solid #d7fa9a;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgba(9,22,30,.75), 0 0 0 8px rgba(215,250,154,.28);
+}
+.squad-controller-help { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.squad-controller-help > span { white-space: nowrap; }
+.squad-pad-status {
+  display: inline-flex; align-items: center; gap: 7px;
+  color: #b6d0c4; font-size: .69rem; letter-spacing: .08em;
+}
+.squad-pad-status::before {
+  content: ''; width: 7px; height: 7px; border-radius: 50%;
+  background: #7e9294;
+}
+.squad-pad-status.connected { color: #d6f4a9; }
+.squad-pad-status.connected::before { background: #c7f17a; box-shadow: 0 0 10px #b0ef70; }
+@media (prefers-reduced-motion: reduce) {
+  .squad-mode-option, .squad-team-tab, .squad-candidate, .squad-player-marker { transition: none; }
+}
+
+
+/* Keyboard prompts are primary on PC. Only expose PlayStation glyphs when
+   the browser reports a connected standard-layout gamepad. */
+.squad-pad-shortcuts { display: none; }
+.squad-pad-shortcuts.visible { display: inline-flex; flex-wrap: wrap; gap: 8px 14px; }

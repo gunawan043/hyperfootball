@@ -53,6 +53,10 @@ try {
   check(await home.locator('.squad-club-crest').count() === 1
     && await away.locator('.squad-club-crest').count() === 1,
     'Both clubs must show an original crest in the team header');
+  check(await page.locator('.squad-pad-status').innerText() === 'KEYBOARD / MOUSE',
+    'Keyboard and mouse must remain the PC default');
+  check(await page.locator('.squad-pad-shortcuts').isHidden(),
+    'Console-only L1/R1 and symbol shortcuts must be hidden without a controller');
   await screenshot('02-management-open.png');
   check(await page.locator('#squad-team-tab-home').getAttribute('aria-pressed') === 'true',
     'Home shortcut should be initially active');
@@ -78,6 +82,42 @@ try {
   await page.keyboard.press('3');
   check(await page.locator('.squad-mode-option[data-menu="formation"]').getAttribute('aria-pressed') === 'true',
     'Numeric menu shortcut must open formation screen');
+  // Standard Gamepad API smoke: shoulder tab cycling and Circle back.
+  await page.evaluate(() => {
+    window.__testPad = { connected: true, mapping: 'standard',
+      buttons: Array.from({ length: 16 }, () => ({ pressed: false })) };
+    Object.defineProperty(navigator, 'getGamepads', {
+      configurable: true, value: () => [window.__testPad],
+    });
+  });
+  await page.waitForFunction(() => document.querySelector('.squad-pad-status')?.classList.contains('connected'));
+  check(await page.locator('.squad-pad-status').innerText() === 'CONTROLLER TERHUBUNG',
+    'Gamepad connection indicator missing');
+  check(await page.locator('.squad-pad-shortcuts').isVisible(),
+    'Console-only prompts should appear with a connected controller');
+  const padPress = async (index, expectedMenu) => {
+    await page.evaluate(i => { window.__testPad.buttons[i].pressed = true; }, index);
+    await page.waitForFunction(menu => document.querySelector(
+      '.squad-mode-option[data-menu="' + menu + '"]')?.getAttribute('aria-pressed') === 'true',
+      expectedMenu, { timeout: 8000 });
+    await page.evaluate(i => { window.__testPad.buttons[i].pressed = false; }, index);
+    // Software WebGL can run below 10 FPS. Wait for multiple actual browser
+    // animation frames so the application sees the release before next press.
+    await page.evaluate(() => new Promise(resolve => {
+      let remaining = 3;
+      const step = () => --remaining ? requestAnimationFrame(step) : resolve();
+      requestAnimationFrame(step);
+    }));
+  };
+  await padPress(5, 'tactics'); // R1: formation -> tactics
+  await padPress(4, 'formation'); // L1: tactics -> formation
+  await padPress(1, 'lineup'); // Circle: back to lineup, without closing modal
+  check(await page.locator('.squad-mode-option[data-menu="lineup"]').getAttribute('aria-pressed') === 'true'
+    && await page.locator('#squad-modal').isVisible(),
+    'Circle should return to lineup first');
+  await page.evaluate(() => { window.__testPad.connected = false; });
+  await page.waitForFunction(() => !document.querySelector('.squad-pad-status')?.classList.contains('connected'));
+  await page.keyboard.press('3');
   await page.keyboard.press('Escape');
   check(await page.locator('#squad-modal').isVisible()
     && await page.locator('.squad-mode-option[data-menu="lineup"]').getAttribute('aria-pressed') === 'true',
@@ -97,6 +137,22 @@ try {
     check(await page.locator('.squad-mode-option[data-menu="' + menu + '"]').count() === 1,
       'Missing full Team Management menu: ' + menu);
   }
+
+  // Keyboard first: arrows navigate between markers and the bench without
+  // making an accidental substitution. Enter continues to activate a marker.
+  const originalKeyboardCb = await page.locator('#squad-home-cb').inputValue();
+  await home.locator('.squad-pitch-player[data-slot="CB"]').focus();
+  await page.keyboard.press('ArrowDown');
+  check(await home.locator('.squad-pitch-player:focus').count() === 1,
+    'ArrowDown must move keyboard focus to another pitch marker');
+  await page.keyboard.press('ArrowRight');
+  check(await home.locator('.squad-candidate:focus').count() === 1,
+    'ArrowRight must navigate from pitch to bench on PC');
+  await page.keyboard.press('ArrowLeft');
+  check(await home.locator('.squad-pitch-player:focus').count() === 1,
+    'ArrowLeft must navigate back to the pitch on PC');
+  check(await page.locator('#squad-home-cb').inputValue() === originalKeyboardCb,
+    'Keyboard navigation may not make an unconfirmed substitution');
 
   await page.locator('.squad-mode-option[data-menu="clubs"]').click();
   check(await page.locator('.squad-directory-team').count() === 2,
