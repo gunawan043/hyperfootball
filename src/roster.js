@@ -1,4 +1,5 @@
 import { isFormation } from './formation-presets.js';
+import { normalizeInstructions } from './player-instructions.js';
 import { ATTRIBUTE_KEYS, OUTFIELD_ATTRIBUTE_KEYS, normalizePosition, isValidRating } from './player-ratings.js';
 import { createPlayerProfile, attachPlayerProfile } from './player-profiles.js';
 
@@ -399,6 +400,17 @@ export function createMatchSetup(catalog, selection) {
     const formation = selection[side + 'Formation'];
     if (formation != null && !isFormation(formation)) fail('Formasi 5v5 tidak dikenal.');
     if (formation && formation !== 'diamond') teams[side].formation = formation;
+    const instructions = normalizeInstructions(selection[side + 'Instructions']);
+    if (Object.keys(instructions).length) teams[side].instructions = instructions;
+    const selectedOutfield = LINEUP_SLOTS.filter(slot => slot !== 'GK').map(slot => lineup[slot]);
+    for (const [kind, field] of [['CornerTakerId', 'cornerTakerId'], ['KickinTakerId', 'kickinTakerId']]) {
+      const taker = selection[side + kind];
+      if (taker != null) {
+        if (typeof taker !== 'string' || !selectedOutfield.includes(taker))
+          fail('Eksekutor bola mati harus pemain lapangan inti tim yang sesuai.');
+        teams[side][field] = taker;
+      }
+    }
     const captainId = selection[side + 'CaptainId'];
     if (captainId != null) {
       if (typeof captainId !== 'string' || !Object.values(lineup).includes(captainId))
