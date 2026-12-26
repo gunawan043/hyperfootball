@@ -814,3 +814,12 @@
   .squad-tactic-team, .squad-role-team, .squad-profile-team { min-width: 100%; }
   .squad-profile-attributes { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+
+.squad-starter-group { border-bottom: 1px solid #77988752; padding-bottom: 11px; margin-bottom: 11px; }
+.squad-starter-row { background: #1f33346e; }
+.squad-starter-row[aria-pressed="true"] {
+  border-color: #b2f08b; background: #39684f88;
+}
+.squad-starter-row .squad-candidate-action {
+  color: #b6cfba; border-bottom-color: #9dbba67a; background: #4a695133;
+}
