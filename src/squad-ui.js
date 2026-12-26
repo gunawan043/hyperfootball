@@ -419,6 +419,8 @@ export function createSquadUI({ container, onApply, onClose }) {
       card.card.hidden = key !== side;
       const tab = elements.teamTabs?.get(key);
       if (tab) {
+        const club = clubFor(key);
+        tab.textContent = (key === 'home' ? 'TIM KAMU' : 'LAWAN') + (club ? '  ·  ' + (club.shortName || club.name) : '');
         tab.setAttribute('aria-selected', String(key === side));
         tab.tabIndex = key === side ? 0 : -1;
       }
@@ -641,7 +643,8 @@ export function createSquadUI({ container, onApply, onClose }) {
       const identity = element('p', 'squad-team-identity');
       const board = element('div', 'squad-board');
       const slotList = element('div', 'squad-slot-list');
-      const manualTitle = element('p', 'squad-manual-title', 'PILIHAN POSISI MANUAL');
+      const manual = element('details', 'squad-manual');
+      manual.append(element('summary', '', 'PILIHAN POSISI MANUAL · LANJUTAN'));
       const reserves = element('section', 'squad-candidates');
       reserves.id = 'squad-' + side + '-candidates';
       const ratingNote = element('p', 'squad-rating-note');
@@ -649,7 +652,8 @@ export function createSquadUI({ container, onApply, onClose }) {
       const sourceLabel = element('p');
       const freshness = element('p');
       provenance.append(sourceLabel, freshness);
-      card.append(teamHeader, clubSelect, identity, board, reserves, manualTitle, slotList, ratingNote, provenance);
+      manual.append(slotList);
+      card.append(teamHeader, clubSelect, identity, board, reserves, manual, ratingNote, provenance);
       columns.append(card);
       teamElements.set(side, { card, clubSelect, identity, board, slotList, reserves, ratingNote, source: sourceLabel, freshness, slots: new Map(), markers: new Map(), boardHint: null });
     }
