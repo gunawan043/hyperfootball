@@ -6,6 +6,10 @@
 - [PR #41](https://github.com/gunawan043/hyperfootball/pull/41) `966a939b`: wasit mengumumkan tambahan waktu minimum dua babak terpisah dengan jam `45+N`/`90+N` dan kontrol LAB. **383/383 tes, build, Chromium/WebGL lulus.**
 - Kedua PR sudah digabung ke `main`. Browser/CI setelah merge diverifikasi terpisah. API dan Fase D tetap ditunda. Belum ada deteksi handball 3D otomatis, kalkulasi menit cedera otomatis, atau seluruh aturan IFAB yang lengkap.
 
+## E2 — Offside aktif Law 11 (27 Desember 2026)
+
+[PR #43](https://github.com/gunawan043/hyperfootball/pull/43) telah diuji dan digabung ke `main` (commit `0c0cee2a`). Hasil: **390/390 unit tests**, build, dan browser/WebGL sukses. Sistem membedakan sentuhan bek yang sengaja dimainkan, deflection, penyelamatan dan gangguan aktif terhadap lawan; tendangan bebas tidak langsung ditempatkan pada lokasi keterlibatan. Penentuan otomatis dari fisika/animasi masih membutuhkan tahap berikutnya, jadi Law 11 **belum lengkap**. Rujukan resmi: https://www.theifab.com/laws/latest/offside/.
+
 ## E2 — aturan kiper, advantage, dan bola mati (27 Desember 2026)
 
 **Sudah digabung ke `main`:** [PR #36](https://github.com/gunawan043/hyperfootball/pull/36) (`55fe53e1`) tentang kiper hand control dan pelanggaran delapan detik; [PR #37](https://github.com/gunawan043/hyperfootball/pull/37) (`fd352588`) tentang advantage sederhana dan recall tendangan bebas; [PR #38](https://github.com/gunawan043/hyperfootball/pull/38) (`0e5a4747`) tentang gol langsung dan sentuhan kedua dari bola mati. CI PR #38: **366/366 unit tests, build dan Chromium/WebGL lulus.** Ketiga PR terintegrasi tanpa mengganti game 5v5, tanpa API resmi, dan tanpa Fase D.
