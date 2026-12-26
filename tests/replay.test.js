@@ -376,3 +376,24 @@ test('a recorded goal can be scrubbed and replayed without changing live statist
   assert.deepEqual(sim.state, frozenLive);
   assert.equal(sim.state.stats.goals, 1);
 });
+
+
+test('two-human playback interpolates Player 2 charge without mutating selected players', () => {
+  const first = { ...stateAt(0), mode:'match', playerMode:'local',
+    controlledId:'h4', awayControlledId:'v4', charge:0.3, awayCharge:0.2 };
+  const second = { ...stateAt(1), mode:'match', playerMode:'local',
+    controlledId:'h2', awayControlledId:'v2', charge:0.7, awayCharge:0.8 };
+  const playback = new ReplayPlayback(twoFrames(first, second));
+  const mid = playback.seek(0.5);
+  near(mid.charge, 0.5);
+  near(mid.awayCharge, 0.5);
+  assert.equal(mid.controlledId, 'h4', 'P1 selection changes only on recorded frame');
+  assert.equal(mid.awayControlledId, 'v4', 'P2 selection changes only on recorded frame');
+  const end = playback.seek(1);
+  assert.equal(end.controlledId, 'h2');
+  assert.equal(end.awayControlledId, 'v2');
+  assert.equal(first.awayCharge, 0.2, 'Replay samples cannot mutate their source');
+
+  const solo = new ReplayPlayback(twoFrames(stateAt(0), stateAt(1)));
+  assert.equal(solo.seek(0.5).awayCharge, undefined, 'Legacy solo clips remain compatible');
+});

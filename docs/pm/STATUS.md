@@ -1,8 +1,19 @@
 # PM Status — 2026-12-26
 
+## Current integration verified — playable 2-human local match (26 December 2026)
+
+**Main commit:** [`893bfe31`](https://github.com/gunawan043/hyperfootball/commit/893bfe314f93372a531850b4806f99b83ca02d44), squash merge of [PR #24](https://github.com/gunawan043/hyperfootball/pull/24). Latest browser-level acceptance passed on PR head `341e8889`.
+
+- Mode selector: Single Player (one editor plus CPU opponent) vs Local Multiplayer (both teams separately edited on one screen).
+- One shared keyboard with disjoint player-one WASD/J/K/Q/F and player-two arrows/U/I/O/P, plus separate sprint/close-control keys.
+- Deterministic fixed-step home/away human commands, distinct player selections/charge/target, AI excludes both selected outfielders. Real pass/shot/tackle and replay implemented.
+- **CI:** 293/293 tests and production build passed ([run 51962381373](https://github.com/gunawan043/hyperfootball/actions/runs/51962381373)). **Browser:** Chromium/WebGL 2P input/selection, pause, reset, training passed ([run 51962381391](https://github.com/gunawan043/hyperfootball/actions/runs/51962381391)).
+- No claim of online multiplayer, shared network sessions, two-gamepad match controls, console PS5 deployment or measured 60 FPS on actual hardware.
+- Follow-up: interpolate Player 2 shot charge in replay as optional state, regress legacy solo clips, and perform visual review against original Hyperfootball console-design criteria.
+
 ## Product-owner correction — Team Management per mode (26 December 2026)
 
-**This decision supersedes earlier "both teams always" design mandates in the historical B0.3 and B0.4b reports below.** In **Single Player (one human against CPU)** display one full Team Management workspace for the human-controlled club. In future **Local Multiplayer (two humans)** display two independently editable workspaces side by side in one screen. Each workspace keeps its starting five on pitch markers **only** and its right-hand roster panel **bench-only**. Keyboard and mouse remain primary on PC, with optional controller support. The currently merged UI always shows two team editors and **does not yet implement** selectable solo-versus-local-multiplayer layouts or two-human playable controls. Do not claim multiplayer is shipped.
+**This decision supersedes earlier "both teams always" design mandates in the historical B0.3 and B0.4b reports below.** In **Single Player (one human against CPU)** display one full Team Management workspace for the human-controlled club. In future **Local Multiplayer (two humans)** display two independently editable workspaces side by side in one screen. Each workspace keeps its starting five on pitch markers **only** and its right-hand roster panel **bench-only**. Keyboard and mouse remain primary on PC, with optional controller support. At the time of this correction, the old UI always showed two team editors. **This historical status has now been superseded by integrated PR #22 (single-editor default) and PR #24 (playable two-human local one-keyboard 5v5).** The remaining work is ergonomic testing on physical hardware, multiple gamepads, and graphics QA; do not conflate local multiplayer with online multiplayer.
 
 Acceptance requires explicit play mode, state ownership and input isolation per human, one/two correctly scoped editors, unchanged 5v5 participant counts, deterministic match/replay behavior, CI and browser visual evidence. Earlier passages below document historic decisions and should not override this section.
 
