@@ -49,6 +49,12 @@
 - Rancang model posisi dan penyimpanan formasi yang dapat berkembang menuju 11v11 tanpa mengklaim mesin 11v11 telah siap. Jangan menyimpan angka OVR sintetis sebagai rating resmi.
 - **Selesai jika:** pengguna dapat memilih klub, melihat pemain di diagram lapangan, menukar pemain inti/cadangan, meninjau OVR asli-terverifikasi atau `—`, menerapkan formasi 5v5, memulai laga, dan mengulang sesi tanpa perubahan susunan tak disengaja; tes dan browser Playwright mencakup alur itu.
 
+**B0.3.2 — Iterasi fidelitas console management (terintegrasi 26 Desember 2026)**
+- PR [#12](https://github.com/gunawan043/hyperfootball/pull/12): dua tim selalu tampil bersamaan, masing-masing formasi kiri dan **inti serta cadangan kanan**, identitas klub orisinal, pencarian klub independen per tim, cara memilih pengganti dari bench terlebih dahulu atau posisi terlebih dahulu, indikator posisi non-alami, kontrol keyboard.
+- Tiga formasi **5v5 yang benar-benar memengaruhi simulasi**: 1–2–1, 2–1–1 dan 1–1–2. Disimpan pada snapshot tim, mengubah kickoff dan penempatan tanpa bola; mode 11v11/4-2-2-2 tetap **belum** tersedia.
+- **Selesai untuk cakupan 5v5 ini:** [260 tes dan build](https://github.com/gunawan043/hyperfootball/actions/runs/51945006113) serta [tes browser WebGL](https://github.com/gunawan043/hyperfootball/actions/runs/51945006099) lulus. Belum ada deployment Site.
+- **Sisa B0.4:** navigasi liga/negara berbasis metadata sumber nyata, penyempurnaan navigasi mobile ke roster samping, instruksi pemain dan peran bola mati yang dikaitkan ke aturan mesin sebelum dapat diberi status selesai.
+
 **B1 — DATA-02 kompatibilitas**
 - Bandingkan PR #3 dengan `worker/roster-service.js`, `src/roster.js`, dan D1: pemetaan ID, cache 7 hari, transfer bertahap, tanggapan error, batas kuota.
 - Ambil **tes/fitur yang belum ada saja**; jangan membawa penyimpanan JSON atau scheduler single-process sebagai pengganti Worker/D1.
@@ -100,7 +106,7 @@
 | --- | --- | --- | --- |
 | 1 | A1 — smoke test browser GAME-02 | **next** | kendali, pressing, replay, WebGL |
 | 2 | A2 — audit deploy/staging | **next** | endpoint + commit produksi |
-| 3 | B0 — UI formasi dan pemilihan klub ala FIFA/PES | **next / design locked** | prototype field layout + interaksi pemain + tes |
+| 3 | B0 — UI formasi dan pemilihan klub ala FIFA/PES | **B0.1–B0.3.2 integrated; B0.4 next** | dua tim penuh, daftar di samping, 3 formasi 5v5 nyata, klub, taktik, kapten, QA 260 tes |
 | 4 | B1 — delta DATA-02 | **next** | diff kompatibilitas + tes |
 | 5 | D1 — perbaiki harness VISUAL-01 | **blocked by failing WebGL diagnostic** | 8 skenario sah + capture |
 | 6 | B2 — API-Football live | **blocked by secret/deploy config** | respons sumber asli, tanpa ekspos key |
