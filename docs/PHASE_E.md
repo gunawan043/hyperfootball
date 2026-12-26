@@ -16,6 +16,7 @@ Status fase ini **belum selesai seluruhnya**. Perubahan berikut sudah diuji dan 
 | E2 — gol langsung dari bola mati | Batasan Law 13–17 dan sentuhan kedua pengambil bola mati | [PR #38](https://github.com/gunawan043/hyperfootball/pull/38), 366/366 tes, build, browser/WebGL lulus |
 | E2 — back-pass & handball | Pembedaan umpan ke kiper, larangan tangan, dan penalti kontak lengan yang teramati | [PR #40](https://github.com/gunawan043/hyperfootball/pull/40), 376/376 tes, build, browser/WebGL lulus |
 | E2 — tambahan waktu Law 7 | Jam 45+/90+, minimum waktu dari wasit, kontrol uji di 11V11 LAB | [PR #41](https://github.com/gunawan043/hyperfootball/pull/41), 383/383 tes, build, browser/WebGL lulus |
+| E2 — Law 11 sentuhan bek & gangguan aktif | Deliberate play vs deflection/save, pelanggaran saat menghalangi lawan, IFK pada lokasi pelanggaran | [PR #43](https://github.com/gunawan043/hyperfootball/pull/43), 390/390 tes, build, browser/WebGL lulus |
 | E3 — laga liga terhubung ke karier | Integrasi fixture terverifikasi | [PR #32](https://github.com/gunawan043/hyperfootball/pull/32), 337/337 tes pada PR, browser/WebGL lulus |
 | E4 — penghubung lockstep dua manusia | Driver deterministik terintegrasi, **tanpa jaringan** | [PR #33](https://github.com/gunawan043/hyperfootball/pull/33), 342/342 tes pada PR, browser/WebGL lulus |
 | E3 — penguatan simpan/muat karier | Penyimpanan utama dan migrasi backup lama terintegrasi | [PR #34](https://github.com/gunawan043/hyperfootball/pull/34), 341/341 tes pada PR, browser/WebGL lulus |
@@ -29,6 +30,12 @@ Status fase ini **belum selesai seluruhnya**. Perubahan berikut sudah diuji dan 
 - [PR #37](https://github.com/gunawan043/hyperfootball/pull/37): referee advantage terbatas untuk pelanggaran kontak tanpa kartu di posisi menyerang yang menjanjikan. Selama 2,5 detik simulasi, kehilangan penguasaan bola dapat mengembalikan tendangan bebas pada lokasi awal, tetapi kesempatan menembak mengakhiri advantage. Penalti dan pelanggaran berat tetap dihentikan segera.
 - [PR #38](https://github.com/gunawan043/hyperfootball/pull/38): tembakan langsung dari lemparan ke dalam atau tendangan bebas tidak langsung tidak dihitung sebagai gol dan menghasilkan goal kick. Tendangan bebas langsung, goal kick dan corner bisa mencetak gol langsung ke gawang lawan, sedangkan bola mati yang masuk langsung ke gawang sendiri menghasilkan corner untuk lawan. Sentuhan kedua pengambil bola mati sebelum pemain lain ditindak sebagai tendangan bebas tidak langsung.
 - Aturan yang dibuktikan dengan uji pada kode **tidak otomatis berarti semua detail IFAB berlaku**. Model 11v11 sekarang masih planar, sementara lemparan ke dalam belum dianimasikan sebagai lemparan tangan. Referensi 2026/27: [Law 12](https://www.theifab.com/laws/latest/fouls-and-misconduct/), [Law 13](https://www.theifab.com/laws/latest/free-kicks/), [Law 15](https://www.theifab.com/laws/latest/the-throw-in/) dan [Law 17](https://www.theifab.com/laws/latest/the-corner-kick/).
+
+### Pengembangan E2 tambahan — IFAB Law 11 (PR #43)
+
+- Klasifikasi sentuhan **teramati** dari bek sebagai `deliberate-play`, `deflection`, atau `deliberate-save`. Bek yang mengendalikan lalu sengaja memainkan bola menghapus status offside yang tersisa, sedangkan pantulan dan penyelamatan sengaja **tidak** menghapusnya.
+- Gangguan aktif terhadap lawan diputuskan lewat kejadian challenge/aksi nyata yang berdampak, bukan sekadar posisi atau berlari ke arah bola. Offside ditindak di posisi pemain saat terlibat aktif, bukan posisi saat operan dibuat.
+- **Batasan**: klasifikasi ini masih membutuhkan data kontak dari sistem gameplay/animasi. Penilaian pandangan kiper, deflection otomatis dalam fisika bola, seluruh calon penerima offside pada satu operan, serta VAR masih harus dikembangkan. Rujukan resmi: [IFAB Law 11](https://www.theifab.com/laws/latest/offside/). Bukti [PR #43](https://github.com/gunawan043/hyperfootball/pull/43): 390/390 tes unit, build produksi dan browser/WebGL sukses.
 
 ### Pengembangan E2 tambahan — IFAB Law 7 dan Law 12
 
