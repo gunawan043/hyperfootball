@@ -49,6 +49,10 @@ try {
     'Console Team Management title not rendered');
   check(await home.isVisible() && await away.isVisible(),
     'Both teams must be visible at the same time');
+  check(await home.locator('.squad-club-crest').count() === 1
+    && await away.locator('.squad-club-crest').count() === 1,
+    'Both clubs must show an original crest in the team header');
+  await screenshot('02-management-open.png');
   check(await page.locator('#squad-team-tab-home').getAttribute('aria-pressed') === 'true',
     'Home shortcut should be initially active');
   const homeBounds = await home.boundingBox();
@@ -63,6 +67,20 @@ try {
   await page.locator('#squad-team-tab-away').press('ArrowLeft');
   check(await page.locator('#squad-team-tab-home').getAttribute('aria-pressed') === 'true'
     && await away.isVisible(), 'Keyboard side navigation must keep both visible');
+  await page.locator('#squad-team-tab-home').focus();
+  await page.keyboard.press('e');
+  check(await page.locator('#squad-team-tab-away').getAttribute('aria-pressed') === 'true',
+    'E hotkey must focus the opponent without hiding the home pitch');
+  await page.keyboard.press('q');
+  check(await page.locator('#squad-team-tab-home').getAttribute('aria-pressed') === 'true',
+    'Q hotkey must restore team focus');
+  await page.keyboard.press('3');
+  check(await page.locator('.squad-mode-option[data-menu="formation"]').getAttribute('aria-pressed') === 'true',
+    'Numeric menu shortcut must open formation screen');
+  await page.keyboard.press('Escape');
+  check(await page.locator('#squad-modal').isVisible()
+    && await page.locator('.squad-mode-option[data-menu="lineup"]').getAttribute('aria-pressed') === 'true',
+    'Escape must return to squad without closing the entire management screen');
 
   const fieldBox = await home.locator('.squad-pitch').boundingBox();
   const benchBox = await home.locator('.squad-candidates').boundingBox();
@@ -80,8 +98,14 @@ try {
   }
 
   await page.locator('.squad-mode-option[data-menu="clubs"]').click();
-  await page.locator('.squad-club-search').fill('NUSA');
-  check(await page.locator('.squad-club-choice').count() === 1, 'Club search did not filter the list');
+  check(await page.locator('.squad-directory-team').count() === 2,
+    'Club menu must show independent directories for both teams');
+  await page.locator('.squad-directory-team[data-side="home"] .squad-club-search').fill('NUSA');
+  check(await page.locator('.squad-directory-team[data-side="home"] .squad-club-choice').count() === 1,
+    'Home club search did not filter its list');
+  check(await page.locator('.squad-directory-team[data-side="away"] .squad-club-choice').count() >= 2,
+    'Searching home clubs must not unexpectedly filter opponent choices');
+  await screenshot('02-club-picker.png');
   await page.locator('.squad-mode-option[data-menu="formation"]').click();
   check((await page.locator('.squad-menu-context').innerText()).includes('1–2–1'),
     'Formation menu does not describe the playable layout');
