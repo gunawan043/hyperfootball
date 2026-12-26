@@ -196,7 +196,9 @@ function setPerformanceVisible(value) {
 
 function updatePerformance(now, frameGap) {
   if (!preferences.showPerformance) return;
-  if (document.hidden || frameGap > 1000) {
+  if (activeModal === 'squad' || document.hidden || frameGap > 1000) {
+    // RAF still drives keyboard/gamepad input while the 3D scene is suspended;
+    // counting those callbacks as rendered FPS would be misleading.
     fpsStart = 0;
     fpsFrames = 0;
     setText($('fps-value'), '—');
@@ -400,6 +402,9 @@ function openModal(name) {
   if (resumeAfterModal) simulation.togglePause();
   clearInput();
   activeModal = name;
+  // A full-screen team editor does not need a blurred, live WebGL canvas
+  // behind it. Keep the canvas dimensions intact for immediate resume.
+  document.body.classList.toggle('is-managing-squad', name === 'squad');
   controls.modalBackdrop.classList.remove('hidden');
   $(`${name}-modal`).classList.remove('hidden');
   $('welcome').inert = true;
@@ -424,6 +429,7 @@ function closeModal(resume = true) {
   $('replay-overlay').inert = false;
   $('inspection-overlay').inert = false;
   activeModal = null;
+  document.body.classList.remove('is-managing-squad');
   if (resume && resumeAfterModal && simulation.state.phase === 'paused') simulation.togglePause();
   if (resume && resumeReplayAfterModal) session.playback?.resume();
   resumeAfterModal = false;
