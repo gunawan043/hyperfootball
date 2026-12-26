@@ -491,35 +491,18 @@ export class MatchSimulation {
     if (this._kickInfo?.type === 'shot') this._shotAge += dt;
     if (this._previousOwner === state.ball.owner) this._ownerAge += dt;
     else { this._ownerAge = 0; this._previousOwner = state.ball.owner; }
-    if (input.switchPressed) this._switchPlayer();
-
-    const controlled = this.controlled;
-    const moveLength = length(input.moveX, input.moveZ);
-    const scale = moveLength > 1 ? 1 / moveLength : 1;
-    const charging = input.shootHeld && state.ball.owner === controlled.id;
-    const sprinting = input.sprint && controlled.stamina > 0.08 && !charging && !input.closeControl;
-    controlled.closeControl = input.closeControl;
-    controlled.sprinting = sprinting && moveLength > 0.1;
-    const maxSpeed = (input.closeControl ? 2.35 : sprinting ? 7.35 : 4.95) * (charging ? 0.68 : 1);
-    this._movePlayer(controlled, input.moveX * scale * maxSpeed, input.moveZ * scale * maxSpeed, dt, input.closeControl ? 7.4 : sprinting ? 4.7 : 6.6);
-    controlled.stamina = clamp(controlled.stamina + (controlled.sprinting
-      ? -0.095 / ratingScale(controlled, 'stamina', 0.006)
-      : 0.065 * ratingScale(controlled, 'stamina', 0.004)) * dt, 0, 1);
-    if (input.tacklePressed) this._tackle(controlled);
+    if (input.switchPressed) this._switchPlayer('home');
+    if (this.localMultiplayer && input.away?.switchPressed) this._switchPlayer('away');
+    const home = this.controlled;
+    const away = this.localMultiplayer ? this._player(state.awayControlledId) : null;
+    this._moveHuman(home, input, dt);
+    if (away) this._moveHuman(away, input.away, dt);
     this._updateTeams(dt, input);
     this._updateKeepers(dt);
     this._resolvePlayerContacts();
 
-    if (charging) state.charge = clamp(state.charge + dt / 0.9, 0, 1);
-    else if (state.ball.owner !== controlled.id) state.charge = 0;
-    if (state.ball.owner === controlled.id) state.passTargetId = this._choosePass(controlled, input)?.id || null;
-    else state.passTargetId = this._kickInfo?.type === 'pass' && this._player(this._kickInfo.from)?.team === 'home' ? this._kickInfo.to : null;
-    if (input.passPressed) {
-      const target = this._player(state.passTargetId);
-      if (target && state.ball.owner === controlled.id) this._pass(controlled, target);
-    }
-    if (input.shootReleased) { this._shoot(controlled, state.charge, input.aimX); state.charge = 0; }
-    else if (!input.shootHeld && state.charge > 0) state.charge = 0;
+    this._actHuman(home, input, dt);
+    if (away) this._actHuman(away, input.away, dt);
     this._touchBall();
     this._integrateBall(dt, true);
     if (state.phase === 'playing') this._claimBall();
@@ -529,19 +512,59 @@ export class MatchSimulation {
     if (state.match.remaining <= 1e-8 && (state.phase === 'playing' || state.result?.kind !== 'goal')) this._finishMatch();
   }
 
-  _switchPlayer() {
+  // Two humans can only control outfield players belonging to their team.
+  _switchPlayer(team = 'home') {
+    if (team === 'away' && !this.localMultiplayer) return;
     const state = this.state;
+    const key = team === 'home' ? 'controlledId' : 'awayControlledId';
+    const chargeKey = team === 'home' ? 'charge' : 'awayCharge';
     const owner = this._player(state.ball.owner);
-    let candidates = this._outfield('home').filter(player => player.id !== state.controlledId);
+    const candidates = this._outfield(team).filter(player => player.id !== state[key]);
     if (!candidates.length) return;
     const predicted = { x: state.ball.x + state.ball.vx * 0.18, z: state.ball.z + state.ball.vz * 0.18 };
     candidates.sort((a, b) => {
       const score = player => distance(player, predicted) - (owner?.id === player.id ? 7 : 0) - (this._kickInfo?.to === player.id ? 8 : 0);
       return score(a) - score(b);
     });
-    state.controlledId = candidates[0].id;
-    state.charge = 0;
-    this._event('switch', `${this.controlled.name} dalam kendalimu.`);
+    state[key] = candidates[0].id;
+    state[chargeKey] = 0;
+    this._event('switch', `${candidates[0].name} kini dikendalikan ${team === 'home' ? 'Pemain 1' : 'Pemain 2'}.`);
+  }
+
+  _moveHuman(player, input, dt) {
+    if (!player) return;
+    const moveLength = length(input.moveX, input.moveZ);
+    const scale = moveLength > 1 ? 1 / moveLength : 1;
+    const charging = input.shootHeld && this.state.ball.owner === player.id;
+    const sprinting = input.sprint && player.stamina > 0.08 && !charging && !input.closeControl;
+    player.closeControl = input.closeControl;
+    player.sprinting = sprinting && moveLength > 0.1;
+    const maxSpeed = (input.closeControl ? 2.35 : sprinting ? 7.35 : 4.95) * (charging ? 0.68 : 1);
+    this._movePlayer(player, input.moveX * scale * maxSpeed, input.moveZ * scale * maxSpeed, dt, input.closeControl ? 7.4 : sprinting ? 4.7 : 6.6);
+    player.stamina = clamp(player.stamina + (player.sprinting
+      ? -0.095 / ratingScale(player, 'stamina', 0.006)
+      : 0.065 * ratingScale(player, 'stamina', 0.004)) * dt, 0, 1);
+    if (input.tacklePressed) this._tackle(player);
+  }
+
+  _actHuman(player, input, dt) {
+    if (!player) return;
+    const state = this.state;
+    const home = player.team === 'home';
+    const chargeKey = home ? 'charge' : 'awayCharge';
+    const passKey = home ? 'passTargetId' : 'awayPassTargetId';
+    const charging = input.shootHeld && state.ball.owner === player.id;
+    if (charging) state[chargeKey] = clamp(state[chargeKey] + dt / 0.9, 0, 1);
+    else if (state.ball.owner !== player.id) state[chargeKey] = 0;
+    if (state.ball.owner === player.id) state[passKey] = this._choosePass(player, input)?.id || null;
+    else state[passKey] = this._kickInfo?.type === 'pass' && this._player(this._kickInfo.from)?.team === player.team
+      ? this._kickInfo.to : null;
+    if (input.passPressed) {
+      const target = this._player(state[passKey]);
+      if (target && state.ball.owner === player.id) this._pass(player, target);
+    }
+    if (input.shootReleased) { this._shoot(player, state[chargeKey], input.aimX); state[chargeKey] = 0; }
+    else if (!input.shootHeld && state[chargeKey] > 0) state[chargeKey] = 0;
   }
 
   _movePlayer(player, desiredX, desiredZ, dt, responsiveness = 5.7) {
