@@ -39,6 +39,16 @@
 
 ## Gelombang B — Klub dan pemain sungguhan (P1; target v0.8.x)
 
+**Prinsip produk:** pemilihan klub dan pengaturan pemain menggunakan pengalaman formasi visual sebagai fungsi utama, bukan hanya dropdown pemain. B0 ditetapkan sebagai standar sebelum menerima implementasi fitur B1–B3.
+
+**B0 — Standar interaksi klub, formasi & manajemen tim ala FIFA/PES (wajib sebelum B1–B3)**
+- Rujukan gameplay/UI: FIFA/EA Sports FC dan PES/eFootball; desain Hyperfootball **orisinal**, tidak menyalin aset, tekstur, logo, atau antarmuka berhak cipta secara persis. Rincian dan gate di [`docs/design/CLUB_FORMATION_UX.md`](design/CLUB_FORMATION_UX.md).
+- Pemilihan dua klub: liga/negara → klub → identitas klub dan warna seragam → preview XI/susunan, termasuk status live/demo, sumber, timestamp.
+- Pengaturan tim: diagram lapangan sebagai antarmuka utama, nama/nomor/posisi/OVR pemain pada tiap titik, daftar cadangan di samping, pilih lalu tukar pemain, validasi penjaga gawang dan pemain duplikat, perubahan formasi serta peran secara terarah.
+- **Target yang dapat dirilis sekarang:** visual *5v5* dengan posisi GK/CB/LM/RM/ST dan bentuk lapangan 1–1–2–1 (kiper dihitung). **4-2-2-2 dari gambar referensi adalah contoh 11v11**, bukan formasi valid untuk simulasi 5v5 saat ini.
+- Rancang model posisi dan penyimpanan formasi yang dapat berkembang menuju 11v11 tanpa mengklaim mesin 11v11 telah siap. Jangan menyimpan angka OVR sintetis sebagai rating resmi.
+- **Selesai jika:** pengguna dapat memilih klub, melihat pemain di diagram lapangan, menukar pemain inti/cadangan, meninjau OVR asli-terverifikasi atau `—`, menerapkan formasi 5v5, memulai laga, dan mengulang sesi tanpa perubahan susunan tak disengaja; tes dan browser Playwright mencakup alur itu.
+
 **B1 — DATA-02 kompatibilitas**
 - Bandingkan PR #3 dengan `worker/roster-service.js`, `src/roster.js`, dan D1: pemetaan ID, cache 7 hari, transfer bertahap, tanggapan error, batas kuota.
 - Ambil **tes/fitur yang belum ada saja**; jangan membawa penyimpanan JSON atau scheduler single-process sebagai pengganti Worker/D1.
@@ -50,8 +60,8 @@
 - **Selesai jika:** respons penyedia nyata dan timestamp sumber diketahui, tidak mengarang rating resmi.
 
 **B3 — Pengalaman susunan skuad**
-- Pemilihan 5 pemain, cadangan, pencarian klub/pemain, status `unrated`, sumber data, penyimpanan susunan, penanganan konflik dan transfer.
-- **Selesai jika:** pengguna bisa memilih dua klub berbeda, memulai pertandingan, lalu replay tetap menggunakan snapshot pemain yang dipilih.
+- Implementasikan B0 dalam `src/squad-ui.js` dan CSS terkait dengan pengaturan formasi, pergantian pemain, bangku cadangan, pencarian/filter klub, dan peringatan `unrated`.
+- **Selesai jika:** dua klub berbeda dipilih, formasi 5v5 dan perubahan XI diterapkan, pertandingan berfungsi, replay menjaga snapshot pemain dan UI lolos tes keyboard/mouse/mobile.
 
 ## Gelombang C — Gameplay lebih cerdas (P1; target v0.9)
 
@@ -90,11 +100,12 @@
 | --- | --- | --- | --- |
 | 1 | A1 — smoke test browser GAME-02 | **next** | kendali, pressing, replay, WebGL |
 | 2 | A2 — audit deploy/staging | **next** | endpoint + commit produksi |
-| 3 | B1 — delta DATA-02 | **next** | diff kompatibilitas + tes |
-| 4 | D1 — perbaiki harness VISUAL-01 | **blocked by failing WebGL diagnostic** | 8 skenario sah + capture |
-| 5 | B2 — API-Football live | **blocked by secret/deploy config** | respons sumber asli, tanpa ekspos key |
-| 6 | B3/C1/C2/D2 | **planned** | tes, playtest, QA |
-| 7 | E1–E4 | **future research** | kelayakan & prototipe |
+| 3 | B0 — UI formasi dan pemilihan klub ala FIFA/PES | **next / design locked** | prototype field layout + interaksi pemain + tes |
+| 4 | B1 — delta DATA-02 | **next** | diff kompatibilitas + tes |
+| 5 | D1 — perbaiki harness VISUAL-01 | **blocked by failing WebGL diagnostic** | 8 skenario sah + capture |
+| 6 | B2 — API-Football live | **blocked by secret/deploy config** | respons sumber asli, tanpa ekspos key |
+| 7 | B3/C1/C2/D2 | **planned** | tes, playtest, QA |
+| 8 | E1–E4 | **future research** | kelayakan & prototipe |
 
 ## Definisi 'Selesai' untuk tiap fitur
 
