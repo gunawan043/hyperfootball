@@ -13,11 +13,19 @@
 
 Pada **setiap** panel, pemain inti hanya ada sebagai marker pada diagram lapangan; panel di **kanan** lapangan berisi **pemain cadangan saja**, tidak menyalin daftar inti. Tukar posisi inti lewat dua marker lapangan. Tidak perlu memindahkan daftar pemain ke bawah lapangan.
 
-Mode harus dipilih secara eksplisit; jangan menganggap dua panel tim pada versi sekarang berarti sudah ada dua pemain manusia yang bisa bermain. **Saat keputusan ini dicatat, `main` masih menampilkan dua editor tim untuk mode yang ada; UI mode-aware dan multiplayer lokal belum diimplementasikan.** Pertahankan kode dan pengujian yang berfungsi sambil menambah pemilihan mode, input terpisah dan test deterministik secara bertahap.
+Mode harus dipilih secara eksplisit; jangan menganggap dua panel tim pada versi sekarang berarti sudah ada dua pemain manusia yang bisa bermain. **Riwayat:** saat keputusan awal ini dicatat, mode-aware belum ada. Sejak PR #22/#23 dan PR #24, `main` kini menampilkan 1 editor pada Single Player dan 2 editor pada multiplayer lokal 2 manusia yang benar-benar dimainkan dengan satu keyboard.** Pertahankan kode dan pengujian yang berfungsi sambil menambah pemilihan mode, input terpisah dan test deterministik secara bertahap.
 
 **Gate implementasi:** satu pemain → satu editor dan bench; dua pemain lokal → dua editor dan dua bench; data pemain tetap 5v5 per tim, lineup tidak terduplikasi, input pemain tidak saling mengubah tim, pilihan dapat disimpan/dipulihkan tanpa merusak replay. Keyboard/mouse tetap input utama PC; controller opsional.
 
 Bagian B0.3/B0.3.2/B0.4b di bawah adalah **catatan historis implementasi** dan tidak lagi menjadi mandat bahwa kedua tim *harus* ditampilkan pada Single Player.
+
+## Status implementasi mutakhir — 26 Desember 2026
+
+- Single Player: satu formasi & satu bangku cadangan di kanan; tim CPU dipilih di panel tersendiri. Diintegrasikan PR #22.
+- Multiplayer lokal: dua tim yang dikendalikan dua manusia benar-benar berada dalam satu pertandingan 5v5. Kedua editor tampil bersamaan ketika mode **2 PEMAIN** dipilih di menu awal. Diintegrasikan PR #24 (`893bfe31`).
+- P1 menggunakan WASD/J/K/Q/F dan P2 menggunakan panah/U/I/O/P pada satu keyboard. Pengelolaan skuad tetap terpisah. Dua controller dalam pertandingan dan mode daring **belum didukung**.
+- Pengujian PR #24: 293/293 unit test, build dan Chromium/WebGL browser smoke lulus. Kebutuhan QA lanjutan: keyboard ghosting fisik, HUD keterbacaan, latensi input, performa GPU nyata, dan layout perangkat kecil.
+- Batas jumlah atlet tetap 5v5, bukan 11v11.
 
 ## Dasar referensi visual
 
