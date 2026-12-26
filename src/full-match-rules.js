@@ -36,6 +36,44 @@ export function checkOffside({passer,receiver,ball,defenders,direction=1,
   });
 }
 
+/**
+ * 2026/27 IFAB Law 12: goalkeeper hand control is only legal inside the
+ * goalkeeper's own penalty area. This function uses the actual side and
+ * second-half attack direction; it never infers a hand touch from foot play.
+ */
+export function keeperInsideOwnPenaltyArea({keeper,period=1,field}={}) {
+  if(!keeper||!['home','away'].includes(keeper.team)||!finite(keeper.x)
+    ||!finite(keeper.z)||![1,2].includes(period)||!field
+    ||![field.width,field.length,field.penaltyDepth,field.penaltyWidth].every(finite))
+    throw new TypeError('Valid goalkeeper position, period and pitch required');
+  const direction=(keeper.team==='home'?1:-1)*(period===2?-1:1);
+  const ownGoal=-direction*field.length/2;
+  const depth=(keeper.z-ownGoal)*direction;
+  return Math.abs(keeper.x)<=field.penaltyWidth/2+1e-8
+    && depth>=-1e-8&&depth<=field.penaltyDepth+1e-8;
+}
+
+/**
+ * A CORNER (not an indirect free kick) is the correct sanction for more
+ * than eight seconds of hands/arms control in the goalkeeper's own box.
+ * The 8 seconds do not apply to goal kicks or ball controlled by feet.
+ */
+export function goalkeeperEightSecondCorner({keeper,period=1,field,seconds,hands=false}={}) {
+  if(!finite(seconds)||seconds<0)throw new RangeError('Invalid goalkeeper hold duration');
+  if(!hands||seconds<=8+1e-8)return null;
+  if(!keeperInsideOwnPenaltyArea({keeper,period,field}))return null;
+  const direction=(keeper.team==='home'?1:-1)*(period===2?-1:1);
+  const end=-direction;
+  return Object.freeze({
+    type:'corner',side:other(keeper.team),
+    spot:Object.freeze({
+      x:keeper.x<0?-field.width/2+.7:field.width/2-.7,
+      z:end*(field.length/2-.5),
+    }),
+    reason:'goalkeeper-hand-control-over-eight-seconds',
+  });
+}
+
 /** A foul only occurs on a *deliberate* tackle attempt in contact distance. */
 export function evaluateTackle({tackler,victim,ball,fromBehind=false,playedBall=false,
   force=0,field,attackDirection}={}) {

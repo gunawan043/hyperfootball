@@ -1,5 +1,6 @@
 import { FULL_FIELD, demoFullMatchSetup, fullFormationPosition, canOccupyFullSlot } from './full-match-formations.js';
-import { checkOffside, evaluateTackle, applyCard, checkSubstitution } from './full-match-rules.js';
+import { checkOffside, evaluateTackle, applyCard, checkSubstitution,
+  keeperInsideOwnPenaltyArea, goalkeeperEightSecondCorner } from './full-match-rules.js';
 
 /**
  * E2 opt-in 11v11 match laboratory, not a replacement for 5v5 MatchSimulation.
@@ -41,7 +42,7 @@ function makeAthlete(item,side,formation,period,active) {
 
 export class FullMatchSimulation {
   constructor({setup=demoFullMatchSetup(),duration=540,localMultiplayer=false,
-    substitutionLimit=5,substitutionWindows=3}={}) {
+    substitutionLimit=5,substitutionWindows=3,keeperDistributionSeconds=2.4}={}) {
     if(setup?.schemaVersion!==2||setup?.format!=='11v11'
       ||!['home','away'].every(side=>setup.teams?.[side]?.starters?.length===11))
       throw new TypeError('11v11 setup must use validated E1 formation schema');
@@ -54,6 +55,12 @@ export class FullMatchSimulation {
     this.localMultiplayer=Boolean(localMultiplayer);
     this.substitutionLimit=substitutionLimit;
     this.substitutionWindows=substitutionWindows;
+    if(!finite(keeperDistributionSeconds)||keeperDistributionSeconds<.5
+      ||keeperDistributionSeconds>12)
+      throw new RangeError('Invalid goalkeeper distribution delay');
+    // The AI normally distributes within eight seconds; a longer configured
+    // delay exercises the official infringement without introducing randomness.
+    this.keeperDistributionSeconds=keeperDistributionSeconds;
     this._accumulator=0;
     this._edges={home:{},away:{}};
     this._eventSequence=0;
@@ -96,6 +103,8 @@ export class FullMatchSimulation {
       score:{home:0,away:0},possessionTeam:'home',controlledId:null,
       ...(this.localMultiplayer?{awayControlledId:null,playerMode:'local'}:{}),
       restart:null,offsidePending:null,restartOrigin:null,
+      // Open-play keeper possession only: goal kicks are taken with the foot.
+      keeperControl:null,
       substitutions:{home:0,away:0},windows:{home:0,away:0},
       stats:{home:{passes:0,shots:0,fouls:0,yellows:0,reds:0,offsides:0},
         away:{passes:0,shots:0,fouls:0,yellows:0,reds:0,offsides:0}},
@@ -136,6 +145,7 @@ export class FullMatchSimulation {
     this.state.restart=null;
     this.state.offsidePending=null;
     this.state.restartOrigin=null;
+    this.state.keeperControl=null;
     this._goalKickRelease=0;
     this._kickLock=.28;
     const homeAttacker=this._outfield('home').find(p=>p.slot==='ST')||this._outfield('home').at(-1);
@@ -177,6 +187,7 @@ export class FullMatchSimulation {
     this.state.ball={x:spot.x,z:spot.z,y:FULL_FIELD.ballRadius,
       vx:0,vz:0,vy:0,owner:taker.id,lastTouched:taker.id};
     this.state.restart=null;this.state.offsidePending=null;
+    this.state.keeperControl=null;
     // Law 11 exempts ONLY the ball received directly from these three
     // restarts. Consuming the origin at the first kick prevents a permanent
     // exemption on subsequent open-play passes.
@@ -195,8 +206,10 @@ export class FullMatchSimulation {
     this.state.restart={type,side,spot:{x:spot.x,z:spot.z}};
     this.state.ball.owner=null;
     this.state.ball.vx=this.state.ball.vz=0;
+    this.state.ball.y=FULL_FIELD.ballRadius;
     this.state.offsidePending=null;
     this.state.restartOrigin=null;
+    this.state.keeperControl=null;
     this._goalKickRelease=0;
     this._passCandidate=null;
     this._openWindow={home:false,away:false};
@@ -243,6 +256,13 @@ export class FullMatchSimulation {
         if(p.id===selected)continue;
         const direction=dirFor(side,this.state.period);
         if(p.role==='keeper'){
+          if(this.state.keeperControl?.keeperId===p.id
+            && this.state.keeperControl.hands){
+            // A goalkeeper holding the ball with hands cannot run or be
+            // challenged by an opponent before the legal distribution.
+            p.vx=0;p.vz=0;p.action='idle';p.animationSpeed=0;
+            continue;
+          }
           if(this._goalKickRelease>0&&this.state.ball.owner===p.id){
             // A keeper about to take a goal kick must not walk with the ball
             // before it is kicked into play.
@@ -295,11 +315,13 @@ export class FullMatchSimulation {
       direction,restart});
     this.state.offsidePending=offside.offside?{receiverId:receiver.id,side:player.team,spot:offside.spot}:null;
     this.state.restartOrigin=null;
+    this.state.keeperControl=null;
     this._goalKickRelease=0;
     this._passCandidate={from:player.id,to:receiver.id,side:player.team};
     const dx=receiver.x-player.x+receiver.vx*.22,dz=receiver.z-player.z+receiver.vz*.22;
     const mag=Math.max(1,Math.hypot(dx,dz));
     this.state.ball.owner=null;
+    this.state.ball.y=FULL_FIELD.ballRadius;
     this.state.ball.vx=dx/mag*clamp(mag*1.5,12,27);
     this.state.ball.vz=dz/mag*clamp(mag*1.5,12,27);
     this.state.ball.lastTouched=player.id;
@@ -316,11 +338,12 @@ export class FullMatchSimulation {
     const dz=goalZ-player.z;
     const mag=Math.hypot(dx,dz)||1;
     this.state.ball.owner=null;
+    this.state.ball.y=FULL_FIELD.ballRadius;
     this.state.ball.vx=dx/mag*27;
     this.state.ball.vz=dz/mag*27;
     this.state.ball.lastTouched=player.id;
     this.state.offsidePending=null;this._passCandidate=null;
-    this.state.restartOrigin=null;this._goalKickRelease=0;
+    this.state.restartOrigin=null;this.state.keeperControl=null;this._goalKickRelease=0;
     this._kickLock=.25;this._aiClock=0;
     this.state.stats[player.team].shots++;
     this._event('shot',player.name+' shoots!');
@@ -330,6 +353,16 @@ export class FullMatchSimulation {
     if(!player)return;
     const owner=this._actor(this.state.ball.owner);
     if(!owner||owner.team===player.team)return;
+    if(this.state.keeperControl?.keeperId===owner.id&&this.state.keeperControl.hands){
+      if(distance(player,owner)<=1.55){
+        // Contact on a keeper controlling the ball with the hands is a
+        // direct-free-kick offence. Merely approaching is not a foul.
+        this.state.stats[player.team].fouls++;
+        this._stop('direct-free-kick',owner.team,{x:owner.x,z:owner.z},
+          'Illegal challenge against goalkeeper in hand control');
+      }
+      return;
+    }
     const v={x:player.vx-owner.vx,z:player.vz-owner.vz};
     const force=clamp(Math.hypot(v.x,v.z)/9,0,1);
     const fromBehind=(owner.z-player.z)*dirFor(owner.team,this.state.period)<-0.3;
@@ -362,6 +395,7 @@ export class FullMatchSimulation {
       this.state.possessionTeam=player.team;
       this.state.offsidePending=null;
       this.state.restartOrigin=null;
+      this.state.keeperControl=null;
       this._goalKickRelease=0;
       this._kickLock=.13;
       this._event('tackle',player.name+' wins possession');
@@ -381,12 +415,21 @@ export class FullMatchSimulation {
     }
     this.state.ball.owner=claim.id;
     this.state.ball.vx=this.state.ball.vz=0;
+    this.state.ball.y=FULL_FIELD.ballRadius;
     this.state.ball.lastTouched=claim.id;
     this.state.possessionTeam=claim.team;
     this.state.offsidePending=null;
     this.state.restartOrigin=null;
     this._goalKickRelease=0;
     this._passCandidate=null;
+    // Distinguish a legal hand catch in the keeper's own penalty area from
+    // a keeper controlling with their feet outside that area.
+    this.state.keeperControl=claim.role==='keeper'
+      ? {keeperId:claim.id,elapsed:0,
+        hands:keeperInsideOwnPenaltyArea({keeper:claim,period:this.state.period,field:FULL_FIELD})}
+      : null;
+    if(this.state.keeperControl?.hands)
+      this._event('keeper-catch',claim.name+' catches the ball');
     // Human possession follows the selected receiver, not an AI controller.
     if(claim.role!=='keeper'&&(claim.team==='home'||this.localMultiplayer))
       this._setSelected(claim.team,claim.id);
@@ -398,6 +441,8 @@ export class FullMatchSimulation {
       ball.x=owner.x+Math.sin(owner.heading)*.7;
       ball.z=owner.z+Math.cos(owner.heading)*.7;
       ball.vx=owner.vx;ball.vz=owner.vz;
+      ball.y=this.state.keeperControl?.keeperId===owner.id
+        &&this.state.keeperControl.hands?1.15:FULL_FIELD.ballRadius;
       this.state.possessionTeam=owner.team;
       return;
     }
@@ -449,6 +494,29 @@ export class FullMatchSimulation {
     if(state.phase==='playing'&&this.localMultiplayer&&away.tacklePressed)
       this._tackle(this._selected('away'));
     if(state.phase!=='playing')return;
+    if(state.keeperControl){
+      const held=state.keeperControl;
+      const keeper=this._actor(held.keeperId);
+      if(!keeper?.active||state.ball.owner!==keeper.id){
+        state.keeperControl=null;
+      }else{
+        held.elapsed+=dt;
+        const penalty=goalkeeperEightSecondCorner({
+          keeper,period:state.period,field:FULL_FIELD,
+          seconds:held.elapsed,hands:held.hands,
+        });
+        if(penalty){
+          this._stop(penalty.type,penalty.side,penalty.spot,
+            'Keeper held ball longer than eight seconds: corner kick');
+          return;
+        }
+        if(held.elapsed+EPS>=this.keeperDistributionSeconds){
+          const receiver=this._outfield(keeper.team).slice()
+            .sort((a,b)=>distance(a,keeper)-distance(b,keeper)||a.id.localeCompare(b.id))[0];
+          if(receiver)this._pass(keeper,receiver.id);
+        }
+      }
+    }
     if(this._goalKickRelease>0) {
       this._goalKickRelease=Math.max(0,this._goalKickRelease-dt);
       if(this._goalKickRelease<=EPS) {
