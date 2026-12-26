@@ -164,3 +164,18 @@ test('E2 match resets without changing original formation or team identity',()=>
   assert.equal(sim.setup.teams.home.formation,'4-3-3');
   assert.equal(setup.teams.home.name,sim.state.teams.home.name);
 });
+
+
+test('E2 never puts a midfielder in goal or a substitute goalkeeper outfield',()=>{
+  const sim=boot();
+  sim._stop('throw-in','away',{x:33,z:0},'Throw-in');
+  const gk=sim._team('home').find(p=>p.slot==='GK');
+  const midfielder=sim.state.players.find(p=>p.team==='home'&&p.bench&&p.position!=='GK');
+  const striker=sim._outfield('home').find(p=>p.slot==='ST');
+  const reserveGK=sim.state.players.find(p=>p.team==='home'&&p.bench&&p.position==='GK');
+  assert.equal(sim.substitute('home',gk.id,midfielder.id).reason,'ineligible-player');
+  assert.equal(sim.substitute('home',striker.id,reserveGK.id).reason,'ineligible-player');
+  assert.equal(sim.substitute('home',gk.id,reserveGK.id).allowed,true);
+  assert.equal(sim._team('home').filter(p=>p.role==='keeper').length,1);
+  assert.equal(sim.activePlayers.length,22);
+});
