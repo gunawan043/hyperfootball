@@ -268,6 +268,9 @@ export function createSquadUI({ container, onApply, onClose }) {
     const player = club.players.find(item => item.id === playerId);
     const previous = club.players.find(item => item.id === result.displacedId);
     selection[side + 'Lineup'] = result.lineup;
+    // Finish each on-field exchange; the next marker press starts a NEW choice
+    // rather than accidentally swapping with the just-changed position.
+    selectedSlots[side] = null;
     pendingBench[side] = null;
     for (const key of ['CaptainId', 'CornerTakerId', 'KickinTakerId']) {
       const field = side + key;
