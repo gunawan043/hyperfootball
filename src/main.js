@@ -11,6 +11,7 @@ import { GameSession } from './session.js';
 import { createPlayerProfileUI } from './player-profile-ui.js';
 import { createDemoCatalog, mergeCatalog, createDefaultLineup, createMatchSetup } from './roster.js';
 import { createSquadUI } from './squad-ui.js';
+import { readKeyboardAxes } from './local-keyboard.js';
 
 const $ = id => document.getElementById(id);
 const setText = (element, value) => { if (element.textContent !== String(value)) element.textContent = String(value); };
@@ -46,6 +47,7 @@ let squadSelection = initialSquad.selection;
 let squadSaved = true;
 let matchSetup = createMatchSetup(rosterCatalog, squadSelection);
 let selectedMode = 'match';
+let matchPlayerMode = 'single'; // Explicit: one human vs CPU, or two humans locally.
 let selectedTrainingScenario = 'combination';
 let session = makeSession();
 let simulation = session.simulation;
@@ -64,14 +66,16 @@ let touchShot = false;
 let touchSprint = false;
 let touchClose = false;
 let keyboardShot = false;
+let awayKeyboardShot = false;
 let inspection = null;
 let fpsStart = 0;
 let fpsFrames = 0;
 const pressed = new Set();
-const movementCodes = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','KeyE']);
+const movementCodes = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','KeyE','KeyL']);
 const edges = { passPressed: false, switchPressed: false, shootReleased: false, tacklePressed: false };
+const awayEdges = { passPressed: false, switchPressed: false, shootReleased: false, tacklePressed: false };
 const touchMove = { x: 0, y: 0 };
-const actionCodes = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyJ','KeyK','KeyQ','KeyR','KeyC','KeyH','KeyE','KeyF','KeyV','Escape','Enter']);
+const actionCodes = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyJ','KeyK','KeyQ','KeyR','KeyC','KeyH','KeyE','KeyF','KeyV','KeyL','KeyU','KeyI','KeyO','KeyP','Escape','Enter']);
 const radar = $('radar').getContext('2d');
 const controls = {
   welcome: $('welcome'), hud: $('hud'), loading: $('loading-screen'), pause: $('pause-button'),
@@ -117,7 +121,9 @@ function syncTeamLabels() {
     }
     setText($(`fulltime-${team}-heading`), full);
   }
-  setText($('menu-controlled-team'), `${teamName('home', state, true)} · biru`);
+  setText($('menu-controlled-team'), matchPlayerMode === 'local'
+    ? `${teamName('home', state, true)} (P1) · ${teamName('away', state, true)} (P2)`
+    : `${teamName('home', state, true)} · biru`);
   $('match-session-card').setAttribute('aria-label', `Pertandingan ${teamName('home', state)} melawan ${teamName('away', state)}`);
   const roles = ['GK', 'CB', 'LM', 'RM', 'ST'];
   const labels = $('match-session-card').querySelectorAll('.tactical-sketch text');
@@ -132,7 +138,7 @@ function openSquad() {
   closeInspection(false);
   // The playable match currently controls one human; the two-editor
   // Team Management layout is only an explicitly marked preview for now.
-  squadUI.open({ catalog: rosterCatalog, selection: squadSelection, editorMode: 'single' });
+  squadUI.open({ catalog: rosterCatalog, selection: squadSelection, editorMode: matchPlayerMode });
   openModal('squad');
 }
 
@@ -282,7 +288,8 @@ function rotateInspection(degrees) {
 }
 
 function makeSession() {
-  return new GameSession({ mode: selectedMode, matchSetup: selectedMode === 'match' ? matchSetup : undefined, matchDuration: MATCH_DURATION, difficulty: preferences.difficulty, scenario: selectedTrainingScenario, autoReplay: preferences.autoReplay });
+  return new GameSession({ mode: selectedMode, matchSetup: selectedMode === 'match' ? matchSetup : undefined, matchDuration: MATCH_DURATION, difficulty: preferences.difficulty, scenario: selectedTrainingScenario, autoReplay: preferences.autoReplay,
+    localMultiplayer: selectedMode === 'match' && matchPlayerMode === 'local' });
 }
 
 function syncModeUI() {
@@ -298,13 +305,26 @@ function syncModeUI() {
   $('match-scoreboard').classList.toggle('hidden', !match);
   $('match-status').classList.toggle('hidden', !match);
   $('touch-tackle').classList.toggle('hidden', !match);
+  $('player-mode-selector').classList.toggle('hidden', !match);
+  $('local-controls-note').classList.toggle('hidden', !match || matchPlayerMode !== 'local');
+  $('player-two-card').classList.toggle('hidden', !match || matchPlayerMode !== 'local');
+  $('away-charge-indicator').classList.toggle('hidden', !match || matchPlayerMode !== 'local');
+  $('solo-controls-help').classList.toggle('hidden', match && matchPlayerMode === 'local');
+  $('local-controls-help').classList.toggle('hidden', !match || matchPlayerMode !== 'local');
+  for (const button of document.querySelectorAll('[data-player-mode]')) {
+    const active = button.dataset.playerMode === matchPlayerMode;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  }
+  setText($('away-mode-label'), match && matchPlayerMode === 'local' ? 'PEMAIN 2' : 'LAWAN AI');
   setText($('mode-header-tag'), match ? 'FIVE-A-SIDE' : 'TRAINING GROUND');
   setText($('mode-description'), match
-    ? `Dua tim. Satu lapangan. Bangun serangan, rebut kembali bola, dan tentukan hasil pertandingan bersama ${teamName('home')}.`
+    ? (matchPlayerMode === 'local' ? 'Dua pemain manusia, masing-masing satu tim, bertanding bersama dalam satu layar.' : `Dua tim. Satu lapangan. Bangun serangan, rebut kembali bola, dan tentukan hasil pertandingan bersama ${teamName('home')}.`)
     : 'Rasakan sentuhan pertama. Buka ruang, bangun kombinasi, lalu temukan penyelesaian terbaikmu.');
-  setText($('mode-format'), match ? `5v5 · 3 MENIT · ${teamName('home', simulation.state, true)} vs ${teamName('away', simulation.state, true)}` : '2v1 + KIPER');
+  setText($('mode-format'), match ? `5v5 · 3 MENIT · ${matchPlayerMode === 'local' ? '2 PEMAIN' : 'VS CPU'} · ${teamName('home', simulation.state, true)} vs ${teamName('away', simulation.state, true)}` : '2v1 + KIPER');
   setText($('start-button-label'), match ? 'MULAI PERTANDINGAN' : 'MASUK LAPANGAN');
-  setText($('active-scenario'), match ? 'Pertandingan 5v5' : SCENARIOS[selectedTrainingScenario].title);
+  setText($('active-scenario'), match ? (matchPlayerMode === 'local' ? 'Multiplayer Lokal · 5v5' : 'Pertandingan 5v5') : SCENARIOS[selectedTrainingScenario].title);
+  setText($('squad-button-label'), matchPlayerMode === 'local' ? 'Atur kedua tim' : 'Atur tim kamu');
   setText($('restart-label'), match ? 'Main ulang' : 'Ulangi');
   $('restart-button').title = match ? 'Mulai ulang pertandingan, skor dan waktu (R)' : 'Ulangi posisi latihan (R)';
   setText($('pause-restart'), match ? 'Mulai pertandingan baru' : 'Ulangi posisi awal');
@@ -328,11 +348,23 @@ function chooseMode(mode) {
   view?.snapCamera();
 }
 
+function choosePlayerMode(mode) {
+  if (started || selectedMode !== 'match' || !['single','local'].includes(mode) || matchPlayerMode === mode) return;
+  matchPlayerMode = mode;
+  clearInput();
+  session = makeSession();
+  simulation = session.simulation;
+  lastEventId = 0;
+  syncModeUI();
+  view?.snapCamera();
+}
+
 function clearInput() {
   pressed.clear();
-  keyboardShot = touchShot = false;
+  keyboardShot = awayKeyboardShot = touchShot = false;
   touchSprint = touchClose = false;
   edges.passPressed = edges.switchPressed = edges.shootReleased = edges.tacklePressed = false;
+  awayEdges.passPressed = awayEdges.switchPressed = awayEdges.shootReleased = awayEdges.tacklePressed = false;
   touchMove.x = touchMove.y = 0;
   $('joystick-stick').style.transform = '';
   $('touch-sprint').classList.remove('active');
