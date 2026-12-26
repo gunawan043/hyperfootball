@@ -37,6 +37,8 @@ test('shape chooser updates board and roles without changing XI or creating rati
   const spear = formationBoard(club, line, 'spear');
   assert.equal(diamond.find(p=>p.slot==='LM').role, 'LM');
   assert.equal(shield.find(p=>p.slot==='LM').role, 'LB');
+  assert.equal(shield.find(p=>p.slot==='LM').outOfPosition, true);
+  assert.equal(diamond.find(p=>p.slot==='LM').outOfPosition, false);
   assert.equal(spear.find(p=>p.slot==='RM').role, 'RF');
   assert.notEqual(shield.find(p=>p.slot==='LM').y, diamond.find(p=>p.slot==='LM').y);
   assert.equal(shield.find(p=>p.slot==='GK').playerId, diamond.find(p=>p.slot==='GK').playerId);
