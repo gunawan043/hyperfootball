@@ -130,7 +130,9 @@ function syncTeamLabels() {
 function openSquad() {
   if (started || selectedMode !== 'match') return;
   closeInspection(false);
-  squadUI.open({ catalog: rosterCatalog, selection: squadSelection });
+  // The playable match currently controls one human; the two-editor
+  // Team Management layout is only an explicitly marked preview for now.
+  squadUI.open({ catalog: rosterCatalog, selection: squadSelection, editorMode: 'single' });
   openModal('squad');
 }
 
