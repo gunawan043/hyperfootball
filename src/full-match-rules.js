@@ -238,6 +238,9 @@ export function assessFoulOpportunity({victim,offender,defenders,field,
   const dir=attackSign(attackDirection);
   const goal=field.length/2;
   const forward=victim.z*dir;
+  // A stationary ball carrier does not establish a clear attacking run.
+  // This also protects existing non-card advantage decisions from false DOGSO.
+  if(!finite(victim.vz)||victim.vz*dir<1.5)return none;
   const remaining=goal-forward;
   if(forward<=0||remaining<0)return none;
   const eligible=defenders.filter(p=>p&&p.id!==offender.id&&p.team===offender.team
