@@ -197,9 +197,15 @@ try {
   await page.locator('.squad-mode-option[data-menu="lineup"]').click();
   await screenshot('02-both-teams-desktop.png');
 
-  check(await home.locator('.squad-starter-row').count() === 5
-    && await away.locator('.squad-starter-row').count() === 5,
-    'Both side panels must list five starting players, not just reserves');
+  check(await home.locator('.squad-starter-row').count() === 0
+    && await away.locator('.squad-starter-row').count() === 0,
+    'Starting players must appear ONLY on the pitch, never in the side panel');
+  check(await home.locator('.squad-pitch-player').count() === 5
+    && await away.locator('.squad-pitch-player').count() === 5,
+    'Both teams must display their starting five on their own formation pitch');
+  check(await home.locator('.squad-candidate[data-kind="field"]').count() === 0
+    && await away.locator('.squad-candidate[data-kind="field"]').count() === 0,
+    'Right-hand panels must contain substitutes, not duplicated field players');
   check(await home.locator('.squad-candidate[data-kind="bench"]').count() >= 4,
     'Bench should display non-selected players before a slot is chosen');
   const benchFits = await home.locator('.squad-candidate[data-kind="bench"]').last().evaluate(node => {
@@ -218,9 +224,10 @@ try {
   await away.locator('.squad-pitch-player[data-slot="ST"]').press('Enter');
   check(await page.locator('#squad-away-st').inputValue() === reserveId,
     'Reserve-first substitution did not update the opponent XI');
-  await home.locator('.squad-starter-row[data-starter-slot="ST"]').click();
+  await home.locator('.squad-pitch-player[data-slot="ST"]').focus();
+  await home.locator('.squad-pitch-player[data-slot="ST"]').press('Enter');
   check(await home.locator('.squad-pitch-player[data-slot="ST"]').getAttribute('aria-pressed') === 'true',
-    'Clicking a player in the side roster must select that position on the field');
+    'Clicking a player on the pitch must select their position directly');
   check(await home.locator('.squad-pitch-player').count() === 5, 'Home pitch needs five roles');
   check(await page.locator('.squad-team-away .squad-pitch-player').count() === 5, 'Away pitch needs five roles');
   const originalLm = await page.locator('#squad-home-lm').inputValue();
@@ -231,8 +238,8 @@ try {
   await stMarker.focus();
   await stMarker.press('Enter');
   check(await stMarker.getAttribute('aria-pressed') === 'true', 'Keyboard selection failed to activate ST');
-  check(await home.locator('.squad-candidate[data-kind="bench"]').count() === 3,
-    'ST should offer three compatible reserve outfielders');
+  check(await home.locator('.squad-candidate[data-kind="bench"]:not([disabled])').count() === 3,
+    'ST should allow three compatible outfield reserves without hiding others');
   const reserveSt = home.locator('.squad-candidate[data-kind="bench"][data-player-id="demo:player:ilham"]');
   await reserveSt.click({ timeout: 12000 });
   check(await page.locator('#squad-home-st').inputValue() === 'demo:player:ilham',
@@ -244,8 +251,11 @@ try {
   await lmMarker.focus();
   await lmMarker.press('Enter');
   check(await lmMarker.getAttribute('aria-pressed') === 'true', 'Selecting LM did not update the active slot');
-  const fieldOption = home.locator('.squad-candidate[data-kind="field"][data-player-id="' + originalRm + '"]');
-  await fieldOption.click({ timeout: 12000 });
+  // Two directly selected field markers swap existing starters. They must
+  // never be duplicated as actionable options beside the pitch.
+  const rmMarker = home.locator('.squad-pitch-player[data-slot="RM"]');
+  await rmMarker.focus();
+  await rmMarker.press('Enter');
   check(await page.locator('#squad-home-lm').inputValue() === originalRm,
     'Field swap did not place RM in LM');
   check(await page.locator('#squad-home-rm').inputValue() === originalLm,
@@ -262,10 +272,12 @@ try {
   await keeperMarker.focus();
   await keeperMarker.press('Enter');
   const keeperBench = home.locator('.squad-candidate[data-kind="bench"]');
-  check(await keeperBench.count() === 1, 'GK may only receive actual goalkeeper reserves');
+  check(await keeperBench.count() >= 4, 'Full bench must remain visible when choosing GK');
+  check(await home.locator('.squad-candidate[data-kind="bench"]:not([disabled])').count() === 1,
+    'GK may only activate the reserve goalkeeper');
   check(await home.locator('.squad-candidate[data-kind="field"]').count() === 0,
     'Goalkeeper may not swap into an outfield position');
-  await keeperBench.first().click({ timeout: 12000 });
+  await home.locator('.squad-candidate[data-kind="bench"]:not([disabled])').first().click({ timeout: 12000 });
   check(await page.locator('#squad-home-gk').inputValue() !== originalGk,
     'Goalkeeper substitution did not update the selected lineup');
   check(await home.locator('.squad-pitch-player[data-slot="GK"]').getAttribute('aria-label')
