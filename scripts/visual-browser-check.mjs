@@ -48,7 +48,7 @@ try {
     await page.waitForFunction(() => {
       const buttons = [...document.querySelectorAll('button')];
       return buttons.every(button => !button.disabled);
-    }, { timeout: 40000 });
+    }, null, { timeout: 40000 });
     const text = await page.locator('#results').innerText();
     const rows = JSON.parse(text);
     const metric = rows.at(-1);
