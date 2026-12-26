@@ -287,7 +287,7 @@ export function createSquadUI({ container, onApply, onClose }) {
         + (previous ? '. ' + previous.name + ' menjadi cadangan.' : '.'));
     }
     const card = teamElements.get(side);
-    if (origin === 'candidate') card?.markers.get(slot)?.focus({ preventScroll: true });
+    if (origin === 'candidate' || origin === 'field') card?.markers.get(slot)?.focus({ preventScroll: true });
     else card?.slots.get(slot)?.focus({ preventScroll: true });
   }
 
@@ -440,8 +440,8 @@ export function createSquadUI({ container, onApply, onClose }) {
       card.markers.set(spot.slot, marker);
     }
     const note = element('p', 'squad-board-hint', selectedSlots[side]
-      ? 'Pilih pengganti atau tukar pemain dari daftar sebelah kanan.'
-      : 'Pilih pemain di lapangan untuk melihat pergantian dan perbandingan.');
+      ? 'Pilih cadangan di kanan untuk mengganti, atau pemain lain di lapangan untuk menukar posisi.'
+      : 'Pemain inti berada di lapangan. Daftar kanan hanya cadangan. Pilih dua pemain inti untuk menukar.');
     card.boardHint = note;
     const heading = element('div', 'squad-board-heading');
     heading.append(element('strong', '', 'FORMASI ' + preset.name), element('span', '', '5V5 · ' + preset.subtitle));
