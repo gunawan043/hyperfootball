@@ -106,9 +106,15 @@ export class LockstepJournal {
     // deliver frame 4 before frame 3; that must not permanently deadlock play.
     if(value.sequence<=this.lastSequence[value.side])
       return {accepted:false,reason:'out-of-order-sequence'};
-    for(const entry of this.inputs.values()){
-      if(entry[value.side]?.sequence===value.sequence)
+    for(const [heldFrame,entry] of this.inputs){
+      const existing=entry[value.side];
+      if(!existing)continue;
+      if(existing.sequence===value.sequence)
         return {accepted:false,reason:'duplicate-sequence'};
+      // Sequence must increase with frame number, independent of arrival order.
+      if((heldFrame<value.frame&&existing.sequence>=value.sequence)
+        ||(heldFrame>value.frame&&existing.sequence<=value.sequence))
+        return {accepted:false,reason:'out-of-order-sequence'};
     }
     previous[value.side]=value;
     this.inputs.set(value.frame,previous);
