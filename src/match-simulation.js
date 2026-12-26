@@ -5,6 +5,7 @@ import { chooseAiPass } from './ai-pass-selection.js';
 import { chooseSupportPosition } from './ai-support-position.js';
 import { planTeamTactics } from './tactical-ai.js';
 import { isFormation, resolveFormation, formationTarget } from './formation-presets.js';
+import { normalizeInstructions, applyPlayerInstruction } from './player-instructions.js';
 
 /**
  * Deterministic, continuous five-a-side football. Metres and seconds are used
@@ -148,6 +149,16 @@ function snapshotMatchSetup(input) {
       if (!isFormation(team.formation))
         throw new TypeError('Formasi pertandingan 5v5 tidak valid.');
       if (team.formation !== 'diamond') setup.teams[side].formation = team.formation;
+    }
+    const instructions = normalizeInstructions(team.instructions);
+    if (Object.keys(instructions).length) setup.teams[side].instructions = instructions;
+    const outfieldIds = setup.lineups[side].filter(entry => entry.slot !== 'GK').map(entry => entry.playerId);
+    for (const field of ['cornerTakerId', 'kickinTakerId']) {
+      if (team[field] == null) continue;
+      const takerId = setupText(team[field], 'ID eksekutor bola mati');
+      if (!outfieldIds.includes(takerId))
+        throw new TypeError('Eksekutor bola mati harus pemain lapangan inti yang sah.');
+      setup.teams[side][field] = takerId;
     }
     if (team.captainPlayerId != null) {
       const captainId = setupText(team.captainPlayerId, 'ID kapten');
@@ -352,7 +363,14 @@ export class MatchSimulation {
     let taker;
     if (next.kind === 'kickoff') taker = this._outfield(next.team).find(player => player.position === 'ST');
     else if (next.kind === 'goalkick') taker = state.players.find(player => player.team === next.team && player.role === 'keeper');
-    else taker = this._outfield(next.team).sort((a, b) => distance(a, next) - distance(b, next))[0];
+    else {
+      const role = next.kind === 'corner' ? 'cornerTakerId'
+        : next.kind === 'kickin' ? 'kickinTakerId' : null;
+      const assignedId = role ? this._setup?.teams?.[next.team]?.[role] : null;
+      const assignedSlot = assignedId ? this._setup?.lineups?.[next.team]?.find(entry => entry.playerId === assignedId)?.slot : null;
+      taker = assignedSlot ? this._outfield(next.team).find(player => player.position === assignedSlot) : null;
+      if (!taker) taker = this._outfield(next.team).sort((a, b) => distance(a, next) - distance(b, next))[0];
+    }
     taker.x = next.x;
     taker.z = clamp(next.z - dir * 0.65, -HALF_LENGTH + 0.4, HALF_LENGTH - 0.4);
     taker.vx = 0; taker.vz = 0;
@@ -559,19 +577,27 @@ export class MatchSimulation {
       const baseSpeed = team === 'home' ? 4.55 : level.speed;
       for (const player of this._outfield(team)) {
         if (player.id === state.controlledId) continue;
-        const order = intentions.get(player.id);
+        let order = intentions.get(player.id);
         const intendedReceiver = !owner && this._kickInfo?.type === 'pass' && this._kickInfo.to === player.id;
         if (player.id === owner?.id) {
           this._aiPossession(player, dt);
           continue;
+        }
+        // A slot instruction is evaluated only after the normal tactical
+        // planner. Never override the human player, ball carrier, protected
+        // pass receiver or a pre-existing pass corridor.
+        const reservedReceiver = !owner && this._kickInfo?.type === 'pass'
+          && this._player(this._kickInfo.from)?.team === team;
+        if (!intendedReceiver && !reservedReceiver && player.id !== owner?.id) {
+          order = applyPlayerInstruction(order, this._setup?.teams?.[team]?.instructions?.[player.position], {
+            player, ball, possessionTeam: owner?.team ?? state.possessionTeam, direction: direction(team),
+          });
         }
         let target = order?.target ?? { x: player.x, z: player.z };
         let speed = baseSpeed;
         // During an outgoing manual pass, reserve the receiving corridor for
         // the designated target. Uninvolved teammates must not cut across it
         // and accidentally collect the ball before the intended receiver.
-        const reservedReceiver = !owner && this._kickInfo?.type === 'pass'
-          && this._player(this._kickInfo.from)?.team === team;
         if (reservedReceiver && !intendedReceiver) target = { x: player.x, z: player.z };
         if (intendedReceiver) {
           // A released GAME-01 pass always takes precedence over a support run.
