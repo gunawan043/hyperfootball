@@ -1,7 +1,8 @@
 import { FULL_FIELD, demoFullMatchSetup, fullFormationPosition, canOccupyFullSlot } from './full-match-formations.js';
 import { checkOffside, evaluateTackle, applyCard, checkSubstitution,
   keeperInsideOwnPenaltyArea, goalkeeperEightSecondCorner,
-  shouldPlayAdvantage, directRestartGoalDecision } from './full-match-rules.js';
+  shouldPlayAdvantage, directRestartGoalDecision, goalkeeperHandDecision,
+  evaluateHandball } from './full-match-rules.js';
 
 /**
  * E2 opt-in 11v11 match laboratory, not a replacement for 5v5 MatchSimulation.
@@ -106,6 +107,9 @@ export class FullMatchSimulation {
       restart:null,offsidePending:null,restartOrigin:null,directRestart:null,
       // Open-play keeper possession only: goal kicks are taken with the foot.
       keeperControl:null,advantage:null,
+      // Explicit ball origin prevents every team-mate touch being mistaken
+      // for a deliberately kicked ball to the goalkeeper (Law 12).
+      ballDelivery:null,keeperFootRestriction:null,keeperHandsReleased:null,
       substitutions:{home:0,away:0},windows:{home:0,away:0},
       stats:{home:{passes:0,shots:0,fouls:0,yellows:0,reds:0,offsides:0},
         away:{passes:0,shots:0,fouls:0,yellows:0,reds:0,offsides:0}},
@@ -149,6 +153,9 @@ export class FullMatchSimulation {
     this.state.directRestart=null;
     this.state.keeperControl=null;
     this.state.advantage=null;
+    this.state.ballDelivery=null;
+    this.state.keeperFootRestriction=null;
+    this.state.keeperHandsReleased=null;
     this._goalKickRelease=0;
     this._kickLock=.28;
     const homeAttacker=this._outfield('home').find(p=>p.slot==='ST')||this._outfield('home').at(-1);
@@ -191,6 +198,9 @@ export class FullMatchSimulation {
       vx:0,vz:0,vy:0,owner:taker.id,lastTouched:taker.id};
     this.state.restart=null;this.state.offsidePending=null;
     this.state.keeperControl=null;
+    this.state.ballDelivery=null;
+    this.state.keeperFootRestriction=null;
+    this.state.keeperHandsReleased=null;
     this.state.directRestart=null;
     // Law 11 exempts ONLY the ball received directly from these three
     // restarts. Consuming the origin at the first kick prevents a permanent
@@ -227,6 +237,9 @@ export class FullMatchSimulation {
     this.state.restartOrigin=null;
     this.state.directRestart=null;
     this.state.keeperControl=null;
+    this.state.ballDelivery=null;
+    this.state.keeperFootRestriction=null;
+    this.state.keeperHandsReleased=null;
     this._goalKickRelease=0;
     this._passCandidate=null;
     this._openWindow={home:false,away:false};
@@ -319,7 +332,9 @@ export class FullMatchSimulation {
     const direction=dirFor(player.team,this.state.period);
     const options=this._outfield(player.team).filter(p=>p.id!==player.id)
       .sort((a,b)=>distance(a,player)-distance(b,player)||a.id.localeCompare(b.id));
-    const desired=options.find(p=>p.id===targetId);
+    // Only an EXPLICIT destination may target the goalkeeper: automatic
+    // passing still favours outfield team-mates like the original game.
+    const desired=this._team(player.team).find(p=>p.id===targetId && p.id!==player.id);
     const receiver=desired||options.filter(p=>distance(p,player)<38)
       .sort((a,b)=>{
         const score=p=>distance(p,player)-((p.z-player.z)*direction)*.25;
@@ -331,8 +346,18 @@ export class FullMatchSimulation {
     const offside=checkOffside({passer:player,receiver,ball:this.state.ball,defenders:opponents,
       direction,restart});
     this.state.offsidePending=offside.offside?{receiverId:receiver.id,side:player.team,spot:offside.spot}:null;
-    this.state.directRestart=this.state.restartOrigin
-      ? {type:this.state.restartOrigin,side:player.team,kickerId:player.id}:null;
+    const origin=this.state.restartOrigin;
+    this.state.directRestart=origin
+      ? {type:origin,side:player.team,kickerId:player.id}:null;
+    this.state.ballDelivery={
+      kind:origin==='throw-in'?'throw-in':'deliberate-kick',
+      team:player.team,byId:player.id,
+      intendedKeeperId:receiver.role==='keeper'?receiver.id:null,
+    };
+    const hadHands=this.state.keeperControl?.keeperId===player.id
+      &&this.state.keeperControl.hands;
+    this.state.keeperHandsReleased=hadHands?player.id:null;
+    this.state.keeperFootRestriction=null;
     this.state.restartOrigin=null;
     this.state.keeperControl=null;
     this._goalKickRelease=0;
@@ -366,6 +391,11 @@ export class FullMatchSimulation {
     this.state.advantage=null;
     this.state.directRestart=this.state.restartOrigin
       ? {type:this.state.restartOrigin,side:player.team,kickerId:player.id}:null;
+    const hadHands=this.state.keeperControl?.keeperId===player.id
+      &&this.state.keeperControl.hands;
+    this.state.keeperHandsReleased=hadHands?player.id:null;
+    this.state.keeperFootRestriction=null;
+    this.state.ballDelivery=null;
     this.state.restartOrigin=null;this.state.keeperControl=null;this._goalKickRelease=0;
     this._kickLock=.25;this._aiClock=0;
     this.state.stats[player.team].shots++;
@@ -441,6 +471,9 @@ export class FullMatchSimulation {
       this.state.restartOrigin=null;
       this.state.directRestart=null;
       this.state.keeperControl=null;
+      this.state.ballDelivery=null;
+      this.state.keeperFootRestriction=null;
+      this.state.keeperHandsReleased=null;
       this._goalKickRelease=0;
       this._kickLock=.13;
       this._event('tackle',player.name+' wins possession');
@@ -465,6 +498,11 @@ export class FullMatchSimulation {
         {x:ball.x,z:ball.z},'Illegal second touch by '+claim.name);
       return;
     }
+    const handVerdict=claim.role==='keeper'?goalkeeperHandDecision({
+      keeper:claim,field:FULL_FIELD,period:this.state.period,
+      delivery:this.state.ballDelivery,
+      releasedOwnHands:this.state.keeperHandsReleased===claim.id,
+    }):null;
     this.state.ball.owner=claim.id;
     this.state.ball.vx=this.state.ball.vz=0;
     this.state.ball.y=FULL_FIELD.ballRadius;
@@ -475,18 +513,89 @@ export class FullMatchSimulation {
     this.state.directRestart=null;
     this._goalKickRelease=0;
     this._passCandidate=null;
-    // Distinguish a legal hand catch in the keeper's own penalty area from
-    // a keeper controlling with their feet outside that area.
+    // The AI must NEVER automatically commit an illegal hand catch.
+    // After a deliberate back-pass or teammate throw, the GK receives with
+    // their FEET until they kick it into play. A future catch attempt can be
+    // judged separately against the saved provenance.
+    const direct=this.state.ballDelivery;
+    const fromTeam=direct?.team===claim.team;
+    const restrictedSource=fromTeam&&(
+      direct.kind==='throw-in' || (direct.kind==='deliberate-kick'
+        &&direct.intendedKeeperId===claim.id)
+    );
+    const restrictedReason=this.state.keeperHandsReleased===claim.id
+      ? 'second-hand-touch-after-release'
+      :restrictedSource
+        ? direct.kind==='throw-in'?'direct-teammate-throw-in':'deliberate-teammate-kick'
+        :null;
+    this.state.keeperFootRestriction=claim.role==='keeper'&&restrictedReason
+      ? {keeperId:claim.id,reason:restrictedReason}:null;
     this.state.keeperControl=claim.role==='keeper'
-      ? {keeperId:claim.id,elapsed:0,
-        hands:keeperInsideOwnPenaltyArea({keeper:claim,period:this.state.period,field:FULL_FIELD})}
-      : null;
+      ? {keeperId:claim.id,elapsed:0,hands:handVerdict.allowed}:null;
+    this.state.ballDelivery=null;
+    if(claim.role!=='keeper')this.state.keeperHandsReleased=null;
     if(this.state.keeperControl?.hands)
       this._event('keeper-catch',claim.name+' catches the ball');
+    else if(this.state.keeperFootRestriction)
+      this._event('keeper-feet',claim.name+' controls back-pass with feet');
     // Human possession follows the selected receiver, not an AI controller.
     if(claim.role!=='keeper'&&(claim.team==='home'||this.localMultiplayer))
       this._setSelected(claim.team,claim.id);
     this._reviewAdvantagePossession();
+  }
+  /**
+   * Entry point for an observed hand/arm contact event from animation or
+   * input. Never generate random handballs from the current 2D ball physics.
+   * The automatic keeper AI traps illegal back-passes with FEET; only an
+   * explicit observed hand attempt is penalised.
+   */
+  observeHandContact(playerId,{deliberate=false,unnaturalArm=false,immediateScorer=false}={}){
+    const player=this._actor(playerId),state=this.state;
+    if(state.phase!=='playing'||!player?.active||player.discipline.red
+      ||(state.ball.owner!==player.id&&distance(player,state.ball)>1.65))
+      return {handled:false,reason:'no-active-hand-contact'};
+    if(player.role==='keeper'){
+      if(state.keeperControl?.keeperId===player.id&&state.keeperControl.hands)
+        return {handled:true,offence:false,reason:'already-holding'};
+      const restriction=state.keeperFootRestriction?.keeperId===player.id
+        ? state.keeperFootRestriction.reason : null;
+      const delivery=restriction==='direct-teammate-throw-in'
+        ? {kind:'throw-in',team:player.team}
+        :restriction==='deliberate-teammate-kick'
+          ? {kind:'deliberate-kick',team:player.team,intendedKeeperId:player.id}
+          :state.ballDelivery;
+      const verdict=goalkeeperHandDecision({
+        keeper:player,field:FULL_FIELD,period:state.period,delivery,
+        releasedOwnHands:state.keeperHandsReleased===player.id,
+      });
+      if(!verdict.allowed){
+        state.stats[player.team].fouls++;
+        this._stop(verdict.type,verdict.awardedTo,verdict.spot,
+          'Illegal keeper handling: '+verdict.reason);
+        return {handled:true,offence:true,type:verdict.type,reason:verdict.reason};
+      }
+      state.ball.owner=player.id;
+      state.ball.lastTouched=player.id;
+      state.ball.vx=state.ball.vz=0;
+      state.ball.y=1.15;
+      state.possessionTeam=player.team;
+      state.ballDelivery=null;state.offsidePending=null;
+      state.directRestart=null;
+      state.keeperFootRestriction=null;
+      state.keeperHandsReleased=null;
+      state.keeperControl={keeperId:player.id,elapsed:0,hands:true};
+      this._event('keeper-catch',player.name+' catches the ball');
+      return {handled:true,offence:false,reason:'legal-catch'};
+    }
+    const verdict=evaluateHandball({
+      player,field:FULL_FIELD,period:state.period,
+      deliberate,unnaturalArm,immediateScorer,
+    });
+    if(!verdict.foul)return {handled:true,offence:false,reason:verdict.reason};
+    state.stats[player.team].fouls++;
+    this._stop(verdict.type,verdict.awardedTo,verdict.spot,
+      'Handball by '+player.name+': '+verdict.reason);
+    return {handled:true,offence:true,type:verdict.type,reason:verdict.reason};
   }
   _ball(dt){
     const ball=this.state.ball;
