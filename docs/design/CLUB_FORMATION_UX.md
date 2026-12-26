@@ -41,3 +41,20 @@ Saat ini `src/squad-ui.js` sudah memiliki pemilihan dua klub, lima dropdown slot
 3. **B0.3**: browser regression, snapshot tampilan, mobile responsiveness, integrasi sim.
 4. **B0.4**: navigasi klub berdasarkan liga/negara dan preset taktik hanya setelah data kategorinya tersedia.
 5. **E**: arsitektur formasi 11v11 dan variasi seperti 4-2-2-2 setelah fitur match yang mendukung tersedia.
+
+
+## Keputusan desain terkoreksi — B0.3 (26 Desember 2026)
+
+**Kedua tim wajib tampil pada layar manajemen yang sama.** Jangan menyembunyikan salah satunya ketika memilih pengaturan. Pada desktop lebar, kedua tim ditampilkan berdampingan; di masing-masing tim, **diagram formasi berada di kiri dan daftar pemain inti/cadangan di kanan**, bukan di bawah. Ketika layar mengecil, kedua tim masih tersedia dengan scroll; daftar tetap berada di sisi lapangan, bukan berpindah ke bawah. Navigasi Tim Kamu/Lawan hanyalah pintasan fokus.
+
+Menu konsol yang ditampilkan:
+
+- **Klub:** cari dan pilih klub nyata/impor atau demo pada masing-masing sisi. Tidak mengarang liga yang tidak ada dalam data.
+- **Susunan:** pilih pemain dari lapangan, ganti dari cadangan dan tukar posisi, dengan validasi GK/duplikat dan opsi kontrol manual lanjutan.
+- **Formasi:** formasi 1–2–1 (4 pemain lapangan + kiper) benar-benar didukung; reset susunan terpisah untuk kedua tim. Alternatif 11v11 belum aktif.
+- **Taktik:** preset sederhana bertahan/seimbang/menyerang memengaruhi posisi pemain pendukung tanpa bola di mesin pertandingan; tidak disebut sebagai sistem taktik lengkap EA FC.
+- **Peran:** penunjukan kapten yang tetap cocok dengan lineup serta disimpan di snapshot pertandingan. Peran corner/penalti belum tersedia karena aturan 5v5 prototipe belum lengkap.
+- **Pemain:** profil/atribut berdasarkan data yang benar-benar tersedia, tanpa rating EA/PES palsu.
+- **Data:** status provider, impor/ekspor katalog yang telah ada, dan sumber/timestamp.
+
+Keputusan ini menggantikan usulan awal untuk hanya menampilkan satu tim pada satu waktu. Referensi EA Sports FC/FIFA/PES digunakan untuk alur interaksi dan hierarki, tetapi Hyperfootball tetap memakai identitas visual orisinal. Penerimaan memerlukan screenshot desktop yang memperlihatkan kedua tim dan dua panel pemain di samping lapangan, serta tes mobile, interaksi, snapshot dan WebGL.

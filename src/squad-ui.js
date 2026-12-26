@@ -57,6 +57,9 @@ export function createSquadUI({ container, onApply, onClose }) {
   let elements = {};
   const teamElements = new Map();
   const selectedSlots = { home: null, away: null };
+  let activeSide = 'home';
+  let activeMenu = 'lineup';
+  let clubQuery = '';
 
   function clubFor(side) {
     return catalog?.clubs?.find(club => club.id === selection?.[`${side}ClubId`]) || null;
@@ -74,6 +77,9 @@ export function createSquadUI({ container, onApply, onClose }) {
     applying = false;
     selectedSlots.home = null;
     selectedSlots.away = null;
+    activeSide = 'home';
+    activeMenu = 'lineup';
+    clubQuery = '';
   }
 
   function requestClose() {
@@ -118,6 +124,10 @@ export function createSquadUI({ container, onApply, onClose }) {
         }
       }
       next[`${side}Lineup`] = lineup;
+      if (next[side + 'CaptainId'] && !Object.values(lineup).includes(next[side + 'CaptainId']))
+        next[side + 'CaptainId'] = null;
+      if (!['balanced', 'defensive', 'attacking'].includes(next[side + 'Style']))
+        next[side + 'Style'] = 'balanced';
     }
     selection = next;
     return repaired;
@@ -149,7 +159,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     for (const side of ['home', 'away']) {
       const card = teamElements.get(side);
       for (const candidate of card?.reserves.querySelectorAll('.squad-candidate') || []) {
-        candidate.disabled = !selectedSlots[side] || importing || applying;
+        candidate.disabled = (candidate.dataset.starterSlot == null && !selectedSlots[side]) || importing || applying;
       }
     }
   }
@@ -171,15 +181,23 @@ export function createSquadUI({ container, onApply, onClose }) {
     const other = side === 'home' ? 'away' : 'home';
     const oldId = selection[`${side}ClubId`];
     const oldLineup = selection[`${side}Lineup`];
+    const oldCaptain = selection[side + 'CaptainId'] || null;
+    const oldStyle = selection[side + 'Style'] || 'balanced';
     if (selection[`${other}ClubId`] === id && oldId !== id) {
       selection[`${side}ClubId`] = id;
       selection[`${side}Lineup`] = { ...selection[`${other}Lineup`] };
       selection[`${other}ClubId`] = oldId;
       selection[`${other}Lineup`] = { ...oldLineup };
+      selection[side + 'CaptainId'] = selection[other + 'CaptainId'] || null;
+      selection[other + 'CaptainId'] = oldCaptain;
+      selection[side + 'Style'] = selection[other + 'Style'] || 'balanced';
+      selection[other + 'Style'] = oldStyle;
       notify('info', 'Kedua tim bertukar sisi. Tim kamu bermain dengan warna biru.');
     } else {
       selection[`${side}ClubId`] = id;
       selection[`${side}Lineup`] = { ...createDefaultLineup(clubFor(side)) };
+      selection[side + 'CaptainId'] = null;
+      selection[side + 'Style'] = 'balanced';
       notify('info', 'Susunan awal disiapkan. Kamu dapat mengganti pemain pada tiap posisi.');
     }
     renderTeams();
@@ -199,7 +217,11 @@ export function createSquadUI({ container, onApply, onClose }) {
     const player = club.players.find(item => item.id === playerId);
     const previous = club.players.find(item => item.id === result.displacedId);
     selection[side + 'Lineup'] = result.lineup;
+    if (selection[side + 'CaptainId']
+      && !Object.values(result.lineup).includes(selection[side + 'CaptainId']))
+      selection[side + 'CaptainId'] = null;
     renderTeam(side);
+    if (activeMenu === 'roles' || activeMenu === 'players') renderMenu();
     updateValidation();
     if (result.action === 'swap') {
       notify('info', player.name + ' bertukar posisi dengan ' + previous.name + ' (' + result.fromSlot + ' ↔ ' + slot + ').');
@@ -214,6 +236,7 @@ export function createSquadUI({ container, onApply, onClose }) {
 
   function selectPosition(side, slot) {
     if (!opened || !LINEUP_SLOTS.includes(slot) || !clubFor(side)) return;
+    activeSide = side;
     selectedSlots[side] = slot;
     const card = teamElements.get(side);
     for (const [code, marker] of card.markers) {
@@ -221,6 +244,8 @@ export function createSquadUI({ container, onApply, onClose }) {
     }
     card.boardHint.textContent = 'Posisi ' + slot + ' dipilih. Pilih cadangan atau pemain inti lain di bawah.';
     renderCandidates(side, clubFor(side));
+    for (const [key, shortcut] of elements.teamTabs || []) shortcut.setAttribute('aria-pressed', String(key === side));
+    if (activeMenu === 'players') renderMenu();
   }
 
   function renderCandidates(side, club) {
@@ -230,12 +255,31 @@ export function createSquadUI({ container, onApply, onClose }) {
     const slot = selectedSlots[side];
     panel.setAttribute('aria-label', 'Pilihan pemain ' + SIDE_NAMES[side]);
     const heading = element('div', 'squad-candidates-heading');
-    heading.append(element('strong', '', slot ? 'GANTI PEMAIN · ' + slot : 'BANGKU CADANGAN'));
+    heading.append(element('strong', '', slot ? 'GANTI PEMAIN · ' + slot : 'SUSUNAN PEMAIN'));
     const guidance = element('p', 'squad-candidates-hint', slot
       ? 'Pilih pengganti untuk ' + slot + '. Kamu juga bisa menukar pemain inti.'
       : 'Pilih posisi di lapangan untuk mengganti atau menukar pemain.');
     panel.append(heading, guidance);
     if (!club) return;
+    // Show the selected footballer at a glance without inventing source data.
+    if (slot) {
+      const selectedId = selection[side + 'Lineup']?.[slot];
+      const selected = club.players.find(player => player.id === selectedId);
+      if (selected) {
+        const focus = element('div', 'squad-focus-card');
+        const portrait = element('span', 'squad-focus-avatar');
+        portrait.setAttribute('aria-hidden', 'true');
+        portrait.append(element('span', 'squad-avatar-head'), element('span', 'squad-avatar-kit'));
+        const identity = element('div', 'squad-focus-identity');
+        identity.append(element('span', 'squad-focus-caption', 'SELECTED PLAYER'),
+          element('strong', '', selected.name),
+          element('span', '', (selected.primaryPosition || slot) + ' · #' + shirtNumber(selected)));
+        const ovr = element('div', 'squad-focus-rating');
+        ovr.append(element('strong', '', rating(selected)), element('span', '', 'OVR'));
+        focus.append(portrait, identity, ovr);
+        panel.append(focus);
+      }
+    }
 
     const lineup = selection[side + 'Lineup'];
     const selectedIds = new Set(Object.values(lineup).filter(Boolean));
@@ -247,6 +291,34 @@ export function createSquadUI({ container, onApply, onClose }) {
       })),
       swaps: [],
     };
+
+    // Console roster panel: starters first, then reserves beside the pitch.
+    const starters = element('div', 'squad-starter-group');
+    starters.append(element('span', 'squad-candidate-label', 'PEMAIN INTI · 5'));
+    const starterList = element('div', 'squad-candidate-list');
+    for (const code of LINEUP_SLOTS) {
+      const starter = club.players.find(player => player.id === lineup[code]);
+      if (!starter) continue;
+      const action = button('', 'squad-candidate squad-starter-row', () => {
+        selectPosition(side, code);
+        card.reserves.querySelector('[data-starter-slot="' + code + '"]')
+          ?.focus({ preventScroll: true });
+      });
+      action.dataset.starterSlot = code;
+      action.disabled = importing || applying;
+      action.setAttribute('aria-pressed', String(slot === code));
+      action.setAttribute('aria-label', code + ', ' + starter.name + ', nomor '
+        + shirtNumber(starter) + ', OVR ' + rating(starter) + '. Pilih posisi.');
+      action.append(element('span', 'squad-candidate-number', shirtNumber(starter)));
+      const identity = element('span', 'squad-candidate-identity');
+      identity.append(element('strong', '', starter.name),
+        element('span', '', code + ' · OVR ' + rating(starter)));
+      action.append(identity,
+        element('span', 'squad-candidate-action', selection[side + 'CaptainId'] === starter.id ? 'KAPTEN' : 'INTI'));
+      starterList.append(action);
+    }
+    starters.append(starterList);
+    panel.append(starters);
 
     function group(label, candidates, kind) {
       const section = element('div', 'squad-candidate-group');
@@ -307,20 +379,25 @@ export function createSquadUI({ container, onApply, onClose }) {
       marker.dataset.slot = spot.slot;
       marker.setAttribute('aria-label', `${spot.slot}: ${spot.name}, nomor ${spot.number}, OVR ${spot.overall}. Pilih untuk mengganti.`);
       marker.title = `Ganti ${spot.slot} · ${spot.name}`;
+      const avatar = element('span', 'squad-pitch-avatar');
+      avatar.setAttribute('aria-hidden', 'true');
+      avatar.append(element('span', 'squad-avatar-head'), element('span', 'squad-avatar-kit'));
       const shirt = element('span', 'squad-pitch-shirt', spot.number);
       const code = element('span', 'squad-pitch-position', spot.slot);
       const name = element('span', 'squad-pitch-name', spot.name);
       const overall = element('span', 'squad-pitch-overall', `OVR ${spot.overall}`);
-      marker.append(shirt, code, name, overall);
+      marker.append(avatar, shirt, code, name, overall);
+      if (selection[side + 'CaptainId'] === spot.playerId)
+        marker.append(element('span', 'squad-captain-badge', 'C'));
       pitch.append(marker);
       card.markers.set(spot.slot, marker);
     }
     const note = element('p', 'squad-board-hint', selectedSlots[side]
-      ? 'Posisi ' + selectedSlots[side] + ' dipilih. Pilih cadangan atau pemain inti lain di bawah.'
-      : 'Pilih posisi di lapangan, lalu pilih cadangan atau tukar pemain inti.');
+      ? 'Pilih pengganti atau tukar pemain dari daftar sebelah kanan.'
+      : 'Pilih pemain di lapangan untuk melihat pergantian dan perbandingan.');
     card.boardHint = note;
     const heading = element('div', 'squad-board-heading');
-    heading.append(element('strong', '', 'FORMASI 1–2–1'), element('span', '', '5 pemain termasuk kiper'));
+    heading.append(element('strong', '', 'FORMATION 1–2–1'), element('span', '', '5V5 · GK + 4 PEMAIN'));
     board.append(heading, pitch, note);
   }
 
@@ -385,8 +462,234 @@ export function createSquadUI({ container, onApply, onClose }) {
     card.ratingNote.textContent = unrated ? `${unrated} pemain belum dinilai. Tanda — menunjukkan nilai yang belum tersedia; permainan memakai kemampuan dasar.` : 'OVR mengikuti profil pemain. Pilihan posisi di sini menentukan peran dalam susunan 5v5.';
   }
 
+
+  const MENU_ITEMS = [
+    ['clubs', 'KLUB'], ['lineup', 'SUSUNAN'], ['formation', 'FORMASI'],
+    ['tactics', 'TAKTIK'], ['roles', 'PERAN'], ['players', 'PEMAIN'], ['data', 'DATA'],
+  ];
+
+  function setMenu(name) {
+    if (!MENU_ITEMS.some(item => item[0] === name)) return;
+    activeMenu = name;
+    renderMenu();
+    if (name === 'clubs') elements.menuContext?.querySelector('input')?.focus({ preventScroll: true });
+  }
+
+  function resetTeamLineup(side) {
+    if (!opened || importing || applying) return;
+    const club = clubFor(side);
+    if (!club) return;
+    selection[side + 'Lineup'] = { ...createDefaultLineup(club) };
+    selectedSlots[side] = null;
+    selection[side + 'CaptainId'] = null;
+    renderTeams();
+    notify('info', 'Susunan awal ' + club.name + ' dikembalikan.');
+  }
+
+  function renderMenu() {
+    const panel = elements.menuContext;
+    if (!panel) return;
+    for (const [id, action] of elements.modeButtons || []) {
+      action.setAttribute('aria-pressed', String(id === activeMenu));
+    }
+    panel.replaceChildren();
+    panel.hidden = activeMenu === 'lineup';
+    if (panel.hidden) return;
+    const heading = element('div', 'squad-context-heading');
+    const titles = { clubs: 'PILIH KLUB', formation: 'PENGATURAN FORMASI',
+      tactics: 'PENDEKATAN TIM', roles: 'PERAN PEMAIN', players: 'DETAIL PEMAIN', data: 'DATA & SUMBER' };
+    heading.append(element('strong', '', titles[activeMenu] || 'TEAM MANAGEMENT'));
+    const dismiss = button('TUTUP ×', 'squad-context-dismiss', () => setMenu('lineup'));
+    heading.append(dismiss);
+    panel.append(heading);
+
+    if (activeMenu === 'clubs') {
+      const instructions = element('p', 'squad-context-note',
+        'Pilih sisi tim, cari klub berdasarkan nama, lalu pilih. Skuad dan sumber data tetap ditampilkan di kedua sisi.');
+      const sides = element('div', 'squad-context-sides');
+      for (const side of ['home', 'away']) {
+        const choice = button(side === 'home' ? 'TIM KAMU' : 'LAWAN', 'squad-context-side', () => showSide(side));
+        choice.setAttribute('aria-pressed', String(activeSide === side));
+        sides.append(choice);
+      }
+      const search = element('input', 'squad-club-search');
+      search.type = 'search';
+      search.placeholder = 'Cari nama klub…';
+      search.setAttribute('aria-label', 'Cari klub');
+      search.value = clubQuery;
+      const results = element('div', 'squad-club-directory');
+      const refresh = () => {
+        results.replaceChildren();
+        const query = clubQuery.trim().toLocaleLowerCase('id-ID');
+        const matches = (catalog?.clubs || []).filter(club => club.name.toLocaleLowerCase('id-ID').includes(query));
+        for (const club of matches) {
+          const item = button('', 'squad-club-choice', () => changeClub(activeSide, club.id));
+          item.setAttribute('aria-label', 'Pilih ' + club.name + ' untuk ' + SIDE_NAMES[activeSide]);
+          item.append(element('strong', '', club.name),
+            element('span', '', club.identityKind === 'fictional' ? 'DEMO' : 'DATA IMPOR'),
+            element('span', '', club.source?.label || 'Sumber belum diketahui'));
+          results.append(item);
+        }
+        if (!matches.length) results.append(element('p', 'squad-context-note', 'Tidak ada klub yang cocok.'));
+      };
+      search.addEventListener('input', () => { clubQuery = search.value; refresh(); });
+      panel.append(instructions, sides, search, results);
+      refresh();
+      return;
+    }
+
+    if (activeMenu === 'formation') {
+      panel.append(element('p', 'squad-context-note',
+        'Formasi mesin pertandingan saat ini: 1–2–1 + kiper (5v5). Posisi GK, CB, LM, RM, ST dapat diisi dan ditukar dari lapangan. Variasi 11v11 belum didukung.'));
+      const controls = element('div', 'squad-context-actions');
+      for (const side of ['home', 'away']) {
+        const club = clubFor(side);
+        controls.append(button('RESET SUSUNAN · ' + (club?.shortName || SIDE_NAMES[side]), 'squad-context-action',
+          () => resetTeamLineup(side)));
+      }
+      panel.append(controls);
+      return;
+    }
+
+    if (activeMenu === 'tactics') {
+      panel.append(element('p', 'squad-context-note',
+        'Pilih pendekatan posisi tanpa bola untuk setiap tim. Menyerang mendorong pemain pendukung naik; bertahan membuat mereka lebih dalam. Umpan manual tetap dikendalikan pemain.'));
+      const controls = element('div', 'squad-context-sides');
+      const options = [['defensive', 'BERTAHAN'], ['balanced', 'SEIMBANG'], ['attacking', 'MENYERANG']];
+      for (const side of ['home', 'away']) {
+        const group = element('div', 'squad-tactic-team');
+        group.append(element('strong', '', (clubFor(side)?.name || SIDE_NAMES[side]).toUpperCase()));
+        const buttons = element('div', 'squad-tactic-options');
+        for (const [value, label] of options) {
+          const item = button(label, 'squad-tactic-option', () => {
+            if (!opened || importing || applying) return;
+            selection[side + 'Style'] = value;
+            renderMenu();
+            notify('info', 'Pendekatan ' + (clubFor(side)?.name || side) + ': ' + label.toLowerCase() + '.');
+          });
+          item.setAttribute('aria-pressed', String((selection[side + 'Style'] || 'balanced') === value));
+          item.dataset.side = side;
+          item.dataset.style = value;
+          buttons.append(item);
+        }
+        group.append(buttons);
+        controls.append(group);
+      }
+      panel.append(controls);
+      return;
+    }
+
+    if (activeMenu === 'roles') {
+      panel.append(element('p', 'squad-context-note',
+        'Tentukan kapten dari lima pemain inti setiap tim. Penetapan tersimpan dalam susunan pertandingan; peran bola mati belum diaktifkan dalam format 5v5.'));
+      const controls = element('div', 'squad-context-sides');
+      for (const side of ['home', 'away']) {
+        const club = clubFor(side);
+        const group = element('div', 'squad-role-team');
+        group.append(element('strong', '', (club?.name || SIDE_NAMES[side]).toUpperCase()));
+        for (const slot of LINEUP_SLOTS) {
+          const player = club?.players.find(item => item.id === selection[side + 'Lineup']?.[slot]);
+          if (!player) continue;
+          const item = button(slot + ' · ' + player.name, 'squad-role-option', () => {
+            if (!opened || importing || applying) return;
+            selection[side + 'CaptainId'] = player.id;
+            renderTeam(side);
+            renderMenu();
+            notify('info', player.name + ' dipilih sebagai kapten ' + club.name + '.');
+          });
+          item.setAttribute('aria-pressed', String(selection[side + 'CaptainId'] === player.id));
+          group.append(item);
+        }
+        controls.append(group);
+      }
+      panel.append(controls);
+      return;
+    }
+
+    if (activeMenu === 'players') {
+      const controls = element('div', 'squad-context-sides');
+      for (const side of ['home', 'away']) {
+        const club = clubFor(side);
+        const slot = selectedSlots[side] || 'ST';
+        const playerId = selection[side + 'Lineup']?.[slot];
+        const player = club?.players.find(item => item.id === playerId);
+        const group = element('div', 'squad-profile-team');
+        group.append(element('strong', '', (club?.name || SIDE_NAMES[side]).toUpperCase()));
+        const chooser = element('div', 'squad-profile-slots');
+        for (const code of LINEUP_SLOTS) {
+          const item = button(code, 'squad-profile-slot', () => {
+            selectedSlots[side] = code;
+            renderBoard(side, club);
+            renderCandidates(side, club);
+            renderMenu();
+          });
+          item.setAttribute('aria-pressed', String(code === slot));
+          chooser.append(item);
+        }
+        group.append(chooser);
+        if (player) {
+          group.append(element('h3', 'squad-profile-name', player.name),
+            element('p', 'squad-context-note', 'Nomor ' + shirtNumber(player)
+              + ' · ' + (player.primaryPosition || slot) + ' · OVR ' + rating(player)));
+          const attributes = Object.entries(player.profile?.attributes || {})
+            .filter(([,value]) => Number.isFinite(value)).slice(0, 8);
+          const stats = element('div', 'squad-profile-attributes');
+          for (const [key, value] of attributes) {
+            const row = element('div', 'squad-profile-attribute');
+            row.append(element('span', '', key.replace(/([A-Z])/g, ' $1').toUpperCase()),
+              element('strong', '', String(value)));
+            stats.append(row);
+          }
+          group.append(stats);
+        }
+        controls.append(group);
+      }
+      panel.append(controls);
+      return;
+    }
+
+    if (activeMenu === 'data') {
+      panel.append(element('p', 'squad-context-note',
+        'Data klub diperoleh dari katalog demo atau impor/API-Football. OVR tanpa penilaian ditandai —; tidak ada rating resmi EA Sports/PES yang dikarang.'));
+      const details = elements.utilities;
+      if (details) details.open = true;
+      const action = button('BUKA SUMBER, IMPOR & EKSPOR', 'squad-context-action', () => {
+        details?.scrollIntoView({ block: 'nearest' });
+        details.open = true;
+      });
+      panel.append(action);
+    }
+  }
+
+  // Both teams remain visible together. The quick navigation only identifies
+  // which team's menus to operate on, never hides the other formation.
+  function showSide(side, focus = false) {
+    if (!teamElements.has(side)) return;
+    activeSide = side;
+    for (const key of ['home', 'away']) {
+      const card = teamElements.get(key);
+      card.card.hidden = false;
+      card.card.classList.toggle('squad-focused-team', key === side);
+      const shortcut = elements.teamTabs?.get(key);
+      if (shortcut) {
+        const club = clubFor(key);
+        shortcut.textContent = (key === 'home' ? 'TIM KAMU' : 'LAWAN')
+          + (club ? ' · ' + (club.shortName || club.name) : '');
+        shortcut.setAttribute('aria-pressed', String(key === side));
+        shortcut.tabIndex = 0;
+      }
+    }
+    if (focus) {
+      const card = teamElements.get(side).card;
+      card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      elements.teamTabs?.get(side)?.focus({ preventScroll: true });
+    }
+    renderMenu?.();
+  }
+
   function renderTeams() {
     for (const side of ['home', 'away']) renderTeam(side);
+    showSide(activeSide);
     updateValidation();
   }
 
@@ -519,15 +822,50 @@ export function createSquadUI({ container, onApply, onClose }) {
   function build() {
     teamElements.clear();
     const header = element('header', 'squad-header');
-    const heading = element('div');
-    heading.append(element('span', 'squad-eyebrow', 'SEBELUM KICKOFF'));
-    const title = element('h2', '', 'Siapkan timmu.');
+    const titleBar = element('div', 'squad-title-bar');
+    const brand = element('div', 'squad-brand-mark', 'HF');
+    brand.setAttribute('aria-label', 'Hyperfootball');
+    const heading = element('div', 'squad-title-copy');
+    heading.append(element('span', 'squad-eyebrow', 'HYPERFOOTBALL / MATCHDAY'));
+    const title = element('h2', '', 'TEAM MANAGEMENT');
     title.id = 'squad-title';
-    heading.append(title, element('p', '', 'Pilih klub dan lima pemain inti. Perubahan berlaku pada pertandingan berikutnya.'));
-    const dismiss = button('Tutup', 'squad-close', requestClose);
-    dismiss.setAttribute('aria-label', 'Tutup manajemen skuad');
-    header.append(heading, dismiss);
-
+    heading.append(title);
+    const dismiss = button('KEMBALI  ✕', 'squad-close', requestClose);
+    dismiss.setAttribute('aria-label', 'Kembali dari manajemen tim');
+    titleBar.append(brand, heading, dismiss);
+    const nav = element('div', 'squad-navigation');
+    const label = element('span', 'squad-nav-label', 'SQUAD');
+    const tabs = element('div', 'squad-team-tabs');
+    tabs.setAttribute('role', 'group');
+    tabs.setAttribute('aria-label', 'Navigasi kedua tim - keduanya tetap ditampilkan');
+    const teamTabs = new Map();
+    for (const side of ['home', 'away']) {
+      const tab = button(side === 'home' ? 'TIM KAMU' : 'LAWAN', 'squad-team-tab', () => showSide(side, true));
+      tab.id = 'squad-team-tab-' + side;
+      tab.dataset.side = side;
+      tab.setAttribute('aria-controls', 'squad-team-panel-' + side);
+      tab.setAttribute('aria-pressed', 'false');
+      tabs.append(tab);
+      teamTabs.set(side, tab);
+    }
+    tabs.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      showSide(activeSide === 'home' ? 'away' : 'home', true);
+    });
+    nav.append(label, tabs, element('span', 'squad-nav-format', 'DUA TIM · 5V5  /  FORMATION 1–2–1'));
+    const modeBar = element('nav', 'squad-mode-bar');
+    modeBar.setAttribute('aria-label', 'Menu pengaturan tim');
+    const modeButtons = new Map();
+    for (const [id, text] of MENU_ITEMS) {
+      const action = button(text, 'squad-mode-option', () => setMenu(id));
+      action.dataset.menu = id;
+      action.setAttribute('aria-controls', 'squad-menu-context');
+      action.setAttribute('aria-pressed', String(id === activeMenu));
+      modeBar.append(action);
+      modeButtons.set(id, action);
+    }
+    header.append(titleBar, nav, modeBar);
     const scroll = element('div', 'squad-scroll');
     const source = element('section', 'squad-source-status');
     source.setAttribute('aria-label', 'Status sumber skuad');
@@ -555,11 +893,18 @@ export function createSquadUI({ container, onApply, onClose }) {
     toolbar.append(toolsButtons, element('p', '', 'JSON · maksimal 1 MB · format Hyperfootball atau data skuad API-Football'));
     const message = element('div', 'squad-message hidden');
     message.setAttribute('aria-live', 'polite');
-    scroll.append(source, toolbar, message);
-
+    const utilities = element('details', 'squad-utilities');
+    utilities.append(element('summary', '', 'DATA SKUAD · SUMBER & IMPOR'), source, toolbar);
+    const menuContext = element('section', 'squad-menu-context');
+    menuContext.id = 'squad-menu-context';
+    menuContext.setAttribute('aria-label', 'Pengaturan tim yang dipilih');
+    scroll.append(message, menuContext);
     const columns = element('div', 'squad-columns');
     for (const side of ['home', 'away']) {
       const card = element('section', `squad-team squad-team-${side}`);
+      card.id = 'squad-team-panel-' + side;
+      card.setAttribute('role', 'region');
+      card.setAttribute('aria-labelledby', 'squad-team-tab-' + side);
       const teamHeader = element('div', 'squad-team-heading');
       const label = element('label', 'squad-club-label', SIDE_NAMES[side]);
       const clubSelect = element('select', 'squad-select squad-club-select');
@@ -570,7 +915,8 @@ export function createSquadUI({ container, onApply, onClose }) {
       const identity = element('p', 'squad-team-identity');
       const board = element('div', 'squad-board');
       const slotList = element('div', 'squad-slot-list');
-      const manualTitle = element('p', 'squad-manual-title', 'PILIHAN POSISI MANUAL');
+      const manual = element('details', 'squad-manual');
+      manual.append(element('summary', '', 'PILIHAN POSISI MANUAL · LANJUTAN'));
       const reserves = element('section', 'squad-candidates');
       reserves.id = 'squad-' + side + '-candidates';
       const ratingNote = element('p', 'squad-rating-note');
@@ -578,13 +924,14 @@ export function createSquadUI({ container, onApply, onClose }) {
       const sourceLabel = element('p');
       const freshness = element('p');
       provenance.append(sourceLabel, freshness);
-      card.append(teamHeader, clubSelect, identity, board, reserves, manualTitle, slotList, ratingNote, provenance);
+      manual.append(slotList);
+      card.append(teamHeader, clubSelect, identity, board, reserves, manual, ratingNote, provenance);
       columns.append(card);
       teamElements.set(side, { card, clubSelect, identity, board, slotList, reserves, ratingNote, source: sourceLabel, freshness, slots: new Map(), markers: new Map(), boardHint: null });
     }
     const validationBox = element('div', 'squad-validation hidden');
     validationBox.setAttribute('aria-live', 'polite');
-    scroll.append(columns, validationBox);
+    scroll.append(columns, validationBox, utilities);
 
     const footer = element('footer', 'squad-footer');
     const summary = element('p', 'squad-footer-summary');
@@ -594,7 +941,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     actions.append(cancel, apply);
     footer.append(summary, actions);
     container.replaceChildren(header, scroll, footer);
-    elements = { message, validation: validationBox, apply, summary, export: exportButton, import: importButton, remote: source, remoteTitle: sourceTitle, remoteMessage: sourceMessage, refresh };
+    elements = { message, validation: validationBox, apply, summary, export: exportButton, import: importButton, remote: source, remoteTitle: sourceTitle, remoteMessage: sourceMessage, refresh, teamTabs, modeButtons, menuContext, utilities };
     renderTeams();
     updateRemote();
   }

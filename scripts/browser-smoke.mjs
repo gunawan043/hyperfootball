@@ -44,15 +44,83 @@ try {
   await page.locator('#squad-button').click();
   await page.waitForFunction(() => !document.querySelector('#squad-modal')?.classList.contains('hidden'));
   const home = page.locator('.squad-team-home');
+  const away = page.locator('.squad-team-away');
+  check(await page.locator('#squad-title').innerText() === 'TEAM MANAGEMENT',
+    'Console Team Management title not rendered');
+  check(await home.isVisible() && await away.isVisible(),
+    'Both teams must be visible at the same time');
+  check(await page.locator('#squad-team-tab-home').getAttribute('aria-pressed') === 'true',
+    'Home shortcut should be initially active');
+  const homeBounds = await home.boundingBox();
+  const awayBounds = await away.boundingBox();
+  check(homeBounds && awayBounds && awayBounds.x > homeBounds.x + homeBounds.width,
+    'Desktop must show both team-management areas side by side');
+  await page.locator('#squad-team-tab-away').click();
+  check(await home.isVisible() && await away.isVisible(),
+    'Choosing a team must not hide either pitch');
+  check(await page.locator('#squad-team-tab-away').getAttribute('aria-pressed') === 'true',
+    'Away team shortcut did not activate');
+  await page.locator('#squad-team-tab-away').press('ArrowLeft');
+  check(await page.locator('#squad-team-tab-home').getAttribute('aria-pressed') === 'true'
+    && await away.isVisible(), 'Keyboard side navigation must keep both visible');
+
+  const fieldBox = await home.locator('.squad-pitch').boundingBox();
+  const benchBox = await home.locator('.squad-candidates').boundingBox();
+  const awayField = await away.locator('.squad-pitch').boundingBox();
+  const awayBench = await away.locator('.squad-candidates').boundingBox();
+  check(Boolean(fieldBox && benchBox && awayField && awayBench)
+    && benchBox.x > fieldBox.x + fieldBox.width - 2
+    && awayBench.x > awayField.x + awayField.width - 2,
+    'Both player lists must be NEXT TO their own pitch, never below');
+  check(await home.locator('.squad-manual').evaluate(node => !node.open),
+    'Manual selectors should be collapsed by default');
+  for (const menu of ['clubs','lineup','formation','tactics','roles','players','data']) {
+    check(await page.locator('.squad-mode-option[data-menu="' + menu + '"]').count() === 1,
+      'Missing full Team Management menu: ' + menu);
+  }
+
+  await page.locator('.squad-mode-option[data-menu="clubs"]').click();
+  await page.locator('.squad-club-search').fill('NUSA');
+  check(await page.locator('.squad-club-choice').count() === 1, 'Club search did not filter the list');
+  await page.locator('.squad-mode-option[data-menu="formation"]').click();
+  check((await page.locator('.squad-menu-context').innerText()).includes('1–2–1'),
+    'Formation menu does not describe the playable layout');
+  check(await page.locator('.squad-context-action').count() === 2,
+    'Formation menu must allow independent reset of both teams');
+
+  await page.locator('.squad-mode-option[data-menu="tactics"]').click();
+  await page.locator('.squad-tactic-option[data-side="home"][data-style="attacking"]').click();
+  await page.locator('.squad-tactic-option[data-side="away"][data-style="defensive"]').click();
+  check(await page.locator('.squad-tactic-option[data-side="home"][data-style="attacking"]').getAttribute('aria-pressed') === 'true',
+    'Home attacking style was not selected');
+
+  await page.locator('.squad-mode-option[data-menu="roles"]').click();
+  await page.locator('.squad-role-team').first().locator('.squad-role-option').nth(1).click();
+  check(await home.locator('.squad-captain-badge').count() === 1,
+    'Captain selection should mark exactly one on-pitch player');
+  await page.locator('.squad-mode-option[data-menu="players"]').click();
+  check(await page.locator('.squad-profile-team').count() === 2,
+    'Player details must cover both teams');
+  await page.locator('.squad-mode-option[data-menu="data"]').click();
+  check(await page.locator('.squad-utilities').evaluate(element => element.open),
+    'Data menu must open the existing import/export controls');
+  await page.locator('.squad-mode-option[data-menu="lineup"]').click();
+  await screenshot('02-both-teams-desktop.png');
+
+  check(await home.locator('.squad-starter-row').count() === 5
+    && await away.locator('.squad-starter-row').count() === 5,
+    'Both side panels must list five starting players, not just reserves');
+  check(await home.locator('.squad-candidate[data-kind="bench"]').count() >= 4,
+    'Bench should display non-selected players before a slot is chosen');
+  await home.locator('.squad-starter-row[data-starter-slot="ST"]').click();
+  check(await home.locator('.squad-pitch-player[data-slot="ST"]').getAttribute('aria-pressed') === 'true',
+    'Clicking a player in the side roster must select that position on the field');
   check(await home.locator('.squad-pitch-player').count() === 5, 'Home pitch needs five roles');
   check(await page.locator('.squad-team-away .squad-pitch-player').count() === 5, 'Away pitch needs five roles');
   const originalLm = await page.locator('#squad-home-lm').inputValue();
   const originalRm = await page.locator('#squad-home-rm').inputValue();
   const originalGk = await page.locator('#squad-home-gk').inputValue();
   check(originalLm !== originalRm, 'LM/RM should have distinct identities');
-  check(await home.locator('.squad-candidate[data-kind="bench"]').count() >= 4,
-    'Bench should display non-selected players before a slot is chosen');
-
   const stMarker = home.locator('.squad-pitch-player[data-slot="ST"]');
   await stMarker.focus();
   await stMarker.press('Enter');
@@ -78,7 +146,9 @@ try {
     'Field swap did not move the previous LM to RM');
 
   // The original native position picker remains a keyboard-accessible fallback.
+  await home.locator('.squad-manual > summary').click();
   await page.locator('#squad-home-lm').selectOption(originalLm);
+  await home.locator('.squad-manual > summary').click();
   check(await page.locator('#squad-home-rm').inputValue() === originalRm,
     'Native select fallback broke the formation exchange');
 
@@ -113,6 +183,11 @@ try {
   });
   check(mobile.left >= -1 && mobile.right <= 391, 'Formation modal overflows mobile viewport');
   check(await home.locator('.squad-pitch-player').count() === 5, 'Mobile formation lost a pitch player');
+  const mobilePitch = await home.locator('.squad-pitch').boundingBox();
+  const mobileBench = await home.locator('.squad-candidates').boundingBox();
+  check(Boolean(mobilePitch && mobileBench) && mobileBench.x > mobilePitch.x + mobilePitch.width - 2,
+    'Mobile roster must remain BESIDE the formation in a horizontally scrollable team panel');
+  check(await away.isVisible(), 'Mobile must retain the opponent team, not hide it');
   await screenshot('02-formation-mobile.png');
   await page.setViewportSize({ width: 1366, height: 768 });
 

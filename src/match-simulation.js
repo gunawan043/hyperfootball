@@ -136,6 +136,19 @@ function snapshotMatchSetup(input) {
       return { slot: entry.slot, playerId, name: setupText(entry.name, 'nama pemain', 80), number: entry.number ?? null, profile };
     });
     setup.lineups[side] = LINEUP_POSITIONS.map(slot => entries.find(entry => entry.slot === slot));
+    // The match records tactical posture and captain using stable player IDs.
+    // Historical setups without these optional choices remain valid.
+    if (team.style != null) {
+      if (!['balanced', 'defensive', 'attacking'].includes(team.style))
+        throw new TypeError('Pendekatan taktik pertandingan tidak valid.');
+      if (team.style !== 'balanced') setup.teams[side].style = team.style;
+    }
+    if (team.captainPlayerId != null) {
+      const captainId = setupText(team.captainPlayerId, 'ID kapten');
+      if (!setup.lineups[side].some(entry => entry.playerId === captainId))
+        throw new TypeError('Kapten harus berada dalam susunan pemain inti.');
+      setup.teams[side].captainPlayerId = captainId;
+    }
   }
   if (setup.teams.home.id === setup.teams.away.id) throw new TypeError('Pilih dua klub yang berbeda.');
   return freezeTree(setup);
@@ -564,6 +577,16 @@ export class MatchSimulation {
           speed = team === 'home' ? 4.45 : level.press;
         } else if (order?.mode === 'cover-press') speed = baseSpeed * .96;
         else if (order?.type === 'support') speed = baseSpeed * (.75 + .25 * order.urgency);
+        // Simple, real tactical presets: nudge non-controlled supporting and
+        // covering players upfield (attacking) or deeper (defensive).
+        // Never alter a manually assigned pass receiver or pressing target.
+        const style = this._setup?.teams?.[team]?.style ?? 'balanced';
+        const posture = style === 'attacking' ? 2.1 : style === 'defensive' ? -2.1 : 0;
+        if (posture && !intendedReceiver && !reservedReceiver
+          && order?.mode !== 'press' && order?.mode !== 'cover-press') {
+          target = { x: target.x, z: clamp(target.z + direction(team) * posture,
+            -HALF_LENGTH + 2, HALF_LENGTH - 2) };
+        }
         this._seek(player, target, speed, dt);
         const pressing = order?.mode === 'press' || order?.mode === 'cover-press';
         player.stamina = clamp(player.stamina + dt * (pressing ? -.009 : .035)
