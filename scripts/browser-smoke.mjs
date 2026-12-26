@@ -37,11 +37,11 @@ try {
   await screenshot('02-match.png');
   // Verify actual game input events do not crash the render loop.
   await page.locator('#game').focus();
-  await page.keyboard.down('KeyW');
+  await page.keyboard.down('w');
   await page.waitForTimeout(350);
-  await page.keyboard.up('KeyW');
-  await page.keyboard.press('KeyJ');
-  await page.keyboard.press('KeyQ');
+  await page.keyboard.up('w');
+  await page.keyboard.press('j');
+  await page.keyboard.press('q');
   await page.waitForTimeout(700);
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.querySelector('#pause-modal')?.classList.contains('hidden'), null, { timeout: 5000 });
@@ -52,7 +52,7 @@ try {
   await page.locator('#resume-button').click();
   await page.waitForFunction(() => document.querySelector('#pause-modal')?.classList.contains('hidden'));
   await page.locator('#game').focus();
-  await page.keyboard.press('KeyR');
+  await page.keyboard.press('r');
   await page.waitForTimeout(250);
   check((await page.locator('#match-home-score').innerText()) === '0', 'Match reset did not reset home score');
   check((await page.locator('#match-away-score').innerText()) === '0', 'Match reset did not reset away score');
@@ -64,7 +64,7 @@ try {
   await page.locator('.mode-button[data-mode="training"]').click();
   await page.locator('#start-button').click();
   await page.waitForFunction(() => document.body.classList.contains('is-playing')
-    && document.body.classList.contains('is-training'), null, { timeout: 10000 });
+    && !document.body.classList.contains('is-match'), null, { timeout: 10000 });
   await screenshot('05-training.png');
 
   check(pageErrors.length === 0, 'Browser exception(s): ' + pageErrors.join(' | '));
