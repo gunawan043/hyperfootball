@@ -44,6 +44,13 @@ try {
   // exchange outfield players without changing the five-slot match contract.
   await page.locator('#squad-button').click();
   await page.waitForFunction(() => !document.querySelector('#squad-modal')?.classList.contains('hidden'));
+  const compositor = await page.evaluate(() => ({
+    editor: document.body.classList.contains('is-managing-squad'),
+    canvas: getComputedStyle(document.querySelector('#game')).visibility,
+    blur: getComputedStyle(document.querySelector('.modal-backdrop')).backdropFilter,
+  }));
+  check(compositor.editor && compositor.canvas === 'hidden' && compositor.blur === 'none',
+    'Full-screen team editor must suspend WebGL compositing and background blur');
   const home = page.locator('.squad-team-home');
   const away = page.locator('.squad-team-away');
   check(await page.locator('#squad-title').innerText() === 'TEAM MANAGEMENT',
@@ -401,6 +408,9 @@ try {
 
   await page.locator('.squad-apply').click();
   await page.waitForFunction(() => document.querySelector('#squad-modal')?.classList.contains('hidden'));
+  check(await page.evaluate(() => !document.body.classList.contains('is-managing-squad')
+    && getComputedStyle(document.querySelector('#game')).visibility === 'visible'),
+    'Closing team editor must restore live WebGL canvas visibility');
     await page.locator('#start-button').click();
   await page.waitForFunction(() => document.body.classList.contains('is-playing'));
   check(await page.locator('#welcome').evaluate(element => element.classList.contains('hidden')), 'Start did not hide the menu');
