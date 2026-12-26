@@ -1545,7 +1545,7 @@ body.is-managing-squad .modal-backdrop {
   #squad-content .squad-editor-mode-toolbar {grid-column:1; margin:0; align-self:stretch;}
   #squad-content .squad-solo-opponent {grid-column:2; margin:0; align-self:stretch;}
   #squad-content .squad-phase-toolbar {grid-column:3; margin:0; align-self:stretch;}
-  #squad-content[data-editor-mode="local-preview"] .squad-phase-toolbar {grid-column:2 / -1;}
+  #squad-content[data-editor-mode="local"] .squad-phase-toolbar {grid-column:2 / -1;}
   #squad-content .squad-editor-mode-toolbar,
   #squad-content .squad-solo-opponent,
   #squad-content .squad-phase-toolbar {padding:7px 10px;}
@@ -1591,3 +1591,7 @@ body.is-managing-squad .modal-backdrop {
 @media (prefers-reduced-motion:reduce) {
   #squad-content .squad-menu-context {scroll-behavior:auto;}
 }
+
+/* Single/Local player-count is picked in the actual match setup, not by toggling a preview. */
+.squad-editor-mode-hint {font-size:.68rem;color:#b9d9ca;line-height:1.3;}
+#squad-content[data-editor-mode="local"] .squad-editor-mode-title {color:#ffe4ba;}
