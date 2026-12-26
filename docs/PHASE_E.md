@@ -11,6 +11,9 @@ Status fase ini **belum selesai seluruhnya**. Perubahan berikut sudah diuji dan 
 | --- | --- | --- |
 | E1 — formasi 11v11 | Fondasi/lab terintegrasi | PR #30, 11 pemain aktif masing-masing tim, 5 preset, 12 cadangan demo |
 | E2 — aturan dan tendangan gawang | Perbaikan restart terintegrasi | [PR #31](https://github.com/gunawan043/hyperfootball/pull/31), 337/337 tes pada PR, browser/WebGL lulus |
+| E2 — kiper dan aturan 8 detik | Hand control, distribusi, corner atas pelanggaran | [PR #36](https://github.com/gunawan043/hyperfootball/pull/36), 352/352 tes, build, browser/WebGL lulus |
+| E2 — keputusan advantage | Kesempatan serangan, recall pelanggaran, pembatasan pelanggaran berat | [PR #37](https://github.com/gunawan043/hyperfootball/pull/37), 359/359 tes, build, browser/WebGL lulus |
+| E2 — gol langsung dari bola mati | Batasan Law 13–17 dan sentuhan kedua pengambil bola mati | [PR #38](https://github.com/gunawan043/hyperfootball/pull/38), 366/366 tes, build, browser/WebGL lulus |
 | E3 — laga liga terhubung ke karier | Integrasi fixture terverifikasi | [PR #32](https://github.com/gunawan043/hyperfootball/pull/32), 337/337 tes pada PR, browser/WebGL lulus |
 | E4 — penghubung lockstep dua manusia | Driver deterministik terintegrasi, **tanpa jaringan** | [PR #33](https://github.com/gunawan043/hyperfootball/pull/33), 342/342 tes pada PR, browser/WebGL lulus |
 | E3 — penguatan simpan/muat karier | Penyimpanan utama dan migrasi backup lama terintegrasi | [PR #34](https://github.com/gunawan043/hyperfootball/pull/34), 341/341 tes pada PR, browser/WebGL lulus |
@@ -20,6 +23,10 @@ Status fase ini **belum selesai seluruhnya**. Perubahan berikut sudah diuji dan 
 - Pertama kali bola ditendang dari goal kick, throw-in atau corner kick, penerima langsung tidak dihukum offside. **Operan kedua kembali dinilai seperti permainan biasa**; origin restart tidak boleh bocor ke fase berikutnya.
 - Goal kick otomatis dilepas dari kaki penjaga gawang baik untuk lawan AI maupun dua manusia lokal, sehingga pertandingan 11v11 tidak macet saat kiper tidak bisa dipilih secara manual. Ini prosedur prototipe, bukan simulasi semua keputusan wasit dan teknik goalkeeper.
 - Dasar aturan: [IFAB Law 11 edisi 2026/27](https://www.theifab.com/laws/latest/offside/), pengecualian offside untuk ketiga restart tersebut.
+- [PR #36](https://github.com/gunawan043/hyperfootball/pull/36): kiper membedakan penguasaan bola dengan tangan (hanya sah di kotak penalti sendiri) dan kaki; distribusi otomatis mencegah bola mati tanpa batas. **Lebih dari delapan detik mengontrol dengan tangan** memberi lawan sepak pojok, bukan tendangan bebas tidak langsung. Kontak tekel pada kiper dengan hand control yang sah dikenai tendangan bebas langsung untuk tim kiper.
+- [PR #37](https://github.com/gunawan043/hyperfootball/pull/37): referee advantage terbatas untuk pelanggaran kontak tanpa kartu di posisi menyerang yang menjanjikan. Selama 2,5 detik simulasi, kehilangan penguasaan bola dapat mengembalikan tendangan bebas pada lokasi awal, tetapi kesempatan menembak mengakhiri advantage. Penalti dan pelanggaran berat tetap dihentikan segera.
+- [PR #38](https://github.com/gunawan043/hyperfootball/pull/38): tembakan langsung dari lemparan ke dalam atau tendangan bebas tidak langsung tidak dihitung sebagai gol dan menghasilkan goal kick. Tendangan bebas langsung, goal kick dan corner bisa mencetak gol langsung ke gawang lawan, sedangkan bola mati yang masuk langsung ke gawang sendiri menghasilkan corner untuk lawan. Sentuhan kedua pengambil bola mati sebelum pemain lain ditindak sebagai tendangan bebas tidak langsung.
+- Aturan yang dibuktikan dengan uji pada kode **tidak otomatis berarti semua detail IFAB berlaku**. Model 11v11 sekarang masih planar, sementara lemparan ke dalam belum dianimasikan sebagai lemparan tangan. Referensi 2026/27: [Law 12](https://www.theifab.com/laws/latest/fouls-and-misconduct/), [Law 13](https://www.theifab.com/laws/latest/free-kicks/), [Law 15](https://www.theifab.com/laws/latest/the-throw-in/) dan [Law 17](https://www.theifab.com/laws/latest/the-corner-kick/).
 
 ### Perbaikan E3 yang dapat diuji
 
@@ -36,7 +43,7 @@ Status fase ini **belum selesai seluruhnya**. Perubahan berikut sudah diuji dan 
 ### Pekerjaan yang **masih terbuka** untuk Fase E akhir
 
 1. **E1:** masuk 11v11 dari alur Kick Off utama, roster nyata setelah Fase B diizinkan, pengelolaan line-up skala besar, dan pengujian perangkat akhir.
-2. **E2:** keunggulan wasit/advantage, deflection dan offside aktif yang lebih lengkap, tambahan waktu, adu penalti yang terhubung pertandingan/piala, AI 22 pemain, kartu, penjaga gawang, set piece, fisika bola serta seluruh variasi aturan; uji determinisme lintas perangkat.
+2. **E2:** selesaikan *advantage* dalam insiden kartu tertunda dan keputusan pelanggaran bertingkat; implementasi handball lapangan, back-pass dan throw-in ke kiper, offside dengan deflection/sengaja dimainkan bek, prosedur penalty serta pelanggaran keeper penuh, injury time dan extra time, penundaan goal kick 5 detik setelah sinyal wasit (pembaruan 2026/27), teknik lemparan ke dalam, VAR terbatas, AI 22 pemain dan fisika bola 3D. Pengujian lintas perangkat dan audit ke-17 Law masih diperlukan.
 3. **E3:** kalender karier panjang, kontrak, gaji, cedera, scouting, transfer lawan, promosi/degradasi, registrasi pemain, database andal dan UI manajer.
 4. **E4:** server otoritatif, protokol transport nyata, otentikasi, jaringan lintas perangkat, latency/jitter, reconnect, rollback, rate limit, anti-cheat dan pengujian keamanan/performa. **Online multiplayer belum playable.**
 5. **Deploy:** perubahan `main` bukan bukti situs publik sudah menerima build terbaru. Penerbitan butuh target hosting dan verifikasi versi yang dapat dibuka.
@@ -74,7 +81,7 @@ Yang sudah dibuat sebagai **prototipe**, harus diuji di CI/browser:
 - Tackle, pelanggaran kontak, tendangan bebas langsung, penalti saat pelanggaran di area, kartu kuning/merah (termasuk dua kartu kuning), pemain dikeluarkan, batas pergantian 5 pemain dalam 3 jendela (tanpa membebani interval babak).
 - Simulasi adu penalti berbasis seed dengan seri awal dan sudden death. Nilai peluang buatan hanyalah mekanik lokal, bukan atribut resmi pemain atau peraturan lengkap.
 
-**Masih diperlukan untuk E2 akhir:** kalibrasi fisika bola 3D, arah gerak/AI 11v11 yang lebih masuk akal, garis offside dengan active involvement/deflection yang lengkap, hukuman kartu yang terintegrasi pada setiap bentuk pelanggaran, advantage, aturan penjaga gawang detail, VAR, set piece taktikal, tambahan waktu, aturan kompetisi yang berubah, semua tahap adu penalti di layar 3D, pengujian penuh pada perangkat fisik serta benchmark 22 model. Prototipe saat ini tidak boleh disebut FIFA/PES setara.
+**Masih diperlukan untuk E2 akhir:** meskipun subset kiper 8 detik, advantage, dan gol langsung sudah ditambahkan, sistem belum memodelkan handball lapangan, back-pass sengaja, deflection/offside aktif penuh, kartu setelah advantage, kiper/prosedur penalti lengkap, VAR, set piece taktikal, tambahan waktu dan injury time, waktu tunda 2026/27, AI 22 atlet lebih cerdas, seluruh fisika 3D, perangkat riil dan benchmark. Prototipe ini tidak boleh disebut setara FIFA/PES atau telah mencakup seluruh 17 IFAB Law.
 
 ## E3 — Kompetisi, turnamen, dan karier
 
