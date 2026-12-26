@@ -1,0 +1,13 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm,readFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileRosterStore,startRosterSchedule} from './persistent-roster.mjs';
+import {mergeSquads,normalizeSquad} from './roster-sync.mjs';
+const payload=(team,ids)=>normalizeSquad({response:[{team:{id:team,name:`Team ${team}`},players:ids.map(id=>({id,name:`P${id}`,number:4,position:'Defender'}))}],errors:[]},team);
+test('persistent store survives new reader instance',async()=>{const dir=await mkdtemp(join(tmpdir(),'roster-'));try{const file=join(dir,'nested','state.json');await fileRosterStore(file).write({players:{p:{ratingStatus:'internal'}}});assert.equal((await fileRosterStore(file).read()).players.p.ratingStatus,'internal');}finally{await rm(dir,{recursive:true,force:true});}});
+test('simultaneous writes serialize and leave valid JSON',async()=>{const dir=await mkdtemp(join(tmpdir(),'roster-'));try{const file=join(dir,'state.json');const store=fileRosterStore(file);await Promise.all(Array.from({length:15},(_,i)=>store.write({revision:i})));assert.equal((await store.read()).revision,14);assert.equal(JSON.parse(await readFile(file,'utf8')).revision,14);}finally{await rm(dir,{recursive:true,force:true});}});
+test('transfer after intermediate departure retains history and appearance',()=>{const original=mergeSquads(null,[payload(1,[7,8])],'2026-01-01T00:00:00Z');original.players['api-football:7'].appearance={presetId:'avatar-7'};original.players['api-football:7'].ratingStatus='internal';original.players['api-football:7'].ovr=72;const departed=mergeSquads(original,[payload(1,[8])],'2026-01-08T00:00:00Z');const transferred=mergeSquads(departed,[payload(2,[7])],'2026-01-15T00:00:00Z');assert.equal(transferred.players['api-football:7'].history[0].fromTeamId,1);assert.equal(transferred.players['api-football:7'].history[0].toTeamId,2);assert.equal(transferred.players['api-football:7'].ovr,72);assert.equal(transferred.players['api-football:7'].appearance.presetId,'avatar-7');});
+test('schedule executes immediately, exposes manual tick and stops',async()=>{let calls=0;const s=startRosterSchedule({synchronizer:{refresh:async()=>{calls++;return {source:'mock'}}},teamIds:[1],intervalMs:100000,immediate:false});await s.tick();s.stop();await s.tick();assert.equal(calls,1);});
+test('schedule rejects invalid configuration',()=>{assert.throws(()=>startRosterSchedule({teamIds:[],synchronizer:{refresh(){}}}));});
