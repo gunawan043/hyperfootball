@@ -593,10 +593,10 @@ export class FullMatchSimulation {
     this._ball(dt);
     if(state.phase!=='playing')return;
     if(state.elapsed>=this.duration-EPS){
-      state.phase='finished';state.match.finished=true;state.restart=null;
+      state.phase='finished';state.match.finished=true;state.restart=null;state.advantage=null;
       this._event('fulltime','Full-time: '+state.score.home+'–'+state.score.away);
     }else if(state.period===1&&state.elapsed>=this.duration/2-EPS){
-      state.phase='halftime';state.restart=null;
+      state.phase='halftime';state.restart=null;state.advantage=null;
       this._event('halftime','Half-time');
     }
   }
