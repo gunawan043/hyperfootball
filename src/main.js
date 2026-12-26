@@ -754,6 +754,19 @@ function updateHUD(dt) {
   controls.chargeFill.style.width = `${state.charge * 100}%`;
   controls.chargeFill.style.background = state.charge > 0.86 ? '#f0bc75' : '#dcf777';
   controls.chargeValue.textContent = `${Math.round(state.charge * 100)}%`;
+  if (match && state.playerMode === 'local') {
+    const p2 = state.players.find(player => player.id === state.awayControlledId);
+    if (p2) {
+      setText($('player-two-number'), p2.number);
+      setText($('player-two-name'), p2.name);
+      setText($('player-two-position'), p2.position);
+      $('player-two-stamina-fill').style.transform = `scaleX(${p2.stamina})`;
+      const shotCharge = Math.max(0, Math.min(1, state.awayCharge || 0));
+      $('away-charge-fill').style.width = `${Math.round(shotCharge * 100)}%`;
+      setText($('away-charge-percent'), `${Math.round(shotCharge * 100)}%`);
+      $('away-charge-indicator').classList.toggle('charging', shotCharge > 0.025 && state.phase === 'playing');
+    }
+  }
   controls.result.classList.toggle('hidden', !state.result || state.phase === 'paused' || state.phase === 'finished');
   controls.result.classList.toggle('result-restart', match && state.result?.kind !== 'goal');
   if (state.result && state.phase !== 'finished') {
@@ -817,7 +830,7 @@ function drawRadar(state) {
     const py = y(Math.max(minZ, Math.min(maxZ, player.z)));
     if (player.id === state.controlledId || (state.playerMode === 'local' && player.id === state.awayControlledId)) {
       radar.beginPath(); radar.arc(px, py, 10, 0, Math.PI * 2);
-      radar.strokeStyle = '#dcf777'; radar.lineWidth = 1.5; radar.stroke();
+      radar.strokeStyle = player.id === state.awayControlledId ? '#ffe19c' : '#dcf777'; radar.lineWidth = 1.5; radar.stroke();
     }
     radar.beginPath(); radar.arc(px, py, player.role === 'keeper' ? 5.5 : 6, 0, Math.PI * 2);
     radar.fillStyle = player.id === state.awayControlledId ? '#ffe19c'
