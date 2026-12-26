@@ -28,5 +28,5 @@ export function describeTacticalPreview(slot, instructions, phase) {
   if (!PREVIEW_PHASES.includes(phase)) throw new RangeError('Fase pratinjau tidak dikenal.');
   if (!INSTRUCTION_SLOTS.includes(slot)) return null; // GK remains keeper AI, no field instruction
   const rule = instructions?.[slot]?.[phase] ?? 'balanced';
-  return COPY[phase][rule] ?? null; // Balanced means no special instruction
+  return Object.hasOwn(COPY[phase], rule) ? COPY[phase][rule] : null; // Never inherit arbitrary prototype keys
 }
