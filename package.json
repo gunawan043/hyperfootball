@@ -1,0 +1,9 @@
+{
+  "name": "hyperfootball-game02-standalone",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build": "node --check src/tactical-ai.js"
+  }
+}
