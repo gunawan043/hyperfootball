@@ -631,7 +631,7 @@ export class MatchSimulation {
       const level = LEVELS[state.difficulty];
       const baseSpeed = team === 'home' ? 4.55 : level.speed;
       for (const player of this._outfield(team)) {
-        if (player.id === state.controlledId) continue;
+        if (player.id === state.controlledId || (this.localMultiplayer && player.id === state.awayControlledId)) continue;
         let order = intentions.get(player.id);
         const intendedReceiver = !owner && this._kickInfo?.type === 'pass' && this._kickInfo.to === player.id;
         if (player.id === owner?.id) {
@@ -658,7 +658,8 @@ export class MatchSimulation {
           // A released GAME-01 pass always takes precedence over a support run.
           const lead = clamp(distance(player, ball) / 22, 0.02, 0.28);
           target = { x: ball.x + ball.vx * lead, z: ball.z + ball.vz * lead };
-          player.closeControl = team === 'home' ? input.closeControl : true;
+          player.closeControl = team === 'home' ? input.closeControl
+            : this.localMultiplayer ? Boolean(input.away?.closeControl) : true;
           speed = player.closeControl ? 3.2 : baseSpeed + 0.3;
         } else if (order?.mode === 'press') {
           speed = team === 'home' ? 4.45 : level.press;
@@ -699,7 +700,8 @@ export class MatchSimulation {
     for (const team of ['home', 'away']) {
       const dir = direction(team);
       const teamPlayers = this._outfield(team);
-      const aiPlayers = teamPlayers.filter(player => player.id !== state.controlledId);
+      const aiPlayers = teamPlayers.filter(player => player.id !== state.controlledId
+        && (!this.localMultiplayer || player.id !== state.awayControlledId));
       const pursuers = [...aiPlayers].sort((a, b) => distance(a, ball) - distance(b, ball));
       const presser = pursuers[0];
       const owns = owner?.team === team;
@@ -715,7 +717,8 @@ export class MatchSimulation {
         } else if (intendedReceiver) {
           const lead = clamp(distance(player, ball) / 22, 0.02, 0.28);
           target = { x: ball.x + ball.vx * lead, z: ball.z + ball.vz * lead };
-          player.closeControl = team === 'home' ? input.closeControl : true;
+          player.closeControl = team === 'home' ? input.closeControl
+            : this.localMultiplayer ? Boolean(input.away?.closeControl) : true;
           speed = player.closeControl ? 3.2 : baseSpeed + 0.3;
         } else if (!owns && player.id === presser?.id) {
           const anticipation = owner ? 0.22 : 0.15;
@@ -739,7 +742,8 @@ export class MatchSimulation {
           target = { x: clamp(x, -20, 20), z: q * dir };
           // Search for open lanes during AI possession. Preserve the legacy
           // user-controlled pass lanes so manual pass targeting stays stable.
-          if (owns && owner?.id !== state.controlledId && player.position !== 'CB') {
+          if (owns && owner?.id !== state.controlledId
+            && (!this.localMultiplayer || owner?.id !== state.awayControlledId) && player.position !== 'CB') {
             target = chooseSupportPosition({
               player, target,
               opponents: this._outfield(otherTeam(team)),
@@ -804,7 +808,7 @@ export class MatchSimulation {
         );
       } else {
         // A controlled opponent may sprint during the ball's flight.
-        maxSpeed = player.id === state.controlledId ? 7.35
+        maxSpeed = player.id === state.controlledId || (this.localMultiplayer && player.id === state.awayControlledId) ? 7.35
           : player.team === 'home' ? 4.55 : Math.max(level.speed, level.press);
       }
       return {
@@ -849,7 +853,7 @@ export class MatchSimulation {
     const state = this.state;
     if (state.ball.owner !== from.id || this._kickLock > 0 || !to || to.team !== from.team || from.motion?.recovery > 0.1) return false;
     if (!isBallInStrikeReach(from, state.ball)) {
-      if (from.id === state.controlledId) this._event('reach', 'Bola terlalu jauh. Dekati bola sebelum menendang.');
+      if (from.id === state.controlledId || (this.localMultiplayer && from.id === state.awayControlledId)) this._event('reach', 'Bola terlalu jauh. Dekati bola sebelum menendang.');
       return false;
     }
     const lead = clamp(distance(from, to) / 21, 0.12, 0.85) * 0.38;
@@ -863,8 +867,10 @@ export class MatchSimulation {
     this._kick(Math.sin(angle) * speed, from.role === 'keeper' ? 0.7 : 0.32, Math.cos(angle) * speed, from, 'pass', speed / 24);
     this._kickInfo = { type: 'pass', from: from.id, to: to.id, team: from.team };
     state.passTargetId = from.team === 'home' ? to.id : null;
+    if (this.localMultiplayer && from.team === 'away') state.awayPassTargetId = to.id;
     this._stat(from.team, 'passes');
-    state.charge = 0;
+    if (from.team === 'home') state.charge = 0;
+    else if (this.localMultiplayer) state.awayCharge = 0;
     this._event('pass', `${from.name} mengumpan ke ${to.name}.`);
     return true;
   }
@@ -873,13 +879,13 @@ export class MatchSimulation {
     const state = this.state;
     if (state.ball.owner !== player.id || this._kickLock > 0 || state.ball.y > 0.8 || player.role === 'keeper' || player.motion?.recovery > 0.1) return false;
     if (!isBallInStrikeReach(player, state.ball)) {
-      if (player.id === state.controlledId) this._event('reach', 'Bola terlalu jauh. Dekati bola sebelum menendang.');
+      if (player.id === state.controlledId || (this.localMultiplayer && player.id === state.awayControlledId)) this._event('reach', 'Bola terlalu jauh. Dekati bola sebelum menendang.');
       return false;
     }
     const dir = direction(player.team), power = Math.max(0.12, charge);
     const keeper = state.players.find(p => p.team !== player.team && p.role === 'keeper');
     let targetX = Math.abs(finite(aimX)) > 0.12 ? aimX * 3.05 : (keeper?.x > 0.15 ? -2.3 : keeper?.x < -0.15 ? 2.3 : player.x <= 0 ? 2.2 : -2.2);
-    if (player.id !== state.controlledId && !Number.isFinite(aimX)) {
+    if (player.id !== state.controlledId && (!this.localMultiplayer || player.id !== state.awayControlledId) && !Number.isFinite(aimX)) {
       // Deterministic variation in placement avoids identical scripted shots
       // after every kickoff while keeping both saving and finishing possible.
       const placement = 0.5 + 0.5 * Math.sin((state.stats.teams[player.team].shots + 1) * 2.399963 + player.number);
@@ -1016,7 +1022,10 @@ export class MatchSimulation {
     });
     const quality = difficulty >= 0.5 || (!player.closeControl && playerSpeed > 5.8) ? 'heavy' : 'clean';
     state.lastTouch = { playerId: player.id, quality, incomingSpeed, outgoingSpeed: length(ball.vx, ball.vz), time: state.elapsed, controlMode: player.closeControl ? 'close' : player.sprinting ? 'sprint' : 'normal', foot: player.contact.foot, contactId: player.contact.id };
-    if (player.team === 'home' && player.role !== 'keeper') state.controlledId = player.id;
+    if (player.role !== 'keeper') {
+      if (player.team === 'home') state.controlledId = player.id;
+      else if (this.localMultiplayer) state.awayControlledId = player.id;
+    }
     state.possessionTeam = player.team;
     this._kickInfo = null;
     if (!tackle) this._event('receive', `${player.name}: ${quality === 'heavy' ? 'sentuhan memanjang' : 'bola terkontrol'}.`);
