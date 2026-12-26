@@ -44,6 +44,31 @@ let frozenAt = null;
 window.__VISUAL01_DIAG__ = Object.freeze({
   freeze(at = 0.75) { frozenAt = Number.isFinite(at) ? Math.max(0, at) : 0.75; elapsed = frozenAt; },
   unfreeze() { frozenAt = null; },
+  getState() {
+    return { count: actors.length, quality: qualityInput.value, pose: poseInput.value,
+      camera: cameraInput.value, version: configurationVersion };
+  },
+  // This API replaces fragile click-and-wait polling: each result is
+  // atomically linked to the exact athlete count just configured.
+  async scenario({ quality, count, pose = 'sprint', camera: angle = 'front' }) {
+    if (!['low', 'high'].includes(quality) || ![1, 4, 10, 22].includes(count)
+      || !Object.hasOwn(poseOptions, pose) || !['front', 'side', 'back'].includes(angle))
+      throw new RangeError('Invalid VISUAL-01 scenario');
+    qualityInput.value = quality;
+    countInput.value = String(count);
+    poseInput.value = pose;
+    cameraInput.value = angle;
+    frozenAt = null;
+    configure();
+    if (actors.length !== count) throw new Error('Configured athlete count mismatch');
+    status.textContent = 'Mengukur ' + count + ' model / ' + quality + '…';
+    const measurement = await measure();
+    if (measurement.athletes !== count || measurement.actualAthletes !== count
+      || measurement.quality !== quality)
+      throw new Error('Measured athlete count does not match configured scene');
+    status.textContent = 'Pengukuran selesai: ' + count + ' model aktual.';
+    return { configuredAthletes: actors.length, measurement };
+  },
 });
 let last = performance.now();
 let collecting = null;
@@ -126,7 +151,8 @@ function finishSample(sample) {
   if (values.length < 10) throw new Error('Insufficient animation frames for benchmark');
   const duration = sample.duration / 1000;
   const result = {
-    quality: sample.quality, athletes: sample.count, pose: sample.pose,
+    quality: sample.quality, athletes: sample.count, actualAthletes: sample.actualCount,
+    pose: sample.pose,
     camera: sample.camera, viewport: sample.viewport, dpr: renderer.getPixelRatio(),
     frames: values.length, fps: Number((values.length / duration).toFixed(1)),
     fpsLow1Percent: Number((1000 / percentile(values, 0.99)).toFixed(1)),
@@ -150,12 +176,16 @@ async function measure() {
   await new Promise(resolve => setTimeout(resolve, 3000));
   if (version !== configurationVersion) throw new Error('Benchmark configuration changed during warmup');
   const sample = {
-    quality: qualityInput.value, count: Number(countInput.value), pose: poseInput.value,
-    camera: cameraInput.value, viewport: canvas.width + 'x' + canvas.height,
+    quality: qualityInput.value, count: Number(countInput.value), actualCount: actors.length,
+    pose: poseInput.value, camera: cameraInput.value,
+    viewport: canvas.width + 'x' + canvas.height,
     intervals: [], callsMax: 0, trianglesMax: 0, start: performance.now(),
   };
+  if (sample.actualCount !== sample.count) throw new Error('Scene athlete count differs from selected input');
   collecting = sample;
-  await new Promise(resolve => setTimeout(resolve, 3000));
+  // Slow software WebGL needs more observed frames for the 22-athlete case.
+  // This measures genuine cadence rather than assuming a 60 FPS renderer.
+  await new Promise(resolve => setTimeout(resolve, sample.count === 22 ? 6500 : 3000));
   collecting = null;
   sample.duration = performance.now() - sample.start;
   if (version !== configurationVersion) throw new Error('Benchmark configuration changed during sampling');
