@@ -1,0 +1,349 @@
+/* HYPERFOOTBALL / Console UI v1
+   New original visual design informed by FC 26's compact 2D squad flow.
+   No EA branding, official portraits, licensed crests, or game assets. */
+.modal-backdrop:has(#squad-modal:not(.hidden)) {
+  background: #090e18 !important;
+  backdrop-filter: none !important;
+}
+.modal.squad-modal {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: radial-gradient(ellipse at 13% 40%, #12322d 0%, #101a27 42%, #10131f 75%) !important;
+  box-shadow: none !important;
+  color: #f5f7f6;
+}
+#squad-content.fc-editor-root {
+  display: block !important;
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+  max-height: none;
+  font-family: Inter, "Arial", sans-serif;
+  overflow: hidden;
+}
+.fc-shell, .fc-shell * { box-sizing: border-box; }
+.fc-shell {
+  height: 100%; width: 100%;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  background:
+    linear-gradient(155deg, transparent 0 31%, #2841460e 33% 37%, transparent 39% 100%),
+    linear-gradient(9deg, #081822 1%, transparent 35%),
+    radial-gradient(circle at 50% -8%, #21283b 0, transparent 55%);
+}
+.fc-top {
+  min-height: 70px; height: 70px; flex-shrink: 0;
+  display: flex; align-items: center;
+  gap: clamp(14px, 2vw, 32px);
+  padding: 0 clamp(22px, 4vw, 74px);
+  background: #0d131dd6;
+  border-bottom: 1px solid #d2e7df0e;
+}
+.fc-logo {
+  font-weight: 1000; font-style: italic; font-size: 26px;
+  letter-spacing: -0.16em; transform: skew(-13deg);
+  color: #fff; width: 45px;
+}
+.fc-head-title {
+  font-size: 16px; font-weight: 850; white-space: nowrap;
+  letter-spacing: -.012em; color: #f7fbfd;
+  padding-right: 18px; border-right: 1px solid #b5c3be36;
+}
+.fc-tabs { height: 100%; display: flex; align-items: stretch; gap: 8px; }
+.fc-tab {
+  background: transparent; border: 0; border-bottom: 3px solid transparent;
+  padding: 0 14px; color: #a3acb8; font: inherit;
+  font-size: 13px; font-weight: 680; cursor: pointer;
+}
+.fc-tab:hover,.fc-tab:focus-visible { color: #fff; }
+.fc-tab.active {
+  color: white; border-color: #d6f4e0;
+}
+.fc-x {
+  margin-left: auto; border: 1px solid #ffffff1f; border-radius: 100%;
+  height: 33px; width: 33px; background: #ffffff0b;
+  color: #f1f4f7; font-size: 26px; line-height: 1; cursor: pointer;
+}
+.fc-main {
+  flex: 1 1 auto; min-height: 0; padding: clamp(12px, 2.2vh, 25px) 3.8vw 5px;
+  overflow-y: auto; overflow-x: hidden;
+  scrollbar-width: thin; scrollbar-color: #6c919885 transparent;
+}
+.fc-teams {
+  width: 100%; max-width: 1510px; margin: 0 auto;
+  display: grid; grid-template-columns: minmax(0, 1fr) 225px;
+  column-gap: clamp(16px, 3vw, 40px); align-items: start;
+}
+.fc-editor-root[data-editor-mode="local"] .fc-teams {
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  max-width: 1700px;
+  gap: clamp(12px, 2vw, 25px);
+}
+.fc-team { width: 100%; min-width: 0; }
+.fc-editor-root[data-editor-mode="single"] .fc-team {
+  width: min(100%, 1030px); justify-self: end;
+}
+.fc-club-picker {
+  height: 58px; display: flex; align-items: center; gap: 12px;
+  padding: 3px 3px 12px; min-width: 0;
+}
+.fc-crest {
+  flex-shrink: 0; display: grid; place-items: center;
+  width: 44px; height: 48px;
+  font-weight: 950; font-size: 15px;
+  text-shadow: 0 2px 3px #0006;
+  color: #edfefc; background: linear-gradient(135deg, #116a7f, #132b40);
+  border: 2px solid #7cc4c1; border-radius: 38% 38% 46% 46%;
+  clip-path: polygon(4% 0,96% 0,94% 73%,50% 100%,6% 73%);
+}
+.fc-crest-away {
+  background: linear-gradient(135deg,#96513c,#322142);
+  border-color: #d9ab8b;
+}
+.fc-club-copy { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.fc-club-kicker {
+  color: #98a7ad; font-size: 9px;
+  text-transform: uppercase; letter-spacing: .13em; font-weight: 700;
+}
+.fc-club-select {
+  border: 0; border-bottom: 1px solid #d2ded22a;
+  border-radius: 0; font-size: 17px; font-weight: 800;
+  min-width: 0; max-width: 100%; padding: 3px 22px 3px 0;
+  background: transparent; color: #f8fbf8; cursor: pointer;
+  text-overflow: ellipsis;
+}
+.fc-club-select option, .fc-assign-select option, .fc-cpu-select option {
+  background: #151d29; color: #f8fbf8;
+}
+.fc-formation-pill {
+  flex-shrink: 0; color: #d4dfe0; font-size: 11px;
+  font-weight: 700; letter-spacing: .035em; text-transform: uppercase;
+}
+.fc-team-body {
+  display:flex; align-items: stretch; gap: 15px; min-width:0;
+}
+.fc-pitch {
+  width: 100%;
+  height: clamp(285px, 48vh, 580px);
+  min-height: 0; overflow: hidden; position: relative;
+  border: 1px solid #a2a8b326; border-bottom: none;
+  background:
+    radial-gradient(ellipse at 50% 45%, #596b7128, transparent 69%),
+    repeating-linear-gradient(180deg, #131b2a 0, #131b2a 72px, #172031 73px, #172031 144px);
+  box-shadow: inset 0 35px 80px #0a0d18b9;
+  border-radius: 3px 3px 0 0;
+}
+.fc-pitch-lines {
+  position: absolute; inset: 0; height: 100%; width: 100%;
+  fill: none; stroke: #b8c3cf52; stroke-width: 1.15;
+}
+.fc-field { position: absolute; inset: 0; }
+.fc-player {
+  position: absolute;
+  display: flex; flex-direction: column; align-items: center;
+  gap: 0; width: 103px; min-width: 0;
+  transform: translate(-50%, -50%);
+  padding: 1px 3px 2px;
+  background: transparent; border: 1px solid transparent;
+  border-radius: 6px; color: #fff; cursor: pointer;
+  font: inherit;
+}
+.fc-player:hover,.fc-player:focus-visible,.fc-player.is-selected {
+  border-color: #d7ffecba; background: #f5f8fa20;
+  outline: none;
+}
+.fc-player-face-wrap { position: relative; height: 49px; display: block; }
+.fc-portrait {
+  display: block; position: relative; width: 44px; height: 44px;
+  overflow: hidden; border-radius: 44% 44% 34% 34%;
+  background: radial-gradient(circle at 30% 10%, #777d82, #283544 70%);
+  border-bottom: 3px solid #56e3a2;
+}
+.fc-portrait-away { border-color: #d9bc81; background:radial-gradient(circle at 30% 10%, #877064,#273444 74%); }
+.fc-face {
+  position: absolute; left: 15px; top: 7px; width: 16px; height: 20px;
+  border-radius: 45% 45% 43% 43%; background: #cc9877;
+  box-shadow: inset 0 4px 0 #3e3432;
+}
+.fc-kit {
+  position:absolute;left:8px;bottom:-5px;
+  width:30px;height:21px;border-radius:38% 38% 4px 4px;
+  background:#3c8a9d; box-shadow:inset 6px 0 0 #256d86, inset -6px 0 0 #22647b;
+}
+.fc-portrait-away .fc-kit { background:#a46d59;box-shadow:inset 6px 0 0 #874c40,inset -6px 0 0 #623b40; }
+.fc-shirt-number { position:absolute;bottom:2px;left:0;width:100%;text-align:center;font-size:8px;font-weight:800;color:white;text-shadow:0 1px 2px #000;}
+.fc-player-rating {
+  position: absolute; right: -25px; bottom: 3px;
+  font-size: 13px; font-weight: 900;
+  color: #f7fff9; text-shadow:0 1px 3px #000;
+}
+.fc-player-name {
+  display: block; max-width: 100%; padding: 2px 4px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:#f5f9f9;font-size:11px;font-weight:750;
+  background:#08141bc9;text-shadow:0 1px 2px #000;
+}
+.fc-player-position {
+  font-size: 9px; color: #a2edbf; font-weight: 850;
+  text-shadow:0 2px 2px #000; letter-spacing:.03em;
+}
+.fc-player.out-of-position .fc-player-position { color: #f5be6b; }
+.fc-pitch-view {
+  height:25px;display:grid;place-items:center;
+  font-size:10px;font-weight:650;letter-spacing:.05em;
+  color:#d0d6dc;background:linear-gradient(90deg,#162636,#1f3241,#162636);
+}
+.fc-bench {
+  min-height: 160px;
+  padding: 12px 16px 13px;
+  border-radius:0 0 5px 5px;
+  background:#242633ed; border:1px solid #dbe6f51a;
+}
+.fc-bench-title { margin:0 0 11px;font-size:12px; font-weight:800;letter-spacing:.02em;color:#f3f5fa; }
+.fc-bench-grid {
+  display:grid;grid-template-columns: repeat(4,minmax(0,1fr));
+  gap:8px 12px;
+}
+.fc-reserve {
+  min-width:0; display:flex;flex-direction:column;
+  gap:3px; padding:5px 5px 4px;
+  text-align:left;border:1px solid transparent;border-radius:5px;
+  background:transparent; color:white;cursor:pointer;font:inherit;
+}
+.fc-reserve:hover,.fc-reserve:focus-visible,.fc-reserve.is-selected {
+  background:#7f89a741;border-color:#e2eee8a6;outline:none;
+}
+.fc-reserve-body {display:flex;align-items:center;min-width:0;gap:9px;}
+.fc-reserve .fc-portrait {width:31px;height:36px;flex-shrink:0;}
+.fc-reserve .fc-face {width:12px;height:15px;left:10px;top:5px;}
+.fc-reserve .fc-kit {width:22px;height:17px;left:5px;}
+.fc-reserve .fc-shirt-number {font-size:6px;}
+.fc-reserve-meta {display:flex;flex:1;min-width:0;flex-direction:column;gap:3px;}
+.fc-reserve-position {font-size:9px;color:#7bd5c6;font-weight:800;}
+.fc-reserve-name {font-size:11px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e7eaf0;}
+.fc-reserve-rating {font-size:13px;font-weight:850;flex-shrink:0;}
+.fc-reserve-bar {display:block;height:3px;max-width:100%;background:linear-gradient(90deg,#42d992 65%,#9ca8ab 65%);}
+.fc-empty {color:#b9c9c1;font-size:12px;}
+.fc-cpu {
+  align-self:start; margin-top:62px; padding:14px 17px;
+  display:flex;flex-direction:column;gap:9px;
+  background:#18212bf2;border:1px solid #bfcbd028;border-radius:4px;
+}
+.fc-cpu > span {color:#9cc2bd;font-size:10px;font-weight:750;letter-spacing:.12em;}
+.fc-cpu-select { width:100%;background:transparent;border:0;border-bottom:1px solid #ffffff42;padding:7px 0;color:#f3f6f5;font-size:14px;font-weight:800;}
+.fc-options {
+  flex:0 0 270px; min-width:0;
+  padding:16px 18px;
+  background:#1d2736e8;border:1px solid #d8e2ea2a;border-radius:5px;
+}
+.fc-option-heading {font-size:10px;color:#a1dfb5;font-weight:800;letter-spacing:.12em;}
+.fc-options h3 {font-size:14px;margin:18px 0 12px;}
+.fc-option-grid {display:grid;grid-template-columns:1fr;gap:8px;}
+.fc-option-tile {
+  width:100%;min-height:38px;background:#2d3949;border:1px solid #b3c6cf32;
+  color:#ecf3f5;border-radius:4px;font:inherit;font-size:12px;font-weight:750;cursor:pointer;
+}
+.fc-option-tile.is-selected {border-color:#b3ebc6;background:#a0dfb31c;color:#c5fbcf;}
+.fc-assign-row {display:grid;gap:5px;margin:16px 0;color:#d3dde0;font-size:11px;font-weight:700;}
+.fc-assign-select {
+  min-width:0;width:100%;background:#293949;color:#fff;border:1px solid #88939e66;
+  border-radius:4px;font:inherit;font-size:12px;padding:9px;
+}
+.fc-footer {
+  min-height:64px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:7px clamp(20px,3.5vw,70px);
+  background:#121824f2;border-top:1px solid #bdc8cf26;
+}
+.fc-footer-hints {display:flex;flex-wrap:wrap;gap:15px;flex-shrink:0;}
+.fc-footer-hints span {color:#adb8bd;font-size:10px;font-weight:650;letter-spacing:.05em;}
+.fc-notice {color:#c7eabf;font-size:11px;min-width:0;flex:1;text-align:center;}
+.fc-footer-actions {display:flex;gap:8px;align-items:center;}
+.fc-action {min-height:36px;border:1px solid #ccd4d54a;border-radius:4px;padding:8px 13px;background:#233340;color:#e7ecea;font-weight:800;font-size:11px;white-space:nowrap;cursor:pointer;}
+.fc-action.fc-primary {background:#c9f19e;border-color:#e1ffb0;color:#142929;}
+.fc-action:hover,.fc-action:focus-visible {filter:brightness(1.15);outline:2px solid #fff9;outline-offset:1px;}
+.fc-editor-root[data-editor-mode="local"] .fc-club-picker {height:52px;}
+.fc-editor-root[data-editor-mode="local"] .fc-pitch {height:clamp(280px,43vh,510px);}
+.fc-editor-root[data-editor-mode="local"] .fc-bench {padding:9px 11px;min-height:143px;}
+.fc-editor-root[data-editor-mode="local"] .fc-bench-grid {gap:3px;}
+.fc-editor-root[data-editor-mode="local"] .fc-reserve-body {gap:4px;}
+.fc-editor-root[data-editor-mode="local"] .fc-options {flex-basis:170px;padding:11px;}
+.fc-editor-root[data-editor-mode="local"] .fc-player {width:85px;}
+.fc-editor-root[data-editor-mode="local"] .fc-formation-pill {font-size:10px;}
+@media (max-height:820px) and (min-width:901px) {
+  .fc-top {height:56px;min-height:56px;}
+  .fc-main {padding-top:6px;}
+  .fc-club-picker {height:44px;padding-bottom:4px;}
+  .fc-crest {height:38px;width:35px;font-size:12px;}
+  .fc-club-select {font-size:15px;}
+  .fc-pitch {height:clamp(270px,43vh,370px);}
+  .fc-editor-root[data-editor-mode="local"] .fc-pitch {height:clamp(258px,40vh,330px);}
+  .fc-bench {min-height:120px;padding:8px 11px 9px;}
+  .fc-bench-title {margin-bottom:4px;}
+  .fc-reserve .fc-portrait {height:30px;width:25px;}
+  .fc-reserve .fc-face {left:8px;top:4px;}
+  .fc-reserve .fc-kit {left:3px;}
+  .fc-footer {min-height:56px;}
+  .fc-player-face-wrap {height:42px;}
+  .fc-player .fc-portrait {width:39px;height:39px;}
+  .fc-player .fc-face {left:12px;}
+  .fc-player .fc-kit {left:6px;}
+  .fc-editor-root[data-editor-mode="local"] .fc-bench {min-height:112px;}
+}
+@media (max-width:900px) {
+  .fc-top {padding:0 14px;gap:6px;min-height:57px;height:57px;}
+  .fc-logo {font-size:20px;width:31px;}
+  .fc-head-title {font-size:12px;padding-right:6px;}
+  .fc-tabs {gap:0;}
+  .fc-tab {padding:0 8px;font-size:11px;}
+  .fc-main {padding:12px;}
+  .fc-teams, .fc-editor-root[data-editor-mode="local"] .fc-teams {grid-template-columns:1fr;gap:15px;}
+  .fc-editor-root[data-editor-mode="single"] .fc-team {justify-self:stretch;}
+  .fc-cpu {margin-top:0;}
+  .fc-editor-root[data-editor-mode="local"] .fc-pitch {height:380px;}
+  .fc-options {flex:0 0 180px;}
+  .fc-footer-hints {display:none;}
+  .fc-footer {padding:8px 10px;gap:7px;}
+  .fc-notice {text-align:left;}
+}
+@media (max-width:560px) {
+  .fc-top {flex-wrap:wrap;height:89px;gap:3px;}
+  .fc-logo {width:32px;}
+  .fc-head-title {font-size:12px;}
+  .fc-tabs {width:100%;height:35px;order:3;}
+  .fc-tab {flex:1;font-size:10px;}
+  .fc-x {margin-left:auto;min-width:30px;}
+  .fc-main {padding:8px 7px;}
+  .fc-club-picker {height:47px;gap:6px;}
+  .fc-crest {width:31px;height:33px;font-size:10px;}
+  .fc-club-select {font-size:13px;}
+  .fc-formation-pill {font-size:9px;}
+  .fc-editor-root[data-editor-mode="local"] .fc-pitch,.fc-pitch {height:350px;}
+  .fc-player {width:73px;}
+  .fc-player-name {font-size:9px;}
+  .fc-bench {padding:8px 5px;min-height:116px;}
+  .fc-bench-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .fc-reserve {padding:4px 5px;}
+  .fc-team-body {flex-direction:column;}
+  .fc-options,.fc-editor-root[data-editor-mode="local"] .fc-options {flex-basis:auto;}
+  .fc-footer {align-items:center;flex-direction:column;min-height:63px;}
+  .fc-footer-actions {width:100%;justify-content:space-between;}
+  .fc-action {font-size:9px;padding:6px;min-height:30px;}
+  .fc-notice {display:block;width:100%;text-align:center;font-size:10px;}
+}
+@media (prefers-reduced-motion:reduce) {
+  .fc-shell *, .fc-shell *:before, .fc-shell *:after {transition:none !important;}
+}
