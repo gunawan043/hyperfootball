@@ -280,7 +280,7 @@ const show=()=>{
   if(!sim)return;
   const state=sim.state;
   $('score').textContent=state.score.home+' — '+state.score.away;
-  $('clock').textContent=formatMinute(state.minute);
+  $('clock').textContent=state.match.displayClock||formatMinute(state.minute);
   const ongoing=state.phase==='playing',idle=state.phase==='ready';
   $('start').disabled=!idle;
   $('continue').disabled=!['halftime','stoppage'].includes(state.phase);
