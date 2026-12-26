@@ -1107,6 +1107,32 @@ export function createSquadUI({ container, onApply, onClose }) {
     }
   }
 
+  // Keyboard remains the primary PC input: arrow keys move focus without
+  // changing the lineup. Enter/Space activates the focused player normally.
+  // All field-to-field swaps still happen ONLY between pitch markers.
+  function movePlayerFocus(target, key) {
+    const team = target.closest?.('.squad-team');
+    const pitch = target.matches?.('.squad-pitch-player');
+    const bench = target.matches?.('.squad-candidate');
+    if (!team || (!pitch && !bench)) return false;
+    const peers = [...team.querySelectorAll(pitch
+      ? '.squad-pitch-player:not(:disabled)' : '.squad-candidate:not(:disabled)')];
+    const index = peers.indexOf(target);
+    if (index < 0) return false;
+    let next = null;
+    if (key === 'arrowup' || key === 'arrowdown') {
+      next = peers[(index + (key === 'arrowdown' ? 1 : -1) + peers.length) % peers.length];
+    } else if (key === 'arrowright' && pitch) {
+      next = team.querySelector('.squad-candidate:not(:disabled)');
+    } else if (key === 'arrowleft' && bench) {
+      next = team.querySelector('.squad-pitch-player[aria-pressed="true"]')
+        || team.querySelector('.squad-pitch-player:not(:disabled)');
+    }
+    if (!next) return false;
+    next.focus({ preventScroll: true });
+    return true;
+  }
+
   function build() {
     teamElements.clear();
     const header = element('header', 'squad-header');
@@ -1267,6 +1293,7 @@ export function createSquadUI({ container, onApply, onClose }) {
       padShortcuts,
       element('span', '', 'Q / E · GANTI TIM'),
       element('span', '', '1–7 · MENU'),
+      element('span', '', 'PANAH · NAVIGASI'),
       element('span', '', 'ENTER · PILIH'),
       element('span', '', 'ESC · KEMBALI'));
     const actions = element('div', 'squad-footer-actions');
@@ -1297,6 +1324,10 @@ export function createSquadUI({ container, onApply, onClose }) {
         const next = (index + (key === 'arrowright' ? 1 : -1) + MENU_ITEMS.length) % MENU_ITEMS.length;
         setMenu(MENU_ITEMS[next][0]);
         elements.modeButtons?.get(activeMenu)?.focus({ preventScroll:true });
+      } else if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)
+        && movePlayerFocus(event.target, key)) {
+        event.preventDefault();
+        event.stopPropagation();
       }
     };
     elements = { message, validation: validationBox, apply, summary, export: exportButton, import: importButton, remote: source, remoteTitle: sourceTitle, remoteMessage: sourceMessage, refresh, teamTabs, modeButtons, menuContext, utilities, padHint, padShortcuts };
