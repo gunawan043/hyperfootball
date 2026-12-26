@@ -61,6 +61,9 @@
 - [266 tes CI lulus](https://github.com/gunawan043/hyperfootball/actions/runs/51948266941); [Chromium/WebGL2 lulus](https://github.com/gunawan043/hyperfootball/actions/runs/51948266940). Belum diterbitkan ke Site.
 - **B0.4b pending:** instruksi individual pemain, aturan/peran set-piece yang sungguh diproses mesin, peningkatan UI mobile dan pengayaan katalog liga nyata dengan sumber provider yang sah.
 
+
+**B0.4b (merged)** — [PR #14](https://github.com/gunawan043/hyperfootball/pull/14): koreksi sesuai mandat, **lima pemain inti hanya pada lapangan**, panel kanan **hanya pemain cadangan**, tetap **dua tim** bersamaan. Pemilihan pemain inti dari dua marker lapangan, pergantian dari cadangan, dan akses mobile diperbaiki. Instruksi individual 5v5 dan eksekutor sepak pojok/tendangan ke dalam terhubung ke simulator. [274 tes/build](https://github.com/gunawan043/hyperfootball/actions/runs/51953246008) dan [browser/WebGL](https://github.com/gunawan043/hyperfootball/actions/runs/51953245998) lulus. **11v11 dan Site deployment tidak termasuk.**
+
 **B1 — DATA-02 kompatibilitas**
 - Bandingkan PR #3 dengan `worker/roster-service.js`, `src/roster.js`, dan D1: pemetaan ID, cache 7 hari, transfer bertahap, tanggapan error, batas kuota.
 - Ambil **tes/fitur yang belum ada saja**; jangan membawa penyimpanan JSON atau scheduler single-process sebagai pengganti Worker/D1.
@@ -112,7 +115,7 @@
 | --- | --- | --- | --- |
 | 1 | A1 — smoke test browser GAME-02 | **next** | kendali, pressing, replay, WebGL |
 | 2 | A2 — audit deploy/staging | **next** | endpoint + commit produksi |
-| 3 | B0 — UI formasi dan pemilihan klub ala FIFA/PES | **B0.1–B0.4a integrated; B0.4b pending** | dua tim; lineup samping; 3 formasi 5v5; filter negara/liga berbasis data; mobile pane; 266 tes |
+| 3 | B0 — UI formasi dan pemilihan klub ala FIFA/PES | **B0.1–B0.4b integrated (5v5); 11v11 future** | dua tim; inti di lapangan saja, cadangan di kanan; formasi dan instruksi 5v5; 274 tes |
 | 4 | B1 — delta DATA-02 | **next** | diff kompatibilitas + tes |
 | 5 | D1 — perbaiki harness VISUAL-01 | **blocked by failing WebGL diagnostic** | 8 skenario sah + capture |
 | 6 | B2 — API-Football live | **blocked by secret/deploy config** | respons sumber asli, tanpa ekspos key |
