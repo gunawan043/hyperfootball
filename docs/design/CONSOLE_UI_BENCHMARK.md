@@ -57,6 +57,21 @@ Jangan menyalin logo EA, gambar wajah berlisensi, font proprietary, ikon PS5, gr
 
 ## Audit referensi mendalam (26 Desember 2026)
 
+## Pembaruan benchmark — EA SPORTS FC 27 (terbaru per 26 Desember 2026)
+
+**FC 27 telah rilis pada 25 September 2026** ([pengumuman resmi EA](https://www.ea.com/games/ea-sports-fc/news/fc-27-launches-today)).
+Jangan memperlakukan FC 26 sebagai versi terbaru. FC 26 tetap referensi evolusi FC IQ, sedangkan **FC 27 v1.1** adalah benchmark UI PS5 yang lebih mutakhir.
+
+Sumber primer: [EA SPORTS FC 27 Title Update v1.1 Pitch Notes](https://www.ea.com/games/ea-sports-fc/fc-27/news/update-v1-1-pitch-notes) (Oktober 2026), [FC 27 Gameplay Deep Dive](https://www.ea.com/games/ea-sports-fc/fc-27/news/pitch-notes-fc27-gameplay-deep-dive) (29 Juli 2026).
+EA menyatakan Team Management UI dirombak untuk **navigasi yang lebih bersih dan keterbacaan lebih tinggi**. Dokumentasi visual versi ini menampilkan diagram posisi, detail pemain terpilih, statistik yang dikelompokkan, navigasi tab dan bantuan tombol.
+
+**Yang diekstrak untuk Hyperfootball:**
+1. Hierarki jelas antara pitch, konteks pemain yang sedang dipilih, tab, dan tindakan yang bisa dilakukan; judul pemain, posisi dan atribut dapat dipindai tanpa membuka dropdown.
+2. Pemilihan pemain menampilkan detail yang relevan, tetapi **jangan mengubah bangku cadangan di kanan menjadi daftar pemain inti**. Detail lengkap dapat ditampilkan pada menu Pemain atau overlay khusus di kemudian hari, sesuai kontrak dua tim.
+3. Penanda form/kebugaran/OVR dinamis hanya boleh diimplementasikan jika data sumber dan mesin dukung. Jangan menampilkan angka FC 27 atau status cedera pemain tanpa data nyata.
+4. FC 27 menggeser sebagian gameplay bertahan menuju **aksi tackle yang lebih manual** dan meningkatkan lari penyerang ke ruang. Keduanya adalah ide studi gameplay, bukan fitur yang sudah selesai di Hyperfootball.
+5. Referensi visual resmi dipakai untuk membandingkan keterbacaan/fokus/ritme; teks logo, model, foto pemain, suara, musik dan bahan proprietary tidak disalin.
+
 ### EA SPORTS FC 26 (PS5) — pola yang relevan
 
 Sumber primer: [EA FC 26 Gameplay Deep Dive, 22 Juli 2025](https://www.ea.com/games/ea-sports-fc/fc-26/news/pitch-notes-fc26-gameplay-deep-dive).
