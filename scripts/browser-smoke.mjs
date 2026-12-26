@@ -44,6 +44,26 @@ try {
   await page.locator('#squad-button').click();
   await page.waitForFunction(() => !document.querySelector('#squad-modal')?.classList.contains('hidden'));
   const home = page.locator('.squad-team-home');
+  const away = page.locator('.squad-team-away');
+  check(await page.locator('#squad-title').innerText() === 'TEAM MANAGEMENT',
+    'Console Team Management title not rendered');
+  check(await home.isVisible() && !await away.isVisible(),
+    'Only the home formation should be shown initially');
+  check(await page.locator('#squad-team-tab-home').getAttribute('aria-selected') === 'true',
+    'Home team should be the active accessible tab');
+  await page.locator('#squad-team-tab-away').click();
+  check(await away.isVisible() && !await home.isVisible(),
+    'Away team tab did not switch the displayed full-size formation');
+  await page.locator('#squad-team-tab-away').press('ArrowLeft');
+  check(await home.isVisible() && !await away.isVisible(),
+    'Keyboard team tab did not restore the home formation');
+  check(await home.locator('.squad-manual').evaluate(node => !node.open),
+    'Legacy dropdowns should be collapsed until explicitly requested');
+  const fieldBox = await home.locator('.squad-pitch').boundingBox();
+  const benchBox = await home.locator('.squad-candidates').boundingBox();
+  check(Boolean(fieldBox && benchBox) && benchBox.x > fieldBox.x + fieldBox.width,
+    'Desktop formation must show one large pitch and one side-by-side substitutes panel');
+  await screenshot('02-fc-management-initial.png');
   check(await home.locator('.squad-pitch-player').count() === 5, 'Home pitch needs five roles');
   check(await page.locator('.squad-team-away .squad-pitch-player').count() === 5, 'Away pitch needs five roles');
   const originalLm = await page.locator('#squad-home-lm').inputValue();
@@ -78,7 +98,9 @@ try {
     'Field swap did not move the previous LM to RM');
 
   // The original native position picker remains a keyboard-accessible fallback.
+  await home.locator('.squad-manual > summary').click();
   await page.locator('#squad-home-lm').selectOption(originalLm);
+  await home.locator('.squad-manual > summary').click();
   check(await page.locator('#squad-home-rm').inputValue() === originalRm,
     'Native select fallback broke the formation exchange');
 
@@ -113,6 +135,10 @@ try {
   });
   check(mobile.left >= -1 && mobile.right <= 391, 'Formation modal overflows mobile viewport');
   check(await home.locator('.squad-pitch-player').count() === 5, 'Mobile formation lost a pitch player');
+  const mobilePitch = await home.locator('.squad-pitch').boundingBox();
+  const mobileBench = await home.locator('.squad-candidates').boundingBox();
+  check(Boolean(mobilePitch && mobileBench) && mobileBench.y > mobilePitch.y,
+    'Mobile layout should stack substitutes after the formation instead of overflowing');
   await screenshot('02-formation-mobile.png');
   await page.setViewportSize({ width: 1366, height: 768 });
 
