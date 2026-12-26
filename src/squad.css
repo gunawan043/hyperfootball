@@ -1285,3 +1285,21 @@
     box-shadow:0 3px 8px #0007;
   }
 }
+
+/* The team-manager modal itself must never scroll on mobile. Only its inner
+   squad-scroll moves, keeping the pitch/bench switcher visible at all times. */
+.modal.squad-modal { overflow: hidden !important; }
+#squad-content { overflow: hidden; min-height: 0; }
+.squad-scroll { overscroll-behavior-y: contain; }
+@media (max-width: 700px) {
+  #squad-content > .squad-mobile-panes {
+    display: flex; visibility: visible;
+    min-height: 54px; max-height: 68px;
+    align-items: center; justify-content: stretch;
+    flex: 0 0 auto;
+  }
+  #squad-content > .squad-mobile-panes > .squad-mobile-pane {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 0; flex: 1 1 0;
+  }
+}
