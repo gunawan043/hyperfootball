@@ -197,8 +197,9 @@ function segmentDistance(point, a, b) {
 }
 
 export class MatchSimulation {
-  constructor({ difficulty = 'balanced', duration = 180, matchSetup = null } = {}) {
+  constructor({ difficulty = 'balanced', duration = 180, matchSetup = null, localMultiplayer = false } = {}) {
     this._setup = snapshotMatchSetup(matchSetup);
+    this.localMultiplayer = Boolean(localMultiplayer);
     this._duration = Number.isFinite(duration) && duration > 0 ? duration : 180;
     this._started = false;
     this._eventSeq = 0;
@@ -207,6 +208,7 @@ export class MatchSimulation {
       mode: 'match', field: MATCH_FIELD, phase: 'ready', elapsed: 0, attemptTime: 0,
       teams: structuredClone(this._setup?.teams ?? DEFAULT_TEAMS), setupRevision: this._setup?.revision ?? null,
       players: [], ball: {}, controlledId: 'h4', charge: 0,
+      ...(this.localMultiplayer ? { playerMode: 'local', awayControlledId: 'v4', awayCharge: 0, awayPassTargetId: null } : {}),
       difficulty: LEVELS[difficulty] ? difficulty : 'balanced', scenario: 'match',
       stats: newStats(), score: { home: 0, away: 0 },
       match: { duration: this._duration, remaining: this._duration, kickoffTeam: 'home', finished: false },
@@ -235,7 +237,9 @@ export class MatchSimulation {
       this._resumePhase = this.state.phase;
       this.state.phase = 'paused';
       this.state.charge = 0;
+      if (this.localMultiplayer) this.state.awayCharge = 0;
       this._pendingEdges = {};
+      this._pendingAwayEdges = {};
     }
   }
 
@@ -270,6 +274,7 @@ export class MatchSimulation {
     state.match = { duration: this._duration, remaining: this._duration, kickoffTeam: 'home', finished: false };
     state.phase = this._started ? 'playing' : 'ready';
     state.lastTouch = null;
+    if (this.localMultiplayer) state.awayControlledId = 'v4';
     this._accumulator = 0;
     this._resumePhase = null;
     this._beginRestart({ kind: 'kickoff', team: 'home', x: 0, z: 0 }, this._started);
@@ -293,17 +298,26 @@ export class MatchSimulation {
 
   step(dt, input = {}) {
     if (!Number.isFinite(dt) || dt <= 0 || ['paused', 'ready', 'finished'].includes(this.state.phase)) return;
-    const normalized = {
-      moveX: clamp(finite(input.moveX), -1, 1), moveZ: clamp(finite(input.moveZ), -1, 1),
-      sprint: Boolean(input.sprint), closeControl: Boolean(input.closeControl), shootHeld: Boolean(input.shootHeld),
-      aimX: Number.isFinite(input.aimX) ? clamp(input.aimX, -1, 1) : undefined,
-    };
-    for (const key of ['passPressed', 'switchPressed', 'shootReleased', 'tacklePressed']) this._pendingEdges[key] ||= Boolean(input[key]);
+    const normalizeControls = source => ({
+      moveX: clamp(finite(source?.moveX), -1, 1), moveZ: clamp(finite(source?.moveZ), -1, 1),
+      sprint: Boolean(source?.sprint), closeControl: Boolean(source?.closeControl), shootHeld: Boolean(source?.shootHeld),
+      aimX: Number.isFinite(source?.aimX) ? clamp(source.aimX, -1, 1) : undefined,
+    });
+    const normalized = normalizeControls(input);
+    const away = this.localMultiplayer ? normalizeControls(input.away) : null;
+    for (const key of ['passPressed', 'switchPressed', 'shootReleased', 'tacklePressed']) {
+      this._pendingEdges[key] ||= Boolean(input[key]);
+      if (away) this._pendingAwayEdges[key] ||= Boolean(input.away?.[key]);
+    }
     this._accumulator += Math.min(dt, 0.1);
     while (this._accumulator + 1e-10 >= STEP) {
       this._accumulator -= STEP;
-      this._substep(STEP, { ...normalized, ...this._pendingEdges });
+      this._substep(STEP, {
+        ...normalized, ...this._pendingEdges,
+        ...(away ? { away: { ...away, ...this._pendingAwayEdges } } : {}),
+      });
       this._pendingEdges = {};
+      this._pendingAwayEdges = {};
       if (this.state.phase === 'finished') { this._accumulator = 0; break; }
     }
     this._accumulator = Math.max(0, this._accumulator);
@@ -321,6 +335,7 @@ export class MatchSimulation {
 
   _clearTransient() {
     this._pendingEdges = {};
+    this._pendingAwayEdges = {};
     this._kickLock = 0;
     this._touchClock = 0;
     this._kickInfo = null;
@@ -331,6 +346,10 @@ export class MatchSimulation {
     this._resultCountdown = 0;
     this._restartProtection = 0.5;
     this.state.charge = 0;
+    if (this.localMultiplayer) {
+      this.state.awayCharge = 0;
+      this.state.awayPassTargetId = null;
+    }
     this.state.result = null;
     this.state.passTargetId = null;
   }
@@ -390,12 +409,16 @@ export class MatchSimulation {
     state.possessionTeam = next.team;
     if (next.team === 'home' && taker.role !== 'keeper') state.controlledId = taker.id;
     else if (!this.controlled || this.controlled.role === 'keeper') state.controlledId = 'h4';
+    if (this.localMultiplayer && next.team === 'away' && taker.role !== 'keeper')
+      state.awayControlledId = taker.id;
     state.attemptTime = 0;
     if (count) state.stats.attempts += 1;
     state.restart = { ...next, takerId: taker.id };
     this._previousOwner = taker.id;
     if (taker.role === 'keeper') this._keeperHold = 0.9;
     state.passTargetId = next.team === 'home' && taker.role !== 'keeper' ? this._choosePass(taker)?.id || null : null;
+    if (this.localMultiplayer) state.awayPassTargetId =
+      next.team === 'away' && taker.role !== 'keeper' ? this._choosePass(taker)?.id || null : null;
     for (const player of state.players) resetPlayerMotion(player);
   }
 
@@ -406,6 +429,10 @@ export class MatchSimulation {
     this.state.restart = restart;
     this.state.charge = 0;
     this.state.passTargetId = null;
+    if (this.localMultiplayer) {
+      this.state.awayCharge = 0;
+      this.state.awayPassTargetId = null;
+    }
     this.state.ball.owner = null;
     this.state.possessionTeam = null;
     this._resultCountdown = result.kind === 'goal' ? 2.8 : 1.2;
@@ -420,10 +447,15 @@ export class MatchSimulation {
     state.match.finished = true;
     state.charge = 0;
     state.passTargetId = null;
+    if (this.localMultiplayer) {
+      state.awayCharge = 0;
+      state.awayPassTargetId = null;
+    }
     state.restart = null;
     state.result = { kind: 'fulltime', title: 'PERTANDINGAN SELESAI', subtitle: `${this._teamName('home')} ${state.score.home} – ${state.score.away} ${this._teamName('away')}`, team: state.score.home === state.score.away ? null : state.score.home > state.score.away ? 'home' : 'away' };
     this._resumePhase = null;
     this._pendingEdges = {};
+    this._pendingAwayEdges = {};
     this._event('fulltime', state.result.subtitle);
   }
 
