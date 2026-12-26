@@ -1,4 +1,6 @@
 import {FullMatchSimulation} from './full-match-simulation.js';
+import {createCareer,loadCareer,saveCareer,trainCareerPlayer,careerTransfer,
+  recordCareerResult,careerFixtures} from './full-match-career.js';
 import {demoFullMatchSetup,fullMatchSetup,FULL_FIELD} from './full-match-formations.js';
 import {createLeague,leagueTable,restoreCompetition,serializeCompetition,
   recordLeagueResult,pendingLeagueFixtures} from './full-match-competition.js';
@@ -6,6 +8,7 @@ import {createLeague,leagueTable,restoreCompetition,serializeCompetition,
 const $=id=>document.getElementById(id);
 const canvas=$('field'),ctx=canvas.getContext('2d',{alpha:false});
 const saveKey='hyperfootball.e3.league.v1';
+const careerKey='hyperfootball.e3.career.v1';
 const localTeams=demoFullMatchSetup();
 const clubFor=side=>{
   const club=localTeams.teams[side];
@@ -23,6 +26,17 @@ const readSeason=()=>{
   return createLeague(leagueClubs);
 };
 let league=readSeason();
+const readCareer=()=>{
+  try{
+    const raw=localStorage.getItem(careerKey);
+    const saved=raw?loadCareer(raw):null;
+    if(saved?.managerClubId===leagueClubs[0].id
+      &&saved.clubs.every((team,index)=>team.id===leagueClubs[index]?.id))return saved;
+  }catch{/* corrupt saves cannot change the current fixture or roster */}
+  return createCareer({clubs:[clubFor('home'),clubFor('away')],
+    managerClubId:leagueClubs[0].id,seedBudget:20_000});
+};
+let career=readCareer();
 let sim;
 let lastEventId=0;
 let prior=performance.now();
@@ -177,6 +191,23 @@ const refreshSubs=()=>{
   $('substitute').disabled=!['stoppage','halftime','ready'].includes(sim.state.phase)
     ||!$('sub-out').value||!$('sub-in').value;
 };
+const renderCareer=()=>{
+  const manager=career.clubs.find(c=>c.id===career.managerClubId);
+  const rival=career.clubs.find(c=>c.id!==career.managerClubId);
+  const xp=manager.players.reduce((n,p)=>n+(p.developmentXP||0),0);
+  $('career-status').textContent='MANAJER: '+manager.name+
+    ' · KREDIT VIRTUAL: '+career.budgets[manager.id].toLocaleString('id-ID')+
+    ' · TOTAL XP: '+xp;
+  listSelect($('career-train-player'),manager.players.map(p=>({...p,slot:p.primaryPosition})));
+  listSelect($('career-transfer-player'),rival.players.map(p=>({...p,slot:p.primaryPosition})));
+  $('career-transfer').disabled=rival.players.length<=11
+    ||career.budgets[manager.id]<250||!career.transferWindowOpen;
+};
+const saveManager=()=>{
+  try{localStorage.setItem(careerKey,saveCareer(career));
+    $('career-save-status').textContent='Karier disimpan pada browser ini.';}
+  catch{$('career-save-status').textContent='Penyimpanan browser tidak tersedia.';}
+};
 const table=()=>{
   const root=$('table');
   root.replaceChildren();
@@ -239,10 +270,30 @@ $('record-result').addEventListener('click',()=>{
   const fixture=pendingLeagueFixtures(league)[0];
   if(!fixture||sim.state.phase!=='finished')return;
   league=recordLeagueResult(league,fixture.id,sim.state.score);
+  const careerFixture=careerFixtures(career).find(f=>f.id===fixture.id);
+  if(careerFixture){
+    career=recordCareerResult(career,careerFixture.id,sim.state.score);
+    saveManager();renderCareer();
+  }
   store();table();
 });
 $('clear-season').addEventListener('click',()=>{
   league=createLeague(leagueClubs);store();table();
+});
+$('career-train').addEventListener('click',()=>{
+  try {
+    career=trainCareerPlayer(career,$('career-train-player').value,{sessions:1});
+    saveManager();renderCareer();
+  }catch(error){$('career-save-status').textContent=error.message;}
+});
+$('career-transfer').addEventListener('click',()=>{
+  try {
+    const playerId=$('career-transfer-player').value;
+    const rival=career.clubs.find(c=>c.id!==career.managerClubId);
+    career=careerTransfer(career,{playerId,fromClubId:rival.id,
+      toClubId:career.managerClubId,fee:250});
+    saveManager();renderCareer();
+  }catch(error){$('career-save-status').textContent=error.message;}
 });
 window.addEventListener('keydown',event=>{
   if(event.target instanceof HTMLElement&&['INPUT','SELECT','TEXTAREA'].includes(event.target.tagName))
@@ -277,4 +328,5 @@ window.__E11_DIAG__=Object.freeze({
 });
 resetMatch();
 table();
+renderCareer();
 requestAnimationFrame(tick);
