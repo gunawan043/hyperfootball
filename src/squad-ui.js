@@ -698,11 +698,13 @@ export function createSquadUI({ container, onApply, onClose }) {
 
     if (activeMenu === 'tactics') {
       panel.append(element('p', 'squad-context-note',
-        'Pilih pendekatan posisi tanpa bola untuk setiap tim. Menyerang mendorong pemain pendukung naik; bertahan membuat mereka lebih dalam. Umpan manual tetap dikendalikan pemain.'));
+        'Pendekatan tim memengaruhi pergerakan umum. Instruksi per posisi berlaku bagi pemain yang menempati posisi tersebut, termasuk setelah pergantian. Kiper diatur AI penjaga gawang.'));
       const controls = element('div', 'squad-context-sides');
       const options = [['defensive', 'BERTAHAN'], ['balanced', 'SEIMBANG'], ['attacking', 'MENYERANG']];
+      const attackLabels = { balanced: 'Seimbang', forward: 'Naik menyerang', hold: 'Tetap di belakang' };
+      const defenseLabels = { balanced: 'Seimbang', press: 'Tekan bola', hold: 'Jaga posisi' };
       for (const side of ['home', 'away']) {
-        const group = element('div', 'squad-tactic-team');
+        const group = element('section', 'squad-tactic-team');
         group.append(element('strong', '', (clubFor(side)?.name || SIDE_NAMES[side]).toUpperCase()));
         const buttons = element('div', 'squad-tactic-options');
         for (const [value, label] of options) {
@@ -718,6 +720,45 @@ export function createSquadUI({ container, onApply, onClose }) {
           buttons.append(item);
         }
         group.append(buttons);
+        group.append(element('span', 'squad-tactical-caption', 'INSTRUKSI PER POSISI'));
+        const rows = element('div', 'squad-instruction-grid');
+        for (const slot of INSTRUCTION_SLOTS) {
+          const player = clubFor(side)?.players.find(item => item.id === selection[side + 'Lineup']?.[slot]);
+          const row = element('div', 'squad-instruction-row');
+          row.append(element('span', 'squad-instruction-player', slot + ' · ' + (player?.name || '—')));
+          for (const [phase, values, labels] of [
+            ['attack', ATTACK_INSTRUCTIONS, attackLabels],
+            ['defense', DEFENSE_INSTRUCTIONS, defenseLabels],
+          ]) {
+            const control = element('select', 'squad-instruction-select');
+            control.dataset.side = side;
+            control.dataset.slot = slot;
+            control.dataset.phase = phase;
+            control.setAttribute('aria-label', (phase === 'attack' ? 'Menyerang' : 'Bertahan')
+              + ' ' + slot + ' ' + SIDE_NAMES[side]);
+            for (const value of values) {
+              const option = element('option', '', (phase === 'attack' ? 'SERANG · ' : 'BERTAHAN · ') + labels[value]);
+              option.value = value;
+              control.append(option);
+            }
+            control.value = selection[side + 'Instructions']?.[slot]?.[phase] || 'balanced';
+            control.disabled = importing || applying;
+            control.addEventListener('change', () => {
+              if (!opened || importing || applying) return;
+              const instructions = structuredClone(selection[side + 'Instructions'] || {});
+              const rule = { attack: instructions[slot]?.attack || 'balanced',
+                defense: instructions[slot]?.defense || 'balanced' };
+              rule[phase] = control.value;
+              if (rule.attack === 'balanced' && rule.defense === 'balanced') delete instructions[slot];
+              else instructions[slot] = rule;
+              selection[side + 'Instructions'] = normalizeInstructions(instructions);
+              notify('info', 'Instruksi posisi ' + slot + ' diperbarui dan akan berlaku setelah susunan diterapkan.');
+            });
+            row.append(control);
+          }
+          rows.append(row);
+        }
+        group.append(rows);
         controls.append(group);
       }
       panel.append(controls);
