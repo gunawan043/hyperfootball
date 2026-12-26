@@ -2,6 +2,7 @@ import { resetPlayerMotion, setMotionIntent, advancePlayerMotion, registerBallCo
 import { attribute } from './player-ratings.js';
 import { attachPlayerProfile, createPlayerProfile } from './player-profiles.js';
 import { chooseAiPass } from './ai-pass-selection.js';
+import { planTeamTactics } from './tactical-ai.js';
 
 /**
  * Deterministic, continuous five-a-side football. Metres and seconds are used
@@ -505,53 +506,54 @@ export class MatchSimulation {
   _updateTeams(dt, input) {
     const state = this.state, ball = state.ball;
     const owner = this._player(ball.owner);
+    // Use the original passing team while the ball travels, no new replay state.
+    const attackingTeam = owner?.team ?? this._player(this._kickInfo?.from)?.team ?? state.possessionTeam;
+    const orders = planTeamTactics({
+      field: MATCH_FIELD, phase: state.phase,
+      ball: { x: ball.x, z: ball.z, vx: ball.vx, vz: ball.vz, ownerId: ball.owner },
+      attackingTeam, controlledId: state.controlledId, attackDirection: { home: -1, away: 1 },
+      players: state.players.map(player => ({
+        id: player.id, team: player.team, role: player.role, position: player.position,
+        x: player.x, z: player.z, stamina: player.stamina,
+        attributes: {
+          offBall: (attribute(player, 'positioning') - 1) / 98,
+          defense: (attribute(player, 'defensiveAwareness') - 1) / 98,
+        },
+      })),
+    });
+    const intentions = new Map(orders.map(order => [order.id, order]));
     for (const team of ['home', 'away']) {
-      const dir = direction(team);
-      const teamPlayers = this._outfield(team);
-      const aiPlayers = teamPlayers.filter(player => player.id !== state.controlledId);
-      const pursuers = [...aiPlayers].sort((a, b) => distance(a, ball) - distance(b, ball));
-      const presser = pursuers[0];
-      const owns = owner?.team === team;
-      for (const player of aiPlayers) {
-        const level = LEVELS[state.difficulty];
-        const baseSpeed = team === 'home' ? 4.55 : level.speed;
-        const qBall = ball.z * dir;
-        let target, speed = baseSpeed;
+      const level = LEVELS[state.difficulty];
+      const baseSpeed = team === 'home' ? 4.55 : level.speed;
+      for (const player of this._outfield(team)) {
+        if (player.id === state.controlledId) continue;
+        const order = intentions.get(player.id);
         const intendedReceiver = !owner && this._kickInfo?.type === 'pass' && this._kickInfo.to === player.id;
         if (player.id === owner?.id) {
           this._aiPossession(player, dt);
           continue;
-        } else if (intendedReceiver) {
+        }
+        let target = order?.target ?? { x: player.x, z: player.z };
+        let speed = baseSpeed;
+        if (intendedReceiver) {
+          // A released GAME-01 pass always takes precedence over a support run.
           const lead = clamp(distance(player, ball) / 22, 0.02, 0.28);
           target = { x: ball.x + ball.vx * lead, z: ball.z + ball.vz * lead };
           player.closeControl = team === 'home' ? input.closeControl : true;
           speed = player.closeControl ? 3.2 : baseSpeed + 0.3;
-        } else if (!owns && player.id === presser?.id) {
-          const anticipation = owner ? 0.22 : 0.15;
-          target = { x: ball.x + (owner?.vx || ball.vx) * anticipation, z: ball.z + (owner?.vz || ball.vz) * anticipation };
+        } else if (order?.mode === 'press') {
           speed = team === 'home' ? 4.45 : level.press;
-        } else {
-          const side = player.position === 'LM' ? -1 : player.position === 'RM' ? 1 : 0;
-          const lateral = team === 'home' ? 1 : -1;
-          let q, x;
-          if (owns || (!owner && this._player(this._kickInfo?.from)?.team === team)) {
-            q = player.position === 'CB' ? clamp(qBall - 14, -25, 8) : player.position === 'ST' ? clamp(qBall + 12, -2, 29) : clamp(qBall + (player.position === 'RM' ? 3 : -2), -20, 26);
-            x = side ? side * lateral * 11.5 + ball.x * 0.15 : ball.x * 0.3;
-          } else {
-            q = player.position === 'CB' ? clamp(qBall - 8, -28, -8) : player.position === 'ST' ? clamp(qBall + 7, -8, 14) : clamp(qBall - 2, -24, 5);
-            x = side ? side * lateral * 8.5 + ball.x * 0.2 : ball.x * 0.35;
-            // Each non-pressing midfielder shadows an opponent in its lane.
-            const threats = this._outfield(otherTeam(team)).filter(opponent => opponent.id !== owner?.id);
-            threats.sort((a, b) => (Math.abs(a.x - x) + Math.abs(a.z * dir - q) * 0.3) - (Math.abs(b.x - x) + Math.abs(b.z * dir - q) * 0.3));
-            if (threats[0] && side && threats[0].z * dir < 12) { x = lerp(x, threats[0].x, 0.3); q = lerp(q, threats[0].z * dir - 2, 0.3); }
-          }
-          target = { x: clamp(x, -20, 20), z: q * dir };
-        }
+        } else if (order?.mode === 'cover-press') speed = baseSpeed * .96;
+        else if (order?.type === 'support') speed = baseSpeed * (.75 + .25 * order.urgency);
         this._seek(player, target, speed, dt);
-        player.stamina = Math.min(1, player.stamina + dt * 0.035 * ratingScale(player, 'stamina', 0.004));
-        if (owner && owner.team !== team && player.id === presser?.id && distance(player, ball) < 1.3 && this._restartProtection <= 0) {
+        const pressing = order?.mode === 'press' || order?.mode === 'cover-press';
+        player.stamina = clamp(player.stamina + dt * (pressing ? -.009 : .035)
+          * ratingScale(player, 'stamina', .004), 0, 1);
+        if (owner && owner.team !== team && order?.mode === 'press'
+          && distance(player, ball) < 1.3 && this._restartProtection <= 0) {
           player.pressureTime += dt;
-          if (player.pressureTime >= (team === 'home' ? 0.29 : level.tackleDelay) / ratingScale(player, 'defensiveAwareness', 0.004)) this._tackle(player);
+          if (player.pressureTime >= (team === 'home' ? .29 : level.tackleDelay)
+            / ratingScale(player, 'defensiveAwareness', .004)) this._tackle(player);
         } else player.pressureTime = Math.max(0, player.pressureTime - dt * 2);
       }
     }
