@@ -67,10 +67,21 @@ try {
   check(markerHit.hitMarker, 'Pitch marker is not hit-testable by mouse');
   // Use genuine pointer input at the verified centre. locator.click can scroll
   // the nested modal again and move the target under the fixed header.
+  await page.evaluate(() => {
+    window.__formationClicks = 0;
+    document.querySelector('.squad-team-home .squad-pitch-player[data-slot="ST"]')
+      .addEventListener('click', () => { window.__formationClicks += 1; });
+  });
   await page.mouse.click(markerHit.button.x + markerHit.button.width / 2,
     markerHit.button.y + markerHit.button.height / 2);
-  check(await page.evaluate(() => document.activeElement?.id) === 'squad-home-st',
-    'Pitch player did not focus its replacement selector');
+  const pitchClick = await page.evaluate(() => ({
+    hits: window.__formationClicks,
+    focused: document.activeElement?.id,
+    hit: document.elementFromPoint(412, 270)?.closest('button')?.dataset.slot || null,
+  }));
+  console.log('FORMATION CLICK DIAGNOSTIC: ' + JSON.stringify(pitchClick));
+  check(pitchClick.hits === 1 && pitchClick.focused === 'squad-home-st',
+    'Pitch player did not activate its replacement selector');
   await page.locator('#squad-home-lm').selectOption(originalRm);
   check(await page.locator('#squad-home-rm').inputValue() === originalLm, 'UI did not swap existing field positions');
   check((await page.locator('.squad-team-home .squad-pitch-player[data-slot="LM"]').getAttribute('aria-label')).includes('OVR '),
