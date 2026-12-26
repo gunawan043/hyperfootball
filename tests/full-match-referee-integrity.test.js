@@ -11,7 +11,7 @@ function start() {
 function prepareChallenge(sim, challenger) {
   const victim = sim._outfield('home').find(p=>p.slot==='ST');
   victim.x=0;victim.z=29;victim.vx=0;victim.vz=0;
-  challenger.x=.25;challenger.z=29;challenger.vx=7;challenger.vz=0;
+  challenger.x=.25;challenger.z=29;challenger.vx=5;challenger.vz=0;
   sim.state.ball.owner=victim.id;
   sim.state.ball.lastTouched=victim.id;
   sim.state.ball.x=victim.x;sim.state.ball.z=victim.z;
