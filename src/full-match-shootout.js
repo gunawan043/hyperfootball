@@ -32,7 +32,7 @@ export class FullPenaltyShootout {
     const matchingDive=Math.sign(aim)===Math.sign(keeperDive)
       &&Math.abs(keeperDive)>=.4;
     const technique=clamp(.56+.25*accuracy+.12*power-.12*Math.abs(aim)
-      -(matchingDive?.17:0),.12,.95);
+      -(matchingDive ? 0.17 : 0),.12,.95);
     const goal=this._random()<technique;
     this.state.kicks[side]++;
     if(goal)this.state.score[side]++;
