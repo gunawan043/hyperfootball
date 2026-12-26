@@ -1090,3 +1090,16 @@
 .squad-footer-summary { max-width:235px; }
 @media (max-width:1150px) { .squad-controller-help { gap:6px; } .squad-controller-help span:nth-child(3) { display:none; } }
 @media (max-width:900px) { .squad-controller-help { display:none; } }
+
+
+.squad-pitch-player[data-position-fit="adapted"]::after {
+  background:linear-gradient(90deg,transparent,#f4ca63 16%,#ffd27c 84%,transparent);
+}
+.squad-position-caution {
+  position:absolute; left:1px; bottom:19px;
+  display:grid; place-items:center; width:13px; height:13px;
+  border:1px solid #ffe8a6; border-radius:2px;
+  background:#ad722c; color:#fff8e2;
+  text-shadow:none; font-size:.68rem; font-weight:900;
+}
+.squad-position-caution:hover { background:#dd9b3d; }
