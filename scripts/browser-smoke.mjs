@@ -92,6 +92,11 @@ try {
   check(await page.locator('.squad-directory-team').count() === 1,
     'Single Player club directory must edit only the human team');
   await page.locator('.squad-mode-option[data-menu="lineup"]').click();
+  const editorViewport = await page.locator('.squad-editor-viewport').boundingBox();
+  const soloGoalkeeper = await home.locator('.squad-pitch-player[data-slot="GK"]').boundingBox();
+  check(Boolean(editorViewport && soloGoalkeeper)
+    && soloGoalkeeper.y + soloGoalkeeper.height <= editorViewport.y + editorViewport.height + 4,
+    'Solo starting goalkeeper must fit above the fixed footer at 1366x768');
   check(await screenshot('02-solo-editor-1366x768.png', {
     timeout: 14000, fallbackSelector: '#squad-modal',
   }), 'Solo Team Management screenshot must be captured for layout review');
@@ -107,6 +112,12 @@ try {
     'Two-editor preview must hide the solo CPU chooser and expose player 2');
   check((await page.locator('.squad-editor-preview-warning').innerText()).includes('BELUM multiplayer'),
     'Two-player preview must not pretend multiplayer gameplay is released');
+  for (const team of [home, away]) {
+    const gk = await team.locator('.squad-pitch-player[data-slot="GK"]').boundingBox();
+    const frame = await page.locator('.squad-editor-viewport').boundingBox();
+    check(Boolean(gk && frame) && gk.y + gk.height <= frame.y + frame.height + 4,
+      'Both 5v5 formations must fit above the fixed footer at 1366x768');
+  }
   check(await home.locator('.squad-club-crest').count() === 1
     && await away.locator('.squad-club-crest').count() === 1,
     'Both clubs must show an original crest in the team header');
@@ -335,6 +346,17 @@ try {
     'V keyboard shortcut must toggle attacking preview without editing the lineup');
 
   await page.locator('.squad-mode-option[data-menu="roles"]').click();
+  const roleDrawer = await page.locator('.squad-menu-context').evaluate(element => ({
+    position:getComputedStyle(element).position,
+    scrollParent:element.parentElement.className,
+  }));
+  check(roleDrawer.position === 'absolute' && roleDrawer.scrollParent === 'squad-editor-viewport',
+    'Roles menu must be an overlaid scrolling sheet, not push both pitches downward');
+  const roleGK = await home.locator('.squad-pitch-player[data-slot="GK"]').boundingBox();
+  const roleViewport = await page.locator('.squad-editor-viewport').boundingBox();
+  check(Boolean(roleGK && roleViewport)
+    && roleGK.y + roleGK.height <= roleViewport.y + roleViewport.height + 4,
+    'Pitches must remain in the viewport when editing captain and set-piece roles');
   await page.locator('.squad-role-team').first().locator('.squad-role-option').nth(1).click();
   check(await home.locator('.squad-captain-badge').count() === 1,
     'Captain selection should mark exactly one on-pitch player');
