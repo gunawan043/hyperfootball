@@ -78,6 +78,9 @@ export function careerTransfer(career,{playerId,fromClubId,toClubId,fee}={}) {
   const index=from.players.findIndex(p=>p.id===playerId);
   if(index<0)throw new TypeError('Player does not belong to seller');
   if(from.players.length<=11)throw new Error('Cannot transfer below 11 eligible roster members');
+  if(from.players[index].primaryPosition==='GK'
+    &&from.players.filter(p=>p.primaryPosition==='GK').length<=1)
+    throw new Error('Cannot transfer the final eligible goalkeeper');
   if(to.players.length>=64)throw new Error('Receiving roster is full');
   if(next.budgets[toClubId]<fee)throw new Error('Insufficient virtual transfer budget');
   const [player]=from.players.splice(index,1);
