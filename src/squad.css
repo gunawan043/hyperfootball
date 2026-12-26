@@ -1356,3 +1356,14 @@
    the browser reports a connected standard-layout gamepad. */
 .squad-pad-shortcuts { display: none; }
 .squad-pad-shortcuts.visible { display: inline-flex; flex-wrap: wrap; gap: 8px 14px; }
+
+
+/* The full-screen console editor obscures the live stadium. Hiding only the
+   canvas preserves its layout/size while avoiding an unnecessary WebGL layer
+   and costly backdrop blur/compositing on low-end GPUs and SwiftShader. */
+body.is-managing-squad #game { visibility: hidden; }
+body.is-managing-squad .modal-backdrop {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: radial-gradient(ellipse at 58% 17%, #18363e 0, #09171f 58%, #060e16 100%);
+}
