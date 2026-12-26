@@ -394,7 +394,7 @@ export class FullMatchSimulation {
         const isCorner=touched===defending;
         const side=isCorner?attacking:defending;
         this._stop(isCorner?'corner':'goal-kick',side,
-          {x:isCorner?(x<0?-W+.7:W-.7):clamp(x,-5,5),z:sign*(H-(isCorner?.5:5))},
+          {x:isCorner?(x<0?-W+.7:W-.7):clamp(x,-5,5),z:sign*(H-(isCorner ? 0.5 : 5))},
           isCorner?'Corner kick':'Goal kick');
       }
     }else if(Math.abs(ball.x)>=W+FULL_FIELD.ballRadius){
