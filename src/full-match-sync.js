@@ -102,11 +102,16 @@ export class LockstepJournal {
         return {accepted:true,reason:'duplicate'};
       return {accepted:false,reason:'conflicting-frame'};
     }
+    // Compare against CONFIRMED frames, not arrival order. Networks can
+    // deliver frame 4 before frame 3; that must not permanently deadlock play.
     if(value.sequence<=this.lastSequence[value.side])
       return {accepted:false,reason:'out-of-order-sequence'};
+    for(const entry of this.inputs.values()){
+      if(entry[value.side]?.sequence===value.sequence)
+        return {accepted:false,reason:'duplicate-sequence'};
+    }
     previous[value.side]=value;
     this.inputs.set(value.frame,previous);
-    this.lastSequence[value.side]=value.sequence;
     return {accepted:true,reason:'queued'};
   }
   ready() {
@@ -117,6 +122,11 @@ export class LockstepJournal {
     if(!this.ready())return null;
     const entry=this.inputs.get(this.nextFrame);
     const frame=this.nextFrame;
+    if(entry.home.sequence<=this.lastSequence.home
+      ||entry.away.sequence<=this.lastSequence.away)
+      throw new Error('Out-of-order packet sequence at confirmation boundary');
+    this.lastSequence.home=entry.home.sequence;
+    this.lastSequence.away=entry.away.sequence;
     this.inputs.delete(frame);
     this.nextFrame++;
     return {frame,home:entry.home.input,away:entry.away.input};
