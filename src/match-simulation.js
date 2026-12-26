@@ -504,6 +504,12 @@ export class MatchSimulation {
   }
 
   _updateTeams(dt, input) {
+    // Preserve the proven flight-time movement and pickup behavior for an
+    // already released GAME-01 pass, including home manual-receiver switching.
+    if (!this.state.ball.owner && this._kickInfo?.type === 'pass') {
+      this._legacyLoosePassMovement(dt, input);
+      return;
+    }
     const state = this.state, ball = state.ball;
     const owner = this._player(ball.owner);
     // Use the original passing team while the ball travels, no new replay state.
@@ -560,6 +566,70 @@ export class MatchSimulation {
           player.pressureTime += dt;
           if (player.pressureTime >= (team === 'home' ? .29 : level.tackleDelay)
             / ratingScale(player, 'defensiveAwareness', .004)) this._tackle(player);
+        } else player.pressureTime = Math.max(0, player.pressureTime - dt * 2);
+      }
+    }
+  }
+
+  _legacyLoosePassMovement(dt, input) {
+    const state = this.state, ball = state.ball;
+    const owner = this._player(ball.owner);
+    for (const team of ['home', 'away']) {
+      const dir = direction(team);
+      const teamPlayers = this._outfield(team);
+      const aiPlayers = teamPlayers.filter(player => player.id !== state.controlledId);
+      const pursuers = [...aiPlayers].sort((a, b) => distance(a, ball) - distance(b, ball));
+      const presser = pursuers[0];
+      const owns = owner?.team === team;
+      for (const player of aiPlayers) {
+        const level = LEVELS[state.difficulty];
+        const baseSpeed = team === 'home' ? 4.55 : level.speed;
+        const qBall = ball.z * dir;
+        let target, speed = baseSpeed;
+        const intendedReceiver = !owner && this._kickInfo?.type === 'pass' && this._kickInfo.to === player.id;
+        if (player.id === owner?.id) {
+          this._aiPossession(player, dt);
+          continue;
+        } else if (intendedReceiver) {
+          const lead = clamp(distance(player, ball) / 22, 0.02, 0.28);
+          target = { x: ball.x + ball.vx * lead, z: ball.z + ball.vz * lead };
+          player.closeControl = team === 'home' ? input.closeControl : true;
+          speed = player.closeControl ? 3.2 : baseSpeed + 0.3;
+        } else if (!owns && player.id === presser?.id) {
+          const anticipation = owner ? 0.22 : 0.15;
+          target = { x: ball.x + (owner?.vx || ball.vx) * anticipation, z: ball.z + (owner?.vz || ball.vz) * anticipation };
+          speed = team === 'home' ? 4.45 : level.press;
+        } else {
+          const side = player.position === 'LM' ? -1 : player.position === 'RM' ? 1 : 0;
+          const lateral = team === 'home' ? 1 : -1;
+          let q, x;
+          if (owns || (!owner && this._player(this._kickInfo?.from)?.team === team)) {
+            q = player.position === 'CB' ? clamp(qBall - 14, -25, 8) : player.position === 'ST' ? clamp(qBall + 12, -2, 29) : clamp(qBall + (player.position === 'RM' ? 3 : -2), -20, 26);
+            x = side ? side * lateral * 11.5 + ball.x * 0.15 : ball.x * 0.3;
+          } else {
+            q = player.position === 'CB' ? clamp(qBall - 8, -28, -8) : player.position === 'ST' ? clamp(qBall + 7, -8, 14) : clamp(qBall - 2, -24, 5);
+            x = side ? side * lateral * 8.5 + ball.x * 0.2 : ball.x * 0.35;
+            // Each non-pressing midfielder shadows an opponent in its lane.
+            const threats = this._outfield(otherTeam(team)).filter(opponent => opponent.id !== owner?.id);
+            threats.sort((a, b) => (Math.abs(a.x - x) + Math.abs(a.z * dir - q) * 0.3) - (Math.abs(b.x - x) + Math.abs(b.z * dir - q) * 0.3));
+            if (threats[0] && side && threats[0].z * dir < 12) { x = lerp(x, threats[0].x, 0.3); q = lerp(q, threats[0].z * dir - 2, 0.3); }
+          }
+          target = { x: clamp(x, -20, 20), z: q * dir };
+          // Search for open lanes during AI possession. Preserve the legacy
+          // user-controlled pass lanes so manual pass targeting stays stable.
+          if (owns && owner?.id !== state.controlledId && player.position !== 'CB') {
+            target = chooseSupportPosition({
+              player, target,
+              opponents: this._outfield(otherTeam(team)),
+              teammates: teamPlayers,
+            }) ?? target;
+          }
+        }
+        this._seek(player, target, speed, dt);
+        player.stamina = Math.min(1, player.stamina + dt * 0.035 * ratingScale(player, 'stamina', 0.004));
+        if (owner && owner.team !== team && player.id === presser?.id && distance(player, ball) < 1.3 && this._restartProtection <= 0) {
+          player.pressureTime += dt;
+          if (player.pressureTime >= (team === 'home' ? 0.29 : level.tackleDelay) / ratingScale(player, 'defensiveAwareness', 0.004)) this._tackle(player);
         } else player.pressureTime = Math.max(0, player.pressureTime - dt * 2);
       }
     }
