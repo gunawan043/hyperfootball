@@ -1079,3 +1079,14 @@
 @media (prefers-reduced-motion:reduce) {
   .squad-pitch-player { transition:none; }
 }
+
+
+.squad-controller-help {
+  display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+  font-size:.58rem; letter-spacing:.04em; color:#aec4b5;
+}
+.squad-controller-help span { white-space:nowrap; }
+.squad-controller-help span::first-letter { color:#f0ffb5; }
+.squad-footer-summary { max-width:235px; }
+@media (max-width:1150px) { .squad-controller-help { gap:6px; } .squad-controller-help span:nth-child(3) { display:none; } }
+@media (max-width:900px) { .squad-controller-help { display:none; } }
