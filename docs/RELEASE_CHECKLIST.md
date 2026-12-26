@@ -12,6 +12,7 @@ This checklist is executable evidence, not a claim that a public Site has been u
 ## Deployment gates (require actual Site access)
 
 - [ ] Confirm Site points to intended repository/revision and the deployment target is the existing Hyperfootball Site.
+- [ ] After deploying, read `GET /api/version` with `Cache-Control: no-store`; ensure its `revision` matches the intended source commit exactly. Check `X-Hyperfootball-Revision` on the HTML response; if it is `unknown` or different, **do not claim a verified release**.
 - [ ] Confirm `.openai/hosting.json` provides the `DB` D1 binding, and `drizzle/0000_roster_cache.sql` has been migrated **before** testing live caching.
 - [ ] Store `API_FOOTBALL_KEY` only in server-side secret configuration. Never place its value in a commit, browser bundle, issue, log or chat.
 - [ ] If multiple clubs are desired, validate `FOOTBALL_TEAM_IDS` as an optional comma-separated allowlist of up to eight actual provider team IDs.

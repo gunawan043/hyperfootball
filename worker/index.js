@@ -1,4 +1,4 @@
-import assets from 'virtual:hyperfootball-assets';
+import assets, { buildRevision } from 'virtual:hyperfootball-assets';
 import { createWorker } from './app.js';
 
-export default createWorker(assets);
+export default createWorker(assets, { revision: buildRevision });

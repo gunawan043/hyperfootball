@@ -290,7 +290,13 @@ test('the Worker routes static assets, HEAD, API reads and unsupported methods e
   assert.match(home.headers.get('content-type'), /text\/html/u);
   assert.equal(home.headers.get('cache-control'), 'no-cache');
   assert.equal(home.headers.get('x-content-type-options'), 'nosniff');
-  const asset = await request('/assets/game-123.js');
+  const version = await request('/api/version');
+  assert.equal(version.status, 200);
+  assert.deepEqual(await version.json(), { revision: 'unknown' });
+  assert.equal(version.headers.get('cache-control'), 'no-store');
+  assert.equal((await request('/api/version', 'HEAD')).status, 200);
+  assert.equal(await (await request('/api/version', 'HEAD')).text(), '');
+    const asset = await request('/assets/game-123.js');
   assert.match(asset.headers.get('cache-control'), /immutable/u);
   const head = await request('/', 'HEAD');
   assert.equal(head.status, 200);
@@ -364,4 +370,21 @@ test('a failed Al Nassr lookup refresh is disclosed even with a fresh squad', as
   assert.match(body.message, /pencarian lama/);
   assert.equal(body.catalog.clubs[0].source.stale, false);
   assert.equal(body.catalog.clubs[0].source.retrievedAt, new Date(now).toISOString());
+});
+
+test('deployment revision is traceable and invalid revision strings are not reflected', async () => {
+  const assets = { '/index.html': { type: 'text/html', body: '<main>Game</main>' } };
+  for (const [input, expected] of [
+    ['A'.repeat(40), 'a'.repeat(40)],
+    ['7ac8f21', '7ac8f21'],
+    ['fake\r\nX-Injected: true', 'unknown'],
+    ['', 'unknown'],
+  ]) {
+    const worker = createWorker(assets, { revision: input });
+    const page = await worker.fetch(new Request('https://test.invalid/'), {});
+    assert.equal(page.headers.get('x-hyperfootball-revision'), expected);
+    const version = await worker.fetch(new Request('https://test.invalid/api/version'), {});
+    assert.deepEqual(await version.json(), { revision: expected });
+    assert.equal(version.headers.get('cache-control'), 'no-store');
+  }
 });
