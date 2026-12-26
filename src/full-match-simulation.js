@@ -517,8 +517,19 @@ export class FullMatchSimulation {
     // After a deliberate back-pass or teammate throw, the GK receives with
     // their FEET until they kick it into play. A future catch attempt can be
     // judged separately against the saved provenance.
-    this.state.keeperFootRestriction=claim.role==='keeper'&&!handVerdict.allowed
-      ? {keeperId:claim.id,reason:handVerdict.reason}:null;
+    const direct=this.state.ballDelivery;
+    const fromTeam=direct?.team===claim.team;
+    const restrictedSource=fromTeam&&(
+      direct.kind==='throw-in' || (direct.kind==='deliberate-kick'
+        &&direct.intendedKeeperId===claim.id)
+    );
+    const restrictedReason=this.state.keeperHandsReleased===claim.id
+      ? 'second-hand-touch-after-release'
+      :restrictedSource
+        ? direct.kind==='throw-in'?'direct-teammate-throw-in':'deliberate-teammate-kick'
+        :null;
+    this.state.keeperFootRestriction=claim.role==='keeper'&&restrictedReason
+      ? {keeperId:claim.id,reason:restrictedReason}:null;
     this.state.keeperControl=claim.role==='keeper'
       ? {keeperId:claim.id,elapsed:0,hands:handVerdict.allowed}:null;
     this.state.ballDelivery=null;
@@ -531,6 +542,60 @@ export class FullMatchSimulation {
     if(claim.role!=='keeper'&&(claim.team==='home'||this.localMultiplayer))
       this._setSelected(claim.team,claim.id);
     this._reviewAdvantagePossession();
+  }
+  /**
+   * Entry point for an observed hand/arm contact event from animation or
+   * input. Never generate random handballs from the current 2D ball physics.
+   * The automatic keeper AI traps illegal back-passes with FEET; only an
+   * explicit observed hand attempt is penalised.
+   */
+  observeHandContact(playerId,{deliberate=false,unnaturalArm=false,immediateScorer=false}={}){
+    const player=this._actor(playerId),state=this.state;
+    if(state.phase!=='playing'||!player?.active||player.discipline.red
+      ||(state.ball.owner!==player.id&&distance(player,state.ball)>1.65))
+      return {handled:false,reason:'no-active-hand-contact'};
+    if(player.role==='keeper'){
+      if(state.keeperControl?.keeperId===player.id&&state.keeperControl.hands)
+        return {handled:true,offence:false,reason:'already-holding'};
+      const restriction=state.keeperFootRestriction?.keeperId===player.id
+        ? state.keeperFootRestriction.reason : null;
+      const delivery=restriction==='direct-teammate-throw-in'
+        ? {kind:'throw-in',team:player.team}
+        :restriction==='deliberate-teammate-kick'
+          ? {kind:'deliberate-kick',team:player.team,intendedKeeperId:player.id}
+          :state.ballDelivery;
+      const verdict=goalkeeperHandDecision({
+        keeper:player,field:FULL_FIELD,period:state.period,delivery,
+        releasedOwnHands:state.keeperHandsReleased===player.id,
+      });
+      if(!verdict.allowed){
+        state.stats[player.team].fouls++;
+        this._stop(verdict.type,verdict.awardedTo,verdict.spot,
+          'Illegal keeper handling: '+verdict.reason);
+        return {handled:true,offence:true,type:verdict.type,reason:verdict.reason};
+      }
+      state.ball.owner=player.id;
+      state.ball.lastTouched=player.id;
+      state.ball.vx=state.ball.vz=0;
+      state.ball.y=1.15;
+      state.possessionTeam=player.team;
+      state.ballDelivery=null;state.offsidePending=null;
+      state.directRestart=null;
+      state.keeperFootRestriction=null;
+      state.keeperHandsReleased=null;
+      state.keeperControl={keeperId:player.id,elapsed:0,hands:true};
+      this._event('keeper-catch',player.name+' catches the ball');
+      return {handled:true,offence:false,reason:'legal-catch'};
+    }
+    const verdict=evaluateHandball({
+      player,field:FULL_FIELD,period:state.period,
+      deliberate,unnaturalArm,immediateScorer,
+    });
+    if(!verdict.foul)return {handled:true,offence:false,reason:verdict.reason};
+    state.stats[player.team].fouls++;
+    this._stop(verdict.type,verdict.awardedTo,verdict.spot,
+      'Handball by '+player.name+': '+verdict.reason);
+    return {handled:true,offence:true,type:verdict.type,reason:verdict.reason};
   }
   _ball(dt){
     const ball=this.state.ball;
