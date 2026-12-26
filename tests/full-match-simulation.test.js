@@ -128,7 +128,9 @@ test('E2 performs real 5 substitutions with 3 non-halftime windows, preserving 1
   sim.state.phase='halftime';
   assert.equal(sim.substitute('home',starters[4],bench[4].id).allowed,true);
   assert.equal(sim.state.substitutions.home,5);
-  assert.equal(sim.substitute('home',starters[5],bench[5].id).reason,'substitution-limit');
+  const activeKeeper=sim._team('home').find(p=>p.role==='keeper');
+  const backupKeeper=sim.state.players.find(p=>p.team==='home'&&p.bench&&p.position==='GK');
+  assert.equal(sim.substitute('home',activeKeeper.id,backupKeeper.id).reason,'substitution-limit');
 });
 
 test('E2 simulation is deterministic at 30 and 60 input Hz and replay snapshots are separate',()=>{
