@@ -3,12 +3,21 @@
 **Sumber kebenaran:** `main` di [gunawan043/hyperfootball](https://github.com/gunawan043/hyperfootball).  
 **Model kerja:** satu PM / satu backlog / satu branch rilis. Kontribusi tim hanya diterima setelah review, integrasi, CI, dan verifikasi sesuai fitur.
 
+## Milestone lokal dua pemain — terintegrasi (PR #24, 26 Desember 2026)
+
+- Pilihan mode manusia **1 Pemain vs CPU** atau **2 Pemain Lokal** hadir sebelum pertandingan 5v5. Single Player tetap default.
+- **P1:** WASD, J umpan, K/Spasi tembakan, Q ganti, F tekel, E kontrol rapat, Shift kiri sprint. **P2:** panah, U umpan, I tembakan, O ganti, P tekel, L kontrol rapat, Shift kanan sprint.
+- Kedua pemain mengendalikan atlet yang berbeda dan tidak boleh mengambil alih pemain tim lawan. Marker Team Management dan panel cadangan tetap sesuai mode.
+- AI tetap mengendalikan atlet lain; pemain manusia tidak diintervensi AI. Replay menyimpan pemain aktif kedua belah pihak secara deterministik.
+- **Hasil verifikasi PR:** 293/293 tes dan build lulus, browser/WebGL smoke lulus, termasuk kontrol Pemain 2 dan jeda/reset. [Run CI](https://github.com/gunawan043/hyperfootball/actions/runs/51962381373) / [run browser](https://github.com/gunawan043/hyperfootball/actions/runs/51962381391).
+- **Batasan belum selesai:** multiplayer daring, gamepad dua pemain saat pertandingan, pengujian ergonomi keyboard fisik bersamaan, serta FPS/pengukuran GPU riil. Jumlah atlet tetap 5v5 (bukan 11v11).
+
 ## Keputusan UI berdasarkan mode (terbaru, 26 Desember 2026)
 
 - **Single Player / 1 pemain manusia vs CPU:** Team Management menampilkan **satu editor tim** milik pemain. Tim CPU tetap dipilih/disiapkan untuk laga tanpa perlu editor kedua pada layar.
 - **Local Multiplayer / 2 pemain manusia:** Team Management menampilkan **dua editor tim sekaligus** di satu layar, masing-masing untuk pemain yang bersangkutan. Dua pengaturan independen, bukan satu editor bergantian.
 - Untuk setiap editor, **inti hanya marker lapangan dan cadangan saja di panel kanan**, tidak menduplikasi inti. Keyboard/mouse tetap input utama PC; controller opsional.
-- **Status saat ini:** mode single-player yang menampilkan satu editor dan multiplayer lokal yang playable **belum terimplementasi**. Dual-editor eksisting adalah baseline UI, bukan bukti multiplayer; ubah layout berdasarkan mode secara bertahap.
+- **Status terintegrasi per 26 Desember 2026:** PR #22 sudah mengaktifkan satu editor Single Player, PR #23 menyesuaikan viewport, dan **PR #24 (`893bfe31`) menambahkan multiplayer lokal dua manusia yang playable dengan satu keyboard**, dua editor tim, dua jalur gerak/umpan/tembakan/pergantian pemain, HUD terpisah, serta snapshot replay yang teruji. **Belum ada multiplayer online atau gameplay dua gamepad independen.**
 - **Kriteria penerimaan:** pilihan mode eksplisit, 1 manusia → 1 editor, 2 manusia → 2 editor, input/pengaturan terisolasi per pemain, keyboard tidak hilang, pergantian/role/replay tetap aman, browser dan test deterministik lulus. Jaga keduanya tetap konsisten dengan simulasi pertandingan 5v5 (5 atlet per tim `!=` 5 manusia).
 
 Referensi keputusan utama: [CONSOLE_UI_BENCHMARK.md](design/CONSOLE_UI_BENCHMARK.md) dan [CLUB_FORMATION_UX.md](design/CLUB_FORMATION_UX.md). Riwayat B0.3/B0.4b di bawah menjelaskan implementasi **saat itu**, bukan mandat layout single-player terbaru.
