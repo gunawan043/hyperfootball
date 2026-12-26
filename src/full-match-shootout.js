@@ -43,9 +43,14 @@ export class FullPenaltyShootout {
     const remainingHome=Math.max(0,this.kicksPerTeam-home);
     const remainingAway=Math.max(0,this.kicksPerTeam-away);
     let winner=null;
-    if(this.state.score.home>this.state.score.away+remainingAway)winner='home';
-    else if(this.state.score.away>this.state.score.home+remainingHome)winner='away';
-    else if(home===away&&home>=this.kicksPerTeam
+    const suddenDeath=home>this.kicksPerTeam||away>this.kicksPerTeam;
+    if(!suddenDeath){
+      if(this.state.score.home>this.state.score.away+remainingAway)winner='home';
+      else if(this.state.score.away>this.state.score.home+remainingHome)winner='away';
+    }
+    // After the initial series, both teams must have taken the SAME number
+    // of kicks before a sudden-death winner can be declared.
+    if(!winner&&home===away&&home>=this.kicksPerTeam
       &&this.state.score.home!==this.state.score.away)
       winner=this.state.score.home>this.state.score.away?'home':'away';
     if(winner){
