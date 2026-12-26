@@ -593,7 +593,7 @@ export function createSquadUI({ container, onApply, onClose }) {
             item.setAttribute('aria-pressed', String(selection[side + 'ClubId'] === club.id));
             item.setAttribute('aria-label', 'Pilih ' + club.name + ' untuk ' + SIDE_NAMES[side]);
             const crest = element('span', 'squad-directory-crest',
-              (club.shortName || club.name).split(/\\s+/).map(word => word[0]).join('').slice(0,2).toUpperCase());
+              (club.shortName || club.name).split(/\s+/).map(word => word[0]).join('').slice(0,2).toUpperCase());
             crest.setAttribute('aria-hidden','true');
             const info = element('span', 'squad-directory-club');
             info.append(element('strong', '', club.name),
