@@ -641,7 +641,7 @@ export function createSquadUI({ container, onApply, onClose }) {
             item.setAttribute('aria-pressed', String(selection[side + 'ClubId'] === club.id));
             item.setAttribute('aria-label', 'Pilih ' + club.name + ' untuk ' + SIDE_NAMES[side]);
             const crest = element('span', 'squad-directory-crest',
-              (club.shortName || club.name).split(/\\s+/).map(word => word[0]).join('').slice(0,2).toUpperCase());
+              (club.shortName || club.name).split(/\s+/).map(word => word[0]).join('').slice(0,2).toUpperCase());
             crest.setAttribute('aria-hidden','true');
             const info = element('span', 'squad-directory-club');
             info.append(element('strong', '', club.name),
@@ -1100,9 +1100,34 @@ export function createSquadUI({ container, onApply, onClose }) {
       columns.append(card);
       teamElements.set(side, { card, clubSelect, crest, clubName, power, identity, board, slotList, reserves, ratingNote, source: sourceLabel, freshness, slots: new Map(), markers: new Map(), boardHint: null });
     }
+    // Mobile uses an explicit pane jump instead of requiring a hard-to-discover
+    // sideways gesture. The two team cards remain mounted simultaneously and
+    // each keeps its roster to the RIGHT of its formation pitch.
+    const mobilePanes = element('nav', 'squad-mobile-panes');
+    mobilePanes.setAttribute('aria-label', 'Navigasi lapangan dan daftar pemain pada layar kecil');
+    const pitchPane = button('◀ LAPANGAN', 'squad-mobile-pane', () => {
+      columns.scrollLeft = 0;
+      syncMobilePane();
+    });
+    const playersPane = button('DAFTAR PEMAIN ▶', 'squad-mobile-pane', () => {
+      columns.scrollLeft = Math.max(0, columns.scrollWidth - columns.clientWidth);
+      syncMobilePane();
+    });
+    pitchPane.dataset.view = 'pitch';
+    playersPane.dataset.view = 'roster';
+    const mobileHint = element('span', 'squad-mobile-pane-hint', 'Setiap tim: lapangan + daftar pemain');
+    mobilePanes.append(pitchPane, playersPane, mobileHint);
+    const syncMobilePane = () => {
+      const limit = Math.max(0, columns.scrollWidth - columns.clientWidth);
+      const rosterVisible = limit > 2 && columns.scrollLeft > limit * .5;
+      pitchPane.setAttribute('aria-pressed', String(!rosterVisible));
+      playersPane.setAttribute('aria-pressed', String(rosterVisible));
+    };
+    columns.addEventListener('scroll', syncMobilePane, {passive:true});
+    syncMobilePane();
     const validationBox = element('div', 'squad-validation hidden');
     validationBox.setAttribute('aria-live', 'polite');
-    scroll.append(columns, validationBox, utilities);
+    scroll.append(mobilePanes, columns, validationBox, utilities);
 
     const footer = element('footer', 'squad-footer');
     const summary = element('p', 'squad-footer-summary');
