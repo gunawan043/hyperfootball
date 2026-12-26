@@ -90,6 +90,24 @@ export function shouldPlayAdvantage({decision,victim,ballOwnerId,field,direction
   return forward>field.length*.15;
 }
 
+/**
+ * IFAB Laws 13, 15, 16 and 17: direct goal eligibility from a restart.
+ * A ball untouched by another player after its initial restart kick/throw
+ * must not be counted as a normal open-play goal in every circumstance.
+ */
+export function directRestartGoalDecision({type,side,goalFor}={}) {
+  if(!['home','away'].includes(side)||!['home','away'].includes(goalFor))
+    throw new TypeError('Restart scorer and goal end teams must be known');
+  const restricted=new Set(['throw-in','offside','indirect-free-kick']);
+  const recognised=new Set([...restricted,'direct-free-kick','goal-kick','corner']);
+  if(!recognised.has(type))throw new TypeError('Unknown direct restart type');
+  if(goalFor!==side)
+    return Object.freeze({outcome:'corner',awardedTo:other(side),reason:'direct-own-goal'});
+  if(restricted.has(type))
+    return Object.freeze({outcome:'goal-kick',awardedTo:other(side),reason:'no-direct-goal'});
+  return Object.freeze({outcome:'goal',awardedTo:side,reason:'direct-goal-permitted'});
+}
+
 /** A foul only occurs on a *deliberate* tackle attempt in contact distance. */
 export function evaluateTackle({tackler,victim,ball,fromBehind=false,playedBall=false,
   force=0,field,attackDirection}={}) {
