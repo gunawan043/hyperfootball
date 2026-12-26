@@ -1,6 +1,14 @@
-# PM Status — 2026-12-26
+# PM Status — 2026-12-27
 
-## Prioritas saat ini — 26 Desember 2026
+## Status integrasi Fase E — 27 Desember 2026
+
+**Merged into `main`:** E2 restart/offside [PR #31](https://github.com/gunawan043/hyperfootball/pull/31) `1728988b`; E3 fixture/karier [PR #32](https://github.com/gunawan043/hyperfootball/pull/32) `50d01c95`; E4 lockstep coordinator offline [PR #33](https://github.com/gunawan043/hyperfootball/pull/33) `5b501aa8`; E3 penyimpanan/migrasi [PR #34](https://github.com/gunawan043/hyperfootball/pull/34) `b5e91f9e`.
+
+Setiap PR lulus Node tests, build dan Chromium/WebGL smoke di branch masing-masing. Hitungan tes PR terakhir: 341/341 sebelum perubahan E4 digabung; CI pada head `main` harus diverifikasi terpisah. Tidak ada klaim fitur online multiplayer, karier penuh, seluruh aturan 11v11, aset berlisensi, atau situs publik yang sudah deploy. Rincian: [PHASE_E.md](../PHASE_E.md).
+
+**Pekerjaan tertunda:** prioritas E2 adalah kualitas keputusan aturan/penjaga gawang/extra time dan AI 22 pemain; E3 memerlukan kontrak, gaji, scouting, transfer AI serta database; E4 memerlukan transport nyata dan server berotoritas; E1 memerlukan UI utama dan data asli setelah Fase B diaktifkan. Grafis Fase D serta API tetap ditunda.
+
+## Prioritas awal — 26 Desember 2026
 
 **Perubahan mandat:** Fase B/API live ditunda; Fase D (grafis) ditunda sampai API siap. Fase E aktif dengan modul 11v11 terpisah dari 5v5, PR #30 (`feat/phase-e-full-football-core`). Fase E **belum seluruhnya selesai**: E1–E3 masih prototipe, E4 sebatas lockstep/deteksi desync tanpa jaringan. Bukti implementasi, tes, browser, keterbatasan dan acceptance gate: [PHASE_E.md](../PHASE_E.md).
 
