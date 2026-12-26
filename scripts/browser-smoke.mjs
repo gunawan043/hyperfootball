@@ -78,6 +78,36 @@ try {
   await page.keyboard.press('3');
   check(await page.locator('.squad-mode-option[data-menu="formation"]').getAttribute('aria-pressed') === 'true',
     'Numeric menu shortcut must open formation screen');
+  // Standard Gamepad API smoke: shoulder tab cycling and Circle back.
+  await page.evaluate(() => {
+    window.__testPad = { connected: true, mapping: 'standard',
+      buttons: Array.from({ length: 16 }, () => ({ pressed: false })) };
+    Object.defineProperty(navigator, 'getGamepads', {
+      configurable: true, value: () => [window.__testPad],
+    });
+  });
+  await page.waitForFunction(() => document.querySelector('.squad-pad-status')?.classList.contains('connected'));
+  check(await page.locator('.squad-pad-status').innerText() === 'CONTROLLER TERHUBUNG',
+    'Gamepad connection indicator missing');
+  const padPress = async index => {
+    await page.evaluate(i => { window.__testPad.buttons[i].pressed = true; }, index);
+    await page.waitForTimeout(100);
+    await page.evaluate(i => { window.__testPad.buttons[i].pressed = false; }, index);
+    await page.waitForTimeout(100);
+  };
+  await padPress(5); // R1: formation -> tactics
+  check(await page.locator('.squad-mode-option[data-menu="tactics"]').getAttribute('aria-pressed') === 'true',
+    'R1 should select next management tab');
+  await padPress(4); // L1: tactics -> formation
+  check(await page.locator('.squad-mode-option[data-menu="formation"]').getAttribute('aria-pressed') === 'true',
+    'L1 should select previous management tab');
+  await padPress(1); // Circle: back to lineup, without closing modal
+  check(await page.locator('.squad-mode-option[data-menu="lineup"]').getAttribute('aria-pressed') === 'true'
+    && await page.locator('#squad-modal').isVisible(),
+    'Circle should return to lineup first');
+  await page.evaluate(() => { window.__testPad.connected = false; });
+  await page.waitForFunction(() => !document.querySelector('.squad-pad-status')?.classList.contains('connected'));
+  await page.keyboard.press('3');
   await page.keyboard.press('Escape');
   check(await page.locator('#squad-modal').isVisible()
     && await page.locator('.squad-mode-option[data-menu="lineup"]').getAttribute('aria-pressed') === 'true',
