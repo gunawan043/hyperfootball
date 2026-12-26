@@ -204,11 +204,19 @@ export function createSquadUI({ container, onApply, onClose }) {
     fieldLines.setAttribute('aria-hidden', 'true');
     pitch.append(fieldLines);
     for (const spot of formationBoard(club, selection[`${side}Lineup`])) {
-      const marker = button('', 'squad-pitch-player', () => {
+      const focusReplacement = (scroll = false) => {
         const select = card.slots.get(spot.slot);
-        select?.focus({ preventScroll: false });
-        // Keep focus on the real selector. Native showPicker can restore focus
-        // unpredictably in WebGL/headless browsers and is not required.
+        select?.focus({ preventScroll: !scroll });
+      };
+      const marker = button('', 'squad-pitch-player', () => focusReplacement(true));
+      // In a scrollable dialog, the native mousedown focus may scroll the
+      // board between down/up and swallow the final click. Keep the pointer
+      // stable and focus the selector immediately; keyboard click still works.
+      marker.addEventListener('pointerdown', event => {
+        if (event.isPrimary && event.button === 0) {
+          event.preventDefault();
+          focusReplacement(false);
+        }
       });
       marker.style.setProperty('--pitch-x', `${spot.x}%`);
       marker.style.setProperty('--pitch-y', `${spot.y}%`);
