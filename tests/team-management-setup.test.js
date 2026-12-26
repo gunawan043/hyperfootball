@@ -63,7 +63,9 @@ test('attacking and defensive styles produce distinct deterministic supporting r
   const customized = new MatchSimulation({ matchSetup: createMatchSetup(catalog, draft) });
   standard.start();
   customized.start();
-  for (let i = 0; i < 110; i++) {
+  // Kickoff protects manual pass targets for two seconds. Style begins only
+  // after that protection, so the test must go beyond the opening sequence.
+  for (let i = 0; i < 235; i++) {
     standard.step(1 / 60);
     customized.step(1 / 60);
   }
@@ -75,7 +77,7 @@ test('attacking and defensive styles produce distinct deterministic supporting r
   assert.ok(shift > 0.005, 'Tactical choice must influence actual in-match movement');
   const replay = new MatchSimulation({ matchSetup: createMatchSetup(catalog, draft) });
   replay.start();
-  for (let i = 0; i < 110; i++) replay.step(1 / 60);
+  for (let i = 0; i < 235; i++) replay.step(1 / 60);
   assert.deepEqual(
     replay.state.players.map(player => [player.x, player.z]),
     customized.state.players.map(player => [player.x, player.z]),
