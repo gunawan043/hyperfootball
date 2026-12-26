@@ -3,6 +3,7 @@ import { attribute } from './player-ratings.js';
 import { attachPlayerProfile, createPlayerProfile } from './player-profiles.js';
 import { chooseAiPass } from './ai-pass-selection.js';
 import { chooseSupportPosition } from './ai-support-position.js';
+import { planTeamTactics } from './tactical-ai.js';
 
 /**
  * Deterministic, continuous five-a-side football. Metres and seconds are used
@@ -504,6 +505,80 @@ export class MatchSimulation {
   }
 
   _updateTeams(dt, input) {
+    // Preserve the proven flight-time movement and pickup behavior for an
+    // already released GAME-01 pass, including home manual-receiver switching.
+    const preservingKickoffPass = this.state.restart?.kind === 'kickoff'
+      && this.state.elapsed < 2
+      && (this._player(this.state.ball.owner)?.team === 'home'
+        || this._kickInfo?.team === 'home');
+    // Preserve opening scripted kick-off support positioning for the manually
+    // selected pass target; tactical support takes over after the opening play.
+    if (preservingKickoffPass || (!this.state.ball.owner && this._kickInfo?.type === 'pass')) {
+      this._legacyLoosePassMovement(dt, input);
+      return;
+    }
+    const state = this.state, ball = state.ball;
+    const owner = this._player(ball.owner);
+    // Use the original passing team while the ball travels, no new replay state.
+    const attackingTeam = owner?.team ?? this._player(this._kickInfo?.from)?.team ?? state.possessionTeam;
+    const orders = planTeamTactics({
+      field: MATCH_FIELD, phase: state.phase,
+      ball: { x: ball.x, z: ball.z, vx: ball.vx, vz: ball.vz, ownerId: ball.owner },
+      attackingTeam, controlledId: state.controlledId, attackDirection: { home: -1, away: 1 },
+      players: state.players.map(player => ({
+        id: player.id, team: player.team, role: player.role, position: player.position,
+        x: player.x, z: player.z, stamina: player.stamina,
+        attributes: {
+          offBall: (attribute(player, 'attackPositioning') - 1) / 98,
+          defense: (attribute(player, 'defensiveAwareness') - 1) / 98,
+        },
+      })),
+    });
+    const intentions = new Map(orders.map(order => [order.id, order]));
+    for (const team of ['home', 'away']) {
+      const level = LEVELS[state.difficulty];
+      const baseSpeed = team === 'home' ? 4.55 : level.speed;
+      for (const player of this._outfield(team)) {
+        if (player.id === state.controlledId) continue;
+        const order = intentions.get(player.id);
+        const intendedReceiver = !owner && this._kickInfo?.type === 'pass' && this._kickInfo.to === player.id;
+        if (player.id === owner?.id) {
+          this._aiPossession(player, dt);
+          continue;
+        }
+        let target = order?.target ?? { x: player.x, z: player.z };
+        let speed = baseSpeed;
+        // During an outgoing manual pass, reserve the receiving corridor for
+        // the designated target. Uninvolved teammates must not cut across it
+        // and accidentally collect the ball before the intended receiver.
+        const reservedReceiver = !owner && this._kickInfo?.type === 'pass'
+          && this._player(this._kickInfo.from)?.team === team;
+        if (reservedReceiver && !intendedReceiver) target = { x: player.x, z: player.z };
+        if (intendedReceiver) {
+          // A released GAME-01 pass always takes precedence over a support run.
+          const lead = clamp(distance(player, ball) / 22, 0.02, 0.28);
+          target = { x: ball.x + ball.vx * lead, z: ball.z + ball.vz * lead };
+          player.closeControl = team === 'home' ? input.closeControl : true;
+          speed = player.closeControl ? 3.2 : baseSpeed + 0.3;
+        } else if (order?.mode === 'press') {
+          speed = team === 'home' ? 4.45 : level.press;
+        } else if (order?.mode === 'cover-press') speed = baseSpeed * .96;
+        else if (order?.type === 'support') speed = baseSpeed * (.75 + .25 * order.urgency);
+        this._seek(player, target, speed, dt);
+        const pressing = order?.mode === 'press' || order?.mode === 'cover-press';
+        player.stamina = clamp(player.stamina + dt * (pressing ? -.009 : .035)
+          * ratingScale(player, 'stamina', .004), 0, 1);
+        if (owner && owner.team !== team && order?.mode === 'press'
+          && distance(player, ball) < 1.3 && this._restartProtection <= 0) {
+          player.pressureTime += dt;
+          if (player.pressureTime >= (team === 'home' ? .29 : level.tackleDelay)
+            / ratingScale(player, 'defensiveAwareness', .004)) this._tackle(player);
+        } else player.pressureTime = Math.max(0, player.pressureTime - dt * 2);
+      }
+    }
+  }
+
+  _legacyLoosePassMovement(dt, input) {
     const state = this.state, ball = state.ball;
     const owner = this._player(ball.owner);
     for (const team of ['home', 'away']) {
