@@ -1,5 +1,11 @@
 # PM Status — 2026-12-26
 
+## Product-owner correction — Team Management per mode (26 December 2026)
+
+**This decision supersedes earlier "both teams always" design mandates in the historical B0.3 and B0.4b reports below.** In **Single Player (one human against CPU)** display one full Team Management workspace for the human-controlled club. In future **Local Multiplayer (two humans)** display two independently editable workspaces side by side in one screen. Each workspace keeps its starting five on pitch markers **only** and its right-hand roster panel **bench-only**. Keyboard and mouse remain primary on PC, with optional controller support. The currently merged UI always shows two team editors and **does not yet implement** selectable solo-versus-local-multiplayer layouts or two-human playable controls. Do not claim multiplayer is shipped.
+
+Acceptance requires explicit play mode, state ownership and input isolation per human, one/two correctly scoped editors, unchanged 5v5 participant counts, deterministic match/replay behavior, CI and browser visual evidence. Earlier passages below document historic decisions and should not override this section.
+
 ## Repository recovery
 
 The main Hyperfootball 3D source is present on branch `main` in `gunawan043/hyperfootball` (including `src/main.js`, `src/match-simulation.js`, tests, and the DATA-02 Worker integration). This removes the prior blocker that the main game source was inaccessible.
