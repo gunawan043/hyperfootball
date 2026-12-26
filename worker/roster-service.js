@@ -1,0 +1,158 @@
+import { parseRosterImport } from '../src/roster.js';
+
+export const ROSTER_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const LOOKUP_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const RETRY_MS = 30 * 60 * 1000;
+const API_ORIGIN = 'https://v3.football.api-sports.io';
+const MAX_RESPONSE_BYTES = 1024 * 1024;
+
+const json = (body, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
+});
+const normalizeName = value => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const hasErrors = errors => Array.isArray(errors) ? errors.length > 0 : errors && typeof errors === 'object' ? Object.keys(errors).length > 0 : Boolean(errors);
+
+class FeedError extends Error {
+  constructor(code) { super(code); this.code = code; }
+}
+
+export function configuredTeamIds(value) {
+  if (value === undefined || value === null || String(value).trim() === '') return null;
+  const parts = String(value).split(',').map(part => part.trim());
+  if (parts.length > 8 || parts.some(part => !/^[1-9]\d{0,8}$/.test(part))) throw new FeedError('configuration');
+  return [...new Set(parts.map(Number))];
+}
+
+async function providerJson(path, key, fetcher) {
+  let response;
+  try {
+    response = await fetcher(`${API_ORIGIN}${path}`, {
+      method: 'GET', headers: { 'x-apisports-key': key }, redirect: 'error', signal: AbortSignal.timeout(8000),
+    });
+  } catch { throw new FeedError('connection'); }
+  if (!response.ok) throw new FeedError(response.status === 429 ? 'quota' : [401, 403].includes(response.status) ? 'authentication' : 'provider');
+  const announced = Number(response.headers.get('content-length'));
+  if (Number.isFinite(announced) && announced > MAX_RESPONSE_BYTES) throw new FeedError('invalid-data');
+  const reader = response.body?.getReader();
+  if (!reader) throw new FeedError('invalid-data');
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_RESPONSE_BYTES) { await reader.cancel(); throw new FeedError('invalid-data'); }
+      chunks.push(value);
+    }
+  } catch (error) { throw error instanceof FeedError ? error : new FeedError('connection'); }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  let data;
+  try { data = JSON.parse(new TextDecoder().decode(bytes)); } catch { throw new FeedError('invalid-data'); }
+  if (hasErrors(data.errors)) throw new FeedError('provider');
+  return data;
+}
+
+async function cached(db, cacheKey, now, ttl, loader) {
+  const read = () => db.prepare('SELECT payload, fetched_at, expires_at, retry_after, lock_until FROM roster_cache WHERE cache_key = ?').bind(cacheKey).first();
+  const row = await read();
+  const decode = item => { try { return item?.payload ? JSON.parse(item.payload) : null; } catch { return null; } };
+  const oldValue = decode(row);
+  if (oldValue && row.expires_at > now) return { value: oldValue, fetchedAt: row.fetched_at, stale: false };
+  await db.prepare('INSERT OR IGNORE INTO roster_cache (cache_key) VALUES (?)').bind(cacheKey).run();
+  const lease = now + 20000;
+  const claim = await db.prepare('UPDATE roster_cache SET lock_until = ? WHERE cache_key = ? AND lock_until <= ? AND retry_after <= ? AND expires_at <= ?')
+    .bind(lease, cacheKey, now, now, now).run();
+  // Another Worker may have renewed the lease while the provider was slow.
+  // Only the current owner can publish a result or set a retry deadline.
+  async function current() {
+    const latest = await read();
+    return { value: decode(latest), fetchedAt: latest?.fetched_at || 0, stale: !(latest?.expires_at > now) };
+  }
+  if (!claim.meta?.changes) return current();
+  try {
+    const value = await loader();
+    const write = await db.prepare('UPDATE roster_cache SET payload = ?, fetched_at = ?, expires_at = ?, retry_after = 0, lock_until = 0, error_code = NULL WHERE cache_key = ? AND lock_until = ?')
+      .bind(JSON.stringify(value), now, now + ttl, cacheKey, lease).run();
+    if (!write.meta?.changes) return current();
+    return { value, fetchedAt: now, stale: false };
+  } catch (error) {
+    const code = error instanceof FeedError ? error.code : 'invalid-data';
+    const write = await db.prepare('UPDATE roster_cache SET retry_after = ?, lock_until = 0, error_code = ? WHERE cache_key = ? AND lock_until = ?')
+      .bind(now + RETRY_MS, code, cacheKey, lease).run();
+    if (!write.meta?.changes) return current();
+    return { value: oldValue, fetchedAt: row?.fetched_at || 0, stale: true, error: code };
+  }
+}
+
+async function defaultClubId(db, now, key, fetcher) {
+  const result = await cached(db, 'lookup:saudiarabia:alnassr', now, LOOKUP_TTL_MS, async () => {
+    const data = await providerJson('/teams?search=Al%20Nassr', key, fetcher);
+    if (!Array.isArray(data.response)) throw new FeedError('invalid-data');
+    const matches = data.response.filter(item => normalizeName(item.team?.country) === 'saudiarabia'
+      && ['alnassr', 'alnassrfc'].includes(normalizeName(item.team?.name))
+      && Number.isSafeInteger(item.team?.id) && item.team.id > 0 && item.team.id <= 999999999);
+    if (matches.length !== 1) throw new FeedError('club-not-found');
+    return { teamId: matches[0].team.id };
+  });
+  return result;
+}
+
+/** Public read endpoint; the set of upstream clubs is fixed by server config. */
+export async function rosterResponse(env, { fetcher = fetch, now = Date.now() } = {}) {
+  if (typeof env.API_FOOTBALL_KEY !== 'string' || !env.API_FOOTBALL_KEY.trim()) {
+    return json({ status: 'unconfigured', catalog: null, message: 'Sinkronisasi belum terhubung. Skuad lokal dan impor berkas tetap dapat digunakan.' });
+  }
+  if (!env.DB?.prepare) return json({ status: 'unavailable', catalog: null, message: 'Penyimpanan skuad belum siap. Skuad lokal tetap tersedia.' }, 503);
+  const apiKey = env.API_FOOTBALL_KEY.trim();
+  let teamIds;
+  try { teamIds = configuredTeamIds(env.FOOTBALL_TEAM_IDS); }
+  catch { return json({ status: 'unavailable', catalog: null, message: 'Konfigurasi klub perlu diperiksa oleh pengelola situs.' }, 503); }
+  try {
+    let lookupStale = false;
+    if (!teamIds) {
+      const lookup = await defaultClubId(env.DB, now, apiKey, fetcher);
+      const teamId = lookup.value?.teamId;
+      lookupStale = lookup.stale;
+      if (!teamId) return json({ status: 'unavailable', catalog: null, message: 'Al Nassr belum dapat dimuat. Periksa akses API-Football atau tetapkan ID klub di pengaturan server.' }, 503);
+      teamIds = [teamId];
+    }
+    const entries = await Promise.all(teamIds.map(teamId => cached(env.DB, `squad:${teamId}`, now, ROSTER_TTL_MS, async () => {
+      const raw = await providerJson(`/players/squads?team=${teamId}`, apiKey, fetcher);
+      if (raw.get !== 'players/squads' || !Array.isArray(raw.response) || raw.response.length !== 1 || raw.response[0]?.team?.id !== teamId) throw new FeedError('invalid-data');
+      const catalog = parseRosterImport(raw, { now });
+      if (catalog.clubs.length !== 1 || !catalog.clubs[0].players.length) throw new FeedError('invalid-data');
+      return catalog.clubs[0];
+    })));
+    const available = entries.filter(entry => entry.value);
+    if (!available.length) return json({ status: 'unavailable', catalog: null, message: 'Penyedia data belum mengirim skuad yang dapat digunakan. Skuad tersimpan tetap aman; coba lagi nanti.' }, 503);
+    // Independent cache entries can disagree during a transfer. Do not
+    // guess the destination or replace a playable catalog with a conflict.
+    const seen = new Set();
+    for (const { value } of available) {
+      for (const player of value.players) {
+        if (seen.has(player.id)) return json({
+          status: 'unavailable', catalog: null,
+          message: 'ID pemain muncul di dua klub. Skuad tersimpan dipertahankan sampai data klub konsisten.',
+        }, 503);
+        seen.add(player.id);
+      }
+    }
+    const partial = lookupStale || available.length !== teamIds.length || entries.some(entry => entry.stale);
+    const retrievedAt = new Date(Math.max(...available.map(entry => entry.fetchedAt))).toISOString();
+    return json({
+      status: partial ? 'partial' : 'ready',
+      message: lookupStale ? 'Identitas Al Nassr memakai hasil pencarian lama. Periksa tanggal skuad sebelum bermain.' : partial ? 'Sebagian data memakai salinan terakhir. Periksa tanggal sumber pada setiap klub.' : 'Skuad dari API-Football tersedia. Pembaruan berlaku untuk pertandingan berikutnya.',
+      refreshIntervalDays: 7,
+      catalog: {
+        schemaVersion: 1, revision: Math.max(1, ...available.map(entry => entry.fetchedAt)),
+        source: { provider: 'api-football', label: 'API-Football', retrievedAt, sourceUpdatedAt: null },
+        clubs: available.map(entry => ({ ...entry.value, source: { ...entry.value.source, retrievedAt: new Date(entry.fetchedAt).toISOString(), stale: Boolean(entry.stale) } })),
+      },
+    });
+  } catch {
+    return json({ status: 'unavailable', catalog: null, message: 'Sinkronisasi sedang tidak tersedia. Skuad lokal tetap dapat dimainkan.' }, 503);
+  }
+}

@@ -1,0 +1,65 @@
+.player-rating-panel { position: absolute; top: 175px; right: 40px; bottom: 235px; width: 310px; max-height: 540px; padding: 20px; overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; color: #e8f0e2; background: linear-gradient(145deg, #162d30ef, #0a1b25f5); border: 1px solid #c5dbbf38; border-radius: 8px; backdrop-filter: blur(18px); box-shadow: 0 16px 40px #05151c40; scrollbar-width: thin; scrollbar-color: #b6cc9c60 transparent; }
+.rating-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: .875rem; font-weight: 650; color: #d4e6c8; letter-spacing: .08em; }
+.rating-overview { display: flex; align-items: center; gap: 19px; margin: 17px 0; }
+.rating-overall { min-width: 65px; display: flex; flex-direction: column; align-items: center; color: var(--lime); }
+.rating-overall strong { font-size: 3rem; line-height: 1; letter-spacing: -.06em; font-weight: 750; font-variant-numeric: tabular-nums; }
+.rating-overall > span { margin-top: 4px; font-size: .875rem; letter-spacing: .12em; }
+.rating-role { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+.rating-role label { color: #c4d5c8; font-size: .875rem; }
+.rating-role select { appearance: none; width: 100%; min-height: 36px; padding: 7px 27px 7px 9px; font: inherit; font-size: .875rem; color: #edf4e5; border: 1px solid #bbd0bd38; border-radius: 4px; background: #0c2028 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m2 2 4 4 4-4' fill='none' stroke='%23c4d7c7' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 9px center; color-scheme: dark; }
+#profile-source { font-size: .8125rem; color: #b7c6b9; }
+.profile-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; margin: 0; }
+.summary-attribute { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 5px; padding: 9px 0; }
+.summary-attribute dt { font-size: .875rem; color: #bed1c5; letter-spacing: .04em; }
+.summary-attribute abbr { text-decoration: none; cursor: help; }
+.summary-attribute dd { margin: 0; font-size: 1.25rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.attribute-bar { grid-column: 1 / -1; height: 3px; margin-top: 3px; background: #c4d9bc20; border-radius: 2px; overflow: hidden; }
+.attribute-bar i { display: block; height: 100%; background: #cce994; border-radius: 2px; }
+.unrated dd { color: #8caaa2; }
+.profile-meta { display: grid; grid-template-columns: 1.2fr 1fr .6fr; gap: 10px; padding: 13px 0; margin: 10px 0 0; border-top: 1px solid #d0e0c526; }
+.profile-meta dt { font-size: .8125rem; color: #aebfb2; }
+.profile-meta dd { font-size: .875rem; color: #e4eddb; margin: 5px 0 0; font-weight: 600; }
+.profile-details { border-top: 1px solid #d0e0c526; }
+.profile-details > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0; cursor: pointer; color: #ddebd1; font-size: .875rem; list-style: none; }
+.profile-details > summary::-webkit-details-marker { display: none; }
+.profile-details > summary span { color: #afc4b1; font-size: .8125rem; }
+.profile-details > summary::after { content: '+'; font-size: 1.125rem; }
+.profile-details[open] > summary::after { content: '−'; }
+.profile-details > summary span { margin-left: auto; }
+.detail-group h3 { font-size: .875rem; font-weight: 650; margin: 16px 0 9px; color: #d4e6ac; }
+.detail-group:first-child h3 { margin-top: 4px; }
+.detail-group dl { margin: 0; }
+.detail-group dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; }
+.detail-group dt { color: #c6d7ca; font-size: .875rem; }
+.detail-group dd { margin: 0; font-variant-numeric: tabular-nums; font-size: .875rem; }
+.profile-data-note { margin: 6px 0 0; padding-top: 10px; border-top: 1px solid #d0e0c526; font-size: .8125rem; line-height: 1.5; color: #aabfb2; }
+.profile-toggle, .profile-close { display: none; }
+.player-rating-badge { margin-left: 7px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding-left: 14px; border-left: 1px solid #d5e3c82c; }
+.player-rating-badge > strong { color: var(--lime); font-size: 1.5rem; line-height: 1; font-variant-numeric: tabular-nums; font-weight: 700; }
+.player-rating-badge > span { color: #bccfba; font-size: .75rem; }
+.player-rating-badge .player-position { display: block; margin: 4px 0 0; font-size: .75rem; }
+.player-rating-panel :focus-visible, .profile-toggle:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+@media (max-width: 1100px) {
+  .player-rating-panel { right: 28px; top: 162px; width: 285px; padding: 17px; }
+}
+@media (max-height: 740px) and (min-width: 901px) {
+  .player-rating-panel { top: 162px; bottom: 219px; }
+}
+@media (max-width: 900px), (max-height: 600px) {
+  .player-rating-panel { display: none; z-index: 9; top: 164px; bottom: 24px; right: 22px; width: min(330px, calc(100% - 44px)); max-height: none; background: #10252af8; }
+  .is-ratings-open .player-rating-panel { display: block; }
+  .profile-toggle { display: inline-flex; align-items: center; gap: 12px; min-height: 40px; margin-top: 15px; padding: 8px 11px; color: #e4efd6; font: inherit; font-size: .875rem; background: #0e262bd9; border: 1px solid #cadcba52; border-radius: 4px; pointer-events: auto; }
+  .profile-toggle > span { color: var(--lime); font-variant-numeric: tabular-nums; }
+  .profile-close { display: block; min-height: 34px; padding: 6px 9px; color: #e4efd6; font-size: .875rem; background: #cde3c411; border: 1px solid #c6dabb45; border-radius: 4px; }
+  .player-rating-badge { padding-left: 9px; margin-left: 0; }
+  .player-rating-badge > strong { font-size: 1.25rem; }
+}
+@media (max-width: 520px) {
+  .player-rating-panel { top: 176px; right: 15px; bottom: 22px; width: calc(100% - 30px); padding: 18px; }
+  .profile-toggle { margin-top: 12px; }
+  .player-rating-badge .player-position { display: none; }
+}
+@media (max-height: 500px) and (min-width: 521px) {
+  .player-rating-panel { top: 77px; bottom: 12px; right: 24px; width: 300px; }
+  .profile-toggle { margin-top: 10px; min-height: 34px; }
+}

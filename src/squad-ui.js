@@ -1,0 +1,493 @@
+import {
+  LINEUP_SLOTS, createDemoCatalog, parseRosterImport, mergeCatalog,
+  createDefaultLineup, validateLineup, createMatchSetup,
+} from './roster.js';
+
+const MAX_IMPORT_BYTES = 1024 * 1024;
+const MAX_SOURCE_BYTES = 2 * 1024 * 1024;
+const SIDE_NAMES = { home: 'Tim kamu', away: 'Lawan' };
+const SLOT_NAMES = { GK: 'Penjaga gawang', CB: 'Bek tengah', LM: 'Gelandang kiri', RM: 'Gelandang kanan', ST: 'Penyerang' };
+const GROUP_NAMES = { goalkeeper: 'Kiper', defender: 'Bek', midfielder: 'Gelandang', attacker: 'Penyerang', unknown: 'Posisi belum tersedia' };
+const REMOTE_LABELS = {
+  loading: 'Memeriksa sumber skuad', ready: 'Sumber skuad tersedia', partial: 'Sebagian sumber tersedia',
+  unconfigured: 'Sinkronisasi belum terhubung', unavailable: 'Sumber belum dapat dihubungi',
+};
+const copy = value => structuredClone(value);
+const element = (tag, className, text) => {
+  const result = document.createElement(tag);
+  if (className) result.className = className;
+  if (text !== undefined) result.textContent = text;
+  return result;
+};
+const button = (text, className, action) => {
+  const result = element('button', className, text);
+  result.type = 'button';
+  if (action) result.addEventListener('click', action);
+  return result;
+};
+const rating = player => Number.isFinite(player?.profile?.overall) ? String(player.profile.overall) : '—';
+const shirtNumber = player => Number.isInteger(player?.number) ? String(player.number).padStart(2, '0') : '—';
+const isKeeper = player => player?.positionGroup === 'goalkeeper' || player?.primaryPosition === 'GK' || player?.profile?.primaryPosition === 'GK';
+const eligible = (player, slot) => slot === 'GK' ? isKeeper(player) : !isKeeper(player);
+const dateLabel = value => {
+  if (!value) return null;
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return null;
+  return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+};
+const safeMessage = (value, fallback) => typeof value === 'string' && value.trim() ? value.trim().slice(0, 240) : fallback;
+
+/**
+ * Pre-match editing only. Catalog and selection are isolated drafts until
+ * onApply receives a validated, compact match setup. Imports never enter HTML.
+ */
+export function createSquadUI({ container, onApply, onClose }) {
+  if (!container) throw new TypeError('A squad container is required.');
+  let catalog = null;
+  let selection = null;
+  let opened = false;
+  let generation = 0;
+  let requestNumber = 0;
+  let controller = null;
+  let requestTimer = null;
+  let importing = false;
+  let applying = false;
+  let remote = { state: 'unconfigured', message: '' };
+  let elements = {};
+  const teamElements = new Map();
+
+  function clubFor(side) {
+    return catalog?.clubs?.find(club => club.id === selection?.[`${side}ClubId`]) || null;
+  }
+
+  function close() {
+    opened = false;
+    generation++;
+    requestNumber++;
+    controller?.abort();
+    controller = null;
+    clearTimeout(requestTimer);
+    requestTimer = null;
+    importing = false;
+    applying = false;
+  }
+
+  function requestClose() {
+    close();
+    onClose?.();
+  }
+
+  function notify(kind, message) {
+    if (!elements.message) return;
+    elements.message.className = `squad-message ${kind || ''}${message ? '' : ' hidden'}`;
+    elements.message.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+    elements.message.textContent = message || '';
+  }
+
+  function repairSelection(previous = {}) {
+    const clubs = catalog?.clubs || [];
+    const next = { ...previous };
+    let repaired = 0;
+    if (!clubs.some(club => club.id === next.homeClubId)) next.homeClubId = clubs[0]?.id || null;
+    if (!clubs.some(club => club.id === next.awayClubId) || next.awayClubId === next.homeClubId) {
+      next.awayClubId = clubs.find(club => club.id !== next.homeClubId)?.id || null;
+    }
+    for (const side of ['home', 'away']) {
+      const club = clubs.find(item => item.id === next[`${side}ClubId`]);
+      const old = previous[`${side}Lineup`] || {};
+      const lineup = Object.fromEntries(LINEUP_SLOTS.map(slot => [slot, null]));
+      const used = new Set();
+      if (club) {
+        for (const slot of LINEUP_SLOTS) {
+          const player = club.players.find(item => item.id === old[slot]);
+          if (player && eligible(player, slot) && !used.has(player.id)) {
+            lineup[slot] = player.id;
+            used.add(player.id);
+          } else if (old[slot]) repaired++;
+        }
+        const defaults = createDefaultLineup(club);
+        for (const slot of LINEUP_SLOTS) {
+          if (lineup[slot]) continue;
+          const candidate = club.players.find(item => item.id === defaults[slot] && eligible(item, slot) && !used.has(item.id))
+            || club.players.find(item => eligible(item, slot) && !used.has(item.id));
+          if (candidate) { lineup[slot] = candidate.id; used.add(candidate.id); }
+        }
+      }
+      next[`${side}Lineup`] = lineup;
+    }
+    selection = next;
+    return repaired;
+  }
+
+  function validation() {
+    const problems = [];
+    if (!catalog?.clubs?.length) problems.push('Belum ada klub yang tersedia. Impor data skuad untuk memulai.');
+    if (!selection?.homeClubId || !selection?.awayClubId) problems.push('Pilih dua klub untuk pertandingan.');
+    else if (selection.homeClubId === selection.awayClubId) problems.push('Pilih klub yang berbeda untuk kedua sisi.');
+    for (const side of ['home', 'away']) {
+      const club = clubFor(side);
+      if (!club) continue;
+      const result = validateLineup(club, selection[`${side}Lineup`]);
+      if (!result.valid) problems.push(...result.errors.map(error => `${SIDE_NAMES[side]}: ${error}`));
+    }
+    return problems;
+  }
+
+  function updateValidation() {
+    const problems = validation();
+    elements.validation.replaceChildren(...problems.map(problem => element('p', '', problem)));
+    elements.validation.classList.toggle('hidden', problems.length === 0);
+    elements.apply.disabled = problems.length > 0 || importing || applying;
+    elements.apply.textContent = applying ? 'Menerapkan susunan…' : 'Gunakan susunan';
+    elements.summary.textContent = problems.length ? 'Lengkapi susunan sebelum melanjutkan.' : 'Dua tim siap. Masing-masing 1 kiper dan 4 pemain lapangan.';
+    elements.export.disabled = !clubFor('home') || !clubFor('away') || importing || applying;
+    elements.import.disabled = importing || applying;
+  }
+
+  function updateRemote() {
+    elements.remote.dataset.state = remote.state;
+    elements.remoteTitle.textContent = REMOTE_LABELS[remote.state] || REMOTE_LABELS.unavailable;
+    elements.remoteMessage.textContent = remote.message;
+    elements.refresh.disabled = remote.state === 'loading' || importing || applying;
+    elements.refresh.textContent = remote.state === 'loading' ? 'Memeriksa…' : 'Periksa sumber';
+    elements.remote.setAttribute('aria-busy', String(remote.state === 'loading'));
+  }
+
+  function changeClub(side, id) {
+    if (!catalog.clubs.some(club => club.id === id)) return;
+    const other = side === 'home' ? 'away' : 'home';
+    const oldId = selection[`${side}ClubId`];
+    const oldLineup = selection[`${side}Lineup`];
+    if (selection[`${other}ClubId`] === id && oldId !== id) {
+      selection[`${side}ClubId`] = id;
+      selection[`${side}Lineup`] = { ...selection[`${other}Lineup`] };
+      selection[`${other}ClubId`] = oldId;
+      selection[`${other}Lineup`] = { ...oldLineup };
+      notify('info', 'Kedua tim bertukar sisi. Tim kamu bermain dengan warna biru.');
+    } else {
+      selection[`${side}ClubId`] = id;
+      selection[`${side}Lineup`] = { ...createDefaultLineup(clubFor(side)) };
+      notify('info', 'Susunan awal disiapkan. Kamu dapat mengganti pemain pada tiap posisi.');
+    }
+    renderTeams();
+    teamElements.get(side)?.clubSelect.focus({ preventScroll: true });
+  }
+
+  function changePlayer(side, slot, playerId) {
+    const club = clubFor(side);
+    const player = club?.players.find(item => item.id === playerId);
+    if (!player || !eligible(player, slot)) return;
+    const lineup = selection[`${side}Lineup`];
+    const previousId = lineup[slot];
+    const occupied = LINEUP_SLOTS.find(other => other !== slot && lineup[other] === playerId);
+    if (occupied) {
+      const previous = club.players.find(item => item.id === previousId);
+      lineup[occupied] = previous && eligible(previous, occupied) ? previousId : null;
+      notify('info', previous ? `${player.name} bertukar posisi dengan ${previous.name}.` : `${player.name} dipindahkan ke posisi ${slot}. Lengkapi posisi yang kosong.`);
+    } else notify('info', `${player.name} masuk sebagai ${SLOT_NAMES[slot].toLowerCase()}.`);
+    lineup[slot] = playerId;
+    renderTeam(side);
+    updateValidation();
+    teamElements.get(side)?.slots.get(slot)?.focus({ preventScroll: true });
+  }
+
+  function renderTeam(side) {
+    const card = teamElements.get(side);
+    const club = clubFor(side);
+    card.clubSelect.replaceChildren(...catalog.clubs.map(item => {
+      const option = element('option', '', item.name);
+      option.value = item.id;
+      return option;
+    }));
+    card.clubSelect.value = club?.id || '';
+    card.slotList.replaceChildren();
+    card.slots.clear();
+    if (!club) {
+      card.identity.textContent = 'Belum ada klub yang dipilih';
+      card.source.textContent = 'Impor data untuk menambahkan skuad.';
+      card.freshness.textContent = '';
+      card.reserves.replaceChildren(element('p', 'squad-empty', 'Daftar pemain belum tersedia.'));
+      return;
+    }
+    const fictional = club.identityKind === 'fictional';
+    card.identity.textContent = `${club.players.length} pemain · ${fictional ? 'Tim prototipe' : 'Skuad impor'}`;
+    card.source.textContent = `Sumber: ${club.source?.label || (fictional ? 'Kalibrasi prototipe' : 'Data impor')}`;
+    const fetched = dateLabel(club.source?.retrievedAt);
+    const sourceUpdated = dateLabel(club.source?.sourceUpdatedAt);
+    card.freshness.textContent = fictional ? 'Pemain fiktif untuk pengujian permainan.'
+      : sourceUpdated ? `Pembaruan sumber: ${sourceUpdated}${fetched ? ` · Diambil ${fetched}` : ''}`
+        : `${fetched ? `Diambil ${fetched}. ` : ''}Tanggal pembaruan sumber belum tersedia.`;
+    const lineup = selection[`${side}Lineup`];
+    for (const slot of LINEUP_SLOTS) {
+      const row = element('div', 'squad-slot');
+      const label = element('label', 'squad-slot-label');
+      const select = element('select', 'squad-select');
+      const selectId = `squad-${side}-${slot.toLowerCase()}`;
+      select.id = selectId;
+      label.htmlFor = selectId;
+      label.append(element('span', 'squad-slot-code', slot), element('span', '', SLOT_NAMES[slot]));
+      select.setAttribute('aria-label', `${SLOT_NAMES[slot]} · ${SIDE_NAMES[side]}`);
+      const placeholder = element('option', '', 'Pilih pemain');
+      placeholder.value = '';
+      placeholder.disabled = true;
+      select.append(placeholder);
+      const candidates = club.players.filter(player => eligible(player, slot));
+      for (const player of candidates) {
+        const currentSlot = LINEUP_SLOTS.find(other => other !== slot && lineup[other] === player.id);
+        const option = element('option', '', `${shirtNumber(player)} · ${player.name} · ${rating(player)} OVR${currentSlot ? ` · ${currentSlot}` : ''}`);
+        option.value = player.id;
+        select.append(option);
+      }
+      select.value = lineup[slot] || '';
+      select.disabled = candidates.length === 0;
+      select.addEventListener('change', event => changePlayer(side, slot, event.target.value));
+      row.append(label, select);
+      card.slotList.append(row);
+      card.slots.set(slot, select);
+    }
+    const selectedIds = new Set(Object.values(lineup));
+    const reserves = club.players.filter(player => !selectedIds.has(player.id));
+    const details = element('details', 'squad-reserves');
+    details.append(element('summary', '', `Cadangan · ${reserves.length} pemain`));
+    if (reserves.length) {
+      const list = element('ul', 'squad-reserve-list');
+      for (const player of reserves) {
+        const row = element('li', 'squad-reserve-player');
+        const identity = element('span', 'squad-reserve-identity');
+        identity.append(element('span', 'squad-reserve-number', shirtNumber(player)), element('strong', '', player.name));
+        const stats = element('span', 'squad-reserve-stats');
+        stats.append(element('span', '', player.primaryPosition || GROUP_NAMES[player.positionGroup] || GROUP_NAMES.unknown), element('strong', '', `${rating(player)} OVR`));
+        row.append(identity, stats);
+        list.append(row);
+      }
+      details.append(list);
+    } else details.append(element('p', 'squad-empty', 'Semua pemain tersedia sudah berada dalam susunan inti.'));
+    card.reserves.replaceChildren(details);
+    const unrated = club.players.filter(player => !Number.isFinite(player.profile?.overall)).length;
+    card.ratingNote.textContent = unrated ? `${unrated} pemain belum dinilai. Tanda — menunjukkan nilai yang belum tersedia; permainan memakai kemampuan dasar.` : 'OVR mengikuti profil pemain. Pilihan posisi di sini menentukan peran dalam susunan 5v5.';
+  }
+
+  function renderTeams() {
+    for (const side of ['home', 'away']) renderTeam(side);
+    updateValidation();
+  }
+
+  async function refreshSource() {
+    if (!opened) return;
+    controller?.abort();
+    clearTimeout(requestTimer);
+    const currentGeneration = generation;
+    const currentRequest = ++requestNumber;
+    const requestController = new AbortController();
+    controller = requestController;
+    let timedOut = false;
+    requestTimer = setTimeout(() => { timedOut = true; requestController.abort(); }, 22000);
+    remote = { state: 'loading', message: 'Skuad yang sedang kamu susun tetap tersedia.' };
+    updateRemote();
+    try {
+      const response = await fetch('/api/squads', { signal: requestController.signal, headers: { Accept: 'application/json' }, cache: 'no-store' });
+      if (!response.ok) throw new Error('source-unavailable');
+      const advertisedSize = Number(response.headers.get('Content-Length'));
+      if (Number.isFinite(advertisedSize) && advertisedSize > MAX_SOURCE_BYTES) throw new Error('source-too-large');
+      const raw = await response.text();
+      if (new TextEncoder().encode(raw).byteLength > MAX_SOURCE_BYTES) throw new Error('source-too-large');
+      const data = JSON.parse(raw);
+      if (!opened || generation !== currentGeneration || currentRequest !== requestNumber) return;
+      const state = ['ready', 'partial', 'unconfigured', 'unavailable'].includes(data.status) ? data.status : 'unavailable';
+      if (state === 'ready' || state === 'partial') {
+        if (!data.catalog) throw new Error('source-invalid');
+        // Server snapshots contain expanded profiles, so their transport bound
+        // differs from a file upload. mergeCatalog still validates the complete
+        // schema, identities, profile data, and club/player limits atomically.
+        catalog = mergeCatalog(catalog, data.catalog);
+        const repaired = repairSelection(selection);
+        renderTeams();
+        if (repaired) notify('info', 'Susunan disesuaikan karena ada pemain yang tidak lagi tersedia di skuad. Periksa pemain inti sebelum menerapkan.');
+      }
+      remote = {
+        state,
+        message: safeMessage(data.message, state === 'unconfigured'
+          ? 'Gunakan skuad prototipe atau impor data. Klub asli tersedia setelah sumber data dihubungkan.'
+          : state === 'ready' ? 'Daftar klub sudah tersedia. Perubahan digunakan setelah kamu menerapkan susunan.'
+            : 'Skuad lokal tetap dapat digunakan. Kamu bisa memeriksa sumber lagi nanti.'),
+      };
+    } catch (error) {
+      if (!opened || generation !== currentGeneration || currentRequest !== requestNumber) return;
+      if (requestController.signal.aborted && !timedOut) return;
+      remote = {
+        state: 'unavailable',
+        message: timedOut ? 'Sumber belum merespons. Susunan dan skuad lokal tetap tersedia.'
+          : error?.message === 'source-too-large' ? 'Data sumber melebihi batas 2 MB. Susunanmu tetap tersedia; sumber belum diterapkan.'
+            : 'Data sumber belum dapat dimuat. Susunan dan skuad lokal tetap tersedia.',
+      };
+    } finally {
+      if (currentRequest === requestNumber && currentGeneration === generation) {
+        clearTimeout(requestTimer);
+        requestTimer = null;
+        controller = null;
+        if (opened) updateRemote();
+      }
+    }
+  }
+
+  async function importFile(file) {
+    if (!file || !opened || importing) return;
+    if (file.size > MAX_IMPORT_BYTES) { notify('error', 'Ukuran file melebihi 1 MB. Impor file skuad yang lebih kecil.'); return; }
+    const currentGeneration = generation;
+    importing = true;
+    elements.import.textContent = 'Membaca file…';
+    updateValidation();
+    updateRemote();
+    try {
+      const text = await file.text();
+      if (!opened || generation !== currentGeneration) return;
+      if (new TextEncoder().encode(text).byteLength > MAX_IMPORT_BYTES) throw new Error('Ukuran file melebihi 1 MB.');
+      const incoming = parseRosterImport(text);
+      const nextCatalog = mergeCatalog(catalog, incoming);
+      catalog = nextCatalog;
+      const repaired = repairSelection(selection);
+      renderTeams();
+      notify('success', `${incoming.clubs.length} klub berhasil diimpor. Pilih klub pada Tim kamu atau Lawan.${repaired ? ' Susunan yang kehilangan pemain sudah disesuaikan.' : ''} Data diterapkan setelah kamu memilih Gunakan susunan.`);
+    } catch (error) {
+      if (opened && generation === currentGeneration) notify('error', safeMessage(error?.message, 'File belum dapat dibaca sebagai data skuad. Periksa format JSON dan coba lagi.'));
+    } finally {
+      if (opened && generation === currentGeneration) {
+        importing = false;
+        elements.import.textContent = 'Impor skuad';
+        updateValidation();
+        updateRemote();
+      }
+    }
+  }
+
+  function exportSelected() {
+    if (!opened || !clubFor('home') || !clubFor('away')) return;
+    const selected = [...new Map(['home', 'away'].map(side => [clubFor(side).id, clubFor(side)])).values()];
+    const exported = { ...catalog, clubs: selected };
+    const text = JSON.stringify(exported, null, 2);
+    if (new TextEncoder().encode(text).byteLength > MAX_IMPORT_BYTES) {
+      notify('error', 'Data kedua tim melebihi batas 1 MB untuk impor. Kurangi jumlah pemain sebelum mengekspor.');
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const link = element('a', 'hidden');
+    link.href = url;
+    link.download = 'hyperfootball-skuad.json';
+    container.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    notify('success', 'Data kedua tim disiapkan sebagai hyperfootball-skuad.json. File ini dapat diimpor kembali.');
+  }
+
+  async function applySelection() {
+    if (!opened || importing || applying || validation().length) return;
+    const currentGeneration = generation;
+    try {
+      const setup = createMatchSetup(catalog, selection);
+      applying = true;
+      updateValidation();
+      const accepted = await onApply?.({ catalog: copy(catalog), selection: copy(selection), setup });
+      if (accepted === false) {
+        if (opened && generation === currentGeneration) notify('error', 'Susunan belum dapat diterapkan. Periksa pilihan tim lalu coba lagi.');
+      } else if (opened && generation === currentGeneration) close();
+    } catch (error) {
+      if (opened && generation === currentGeneration) notify('error', safeMessage(error?.message, 'Susunan belum dapat diterapkan. Periksa kembali lima pemain inti.'));
+    } finally {
+      if (opened && generation === currentGeneration) { applying = false; updateValidation(); }
+    }
+  }
+
+  function build() {
+    teamElements.clear();
+    const header = element('header', 'squad-header');
+    const heading = element('div');
+    heading.append(element('span', 'squad-eyebrow', 'SEBELUM KICKOFF'));
+    const title = element('h2', '', 'Siapkan timmu.');
+    title.id = 'squad-title';
+    heading.append(title, element('p', '', 'Pilih klub dan lima pemain inti. Perubahan berlaku pada pertandingan berikutnya.'));
+    const dismiss = button('Tutup', 'squad-close', requestClose);
+    dismiss.setAttribute('aria-label', 'Tutup manajemen skuad');
+    header.append(heading, dismiss);
+
+    const scroll = element('div', 'squad-scroll');
+    const source = element('section', 'squad-source-status');
+    source.setAttribute('aria-label', 'Status sumber skuad');
+    const sourceText = element('div');
+    const sourceTitle = element('strong', 'squad-source-title');
+    const sourceMessage = element('p', 'squad-source-message');
+    sourceText.append(sourceTitle, sourceMessage);
+    const refresh = button('Periksa sumber', 'squad-small-button', refreshSource);
+    source.append(sourceText, refresh);
+
+    const toolbar = element('div', 'squad-data-tools');
+    const importButton = button('Impor skuad', 'squad-tool-button', () => fileInput.click());
+    const exportButton = button('Ekspor kedua tim', 'squad-tool-button', exportSelected);
+    const fileInput = element('input', 'hidden');
+    fileInput.type = 'file';
+    fileInput.accept = '.json,application/json';
+    fileInput.setAttribute('aria-label', 'Pilih file skuad JSON');
+    fileInput.addEventListener('change', event => {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      importFile(file);
+    });
+    const toolsButtons = element('div', 'squad-data-buttons');
+    toolsButtons.append(importButton, exportButton, fileInput);
+    toolbar.append(toolsButtons, element('p', '', 'JSON · maksimal 1 MB · format Hyperfootball atau data skuad API-Football'));
+    const message = element('div', 'squad-message hidden');
+    message.setAttribute('aria-live', 'polite');
+    scroll.append(source, toolbar, message);
+
+    const columns = element('div', 'squad-columns');
+    for (const side of ['home', 'away']) {
+      const card = element('section', `squad-team squad-team-${side}`);
+      const teamHeader = element('div', 'squad-team-heading');
+      const label = element('label', 'squad-club-label', SIDE_NAMES[side]);
+      const clubSelect = element('select', 'squad-select squad-club-select');
+      clubSelect.id = `squad-${side}-club`;
+      label.htmlFor = clubSelect.id;
+      teamHeader.append(label, element('span', 'squad-team-colour', side === 'home' ? 'Biru' : 'Merah'));
+      clubSelect.addEventListener('change', event => changeClub(side, event.target.value));
+      const identity = element('p', 'squad-team-identity');
+      const slotList = element('div', 'squad-slot-list');
+      const reserves = element('div');
+      const ratingNote = element('p', 'squad-rating-note');
+      const provenance = element('div', 'squad-provenance');
+      const sourceLabel = element('p');
+      const freshness = element('p');
+      provenance.append(sourceLabel, freshness);
+      card.append(teamHeader, clubSelect, identity, slotList, reserves, ratingNote, provenance);
+      columns.append(card);
+      teamElements.set(side, { card, clubSelect, identity, slotList, reserves, ratingNote, source: sourceLabel, freshness, slots: new Map() });
+    }
+    const validationBox = element('div', 'squad-validation hidden');
+    validationBox.setAttribute('aria-live', 'polite');
+    scroll.append(columns, validationBox);
+
+    const footer = element('footer', 'squad-footer');
+    const summary = element('p', 'squad-footer-summary');
+    const actions = element('div', 'squad-footer-actions');
+    const cancel = button('Batal', 'squad-cancel', requestClose);
+    const apply = button('Gunakan susunan', 'squad-apply', applySelection);
+    actions.append(cancel, apply);
+    footer.append(summary, actions);
+    container.replaceChildren(header, scroll, footer);
+    elements = { message, validation: validationBox, apply, summary, export: exportButton, import: importButton, remote: source, remoteTitle: sourceTitle, remoteMessage: sourceMessage, refresh };
+    renderTeams();
+    updateRemote();
+  }
+
+  return {
+    open({ catalog: initialCatalog, selection: initialSelection } = {}) {
+      close();
+      opened = true;
+      catalog = copy(initialCatalog?.clubs?.length ? initialCatalog : createDemoCatalog());
+      repairSelection(copy(initialSelection || {}));
+      remote = { state: 'loading', message: 'Skuad yang sedang kamu susun tetap tersedia.' };
+      build();
+      refreshSource();
+    },
+    close,
+  };
+}

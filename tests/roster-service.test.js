@@ -1,0 +1,367 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { configuredTeamIds, rosterResponse, ROSTER_TTL_MS } from '../worker/roster-service.js';
+import { createWorker } from '../worker/app.js';
+
+const T0 = Date.UTC(2026, 0, 1);
+const TEST_KEY = 'fixture-only-provider-key';
+const RAW_ERROR = 'PRIVATE_UPSTREAM_DIAGNOSTIC';
+const migration = readFileSync(new URL('../drizzle/0000_roster_cache.sql', import.meta.url), 'utf8');
+const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
+  status, headers: { 'Content-Type': 'application/json', ...headers },
+});
+
+// This wrapper adapts actual SQLite statements to the small D1 surface used
+// by the service. SQL parsing, conditions, updates and locks run in SQLite.
+function database(t) {
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(migration);
+  t.after(() => sqlite.close());
+  const DB = {
+    prepare(sql) {
+      const statement = sqlite.prepare(sql);
+      let args = [];
+      return {
+        bind(...values) { args = values; return this; },
+        async first() { return statement.get(...args) ?? null; },
+        async run() {
+          const result = statement.run(...args);
+          return { success: true, meta: { changes: Number(result.changes), last_row_id: Number(result.lastInsertRowid) } };
+        },
+      };
+    },
+  };
+  return { DB, sqlite };
+}
+
+function squad(teamId = 40, name = 'Fixture United') {
+  return {
+    get: 'players/squads', parameters: { team: String(teamId) }, errors: [], results: 1,
+    paging: { current: 1, total: 1 },
+    response: [{
+      team: { id: teamId, name },
+      players: ['Goalkeeper', 'Defender', 'Midfielder', 'Midfielder', 'Attacker'].map((position, index) => ({
+        id: teamId * 100 + index + 1, name: `Fixture player ${index + 1}`,
+        number: index === 4 ? null : index + 1, position,
+      })),
+    }],
+  };
+}
+
+function provider(handler) {
+  const calls = [];
+  const fetcher = async (url, options) => {
+    assert.equal(new URL(url).origin, 'https://v3.football.api-sports.io');
+    assert.equal(options.method, 'GET');
+    assert.equal(options.redirect, 'error', 'credentials must not follow upstream redirects');
+    assert.equal(options.headers['x-apisports-key'], TEST_KEY);
+    assert.ok(options.signal instanceof AbortSignal);
+    calls.push(String(url));
+    return handler(new URL(url), calls.length);
+  };
+  return { calls, fetcher };
+}
+
+test('an unconfigured provider or missing database does not make upstream calls', async () => {
+  const neverFetch = async () => assert.fail('No provider call should be attempted');
+  for (const key of [undefined, null, '', '   ']) {
+    const response = await rosterResponse({ API_FOOTBALL_KEY: key }, { fetcher: neverFetch, now: T0 });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    const body = await response.json();
+    assert.equal(body.status, 'unconfigured');
+    assert.equal(body.catalog, null);
+  }
+  const unavailable = await rosterResponse({ API_FOOTBALL_KEY: TEST_KEY }, { fetcher: neverFetch, now: T0 });
+  assert.equal(unavailable.status, 503);
+  assert.equal((await unavailable.json()).status, 'unavailable');
+});
+
+test('server club IDs are bounded positive integers and invalid configuration never reaches the provider', async t => {
+  assert.equal(configuredTeamIds(undefined), null);
+  assert.equal(configuredTeamIds('  '), null);
+  assert.deepEqual(configuredTeamIds('40, 42,40'), [40, 42]);
+  for (const ids of ['0', '-1', '1.5', '1e2', '1,,2', '1000000000', '1,2,3,4,5,6,7,8,9', '40&secret=anything']) {
+    assert.throws(() => configuredTeamIds(ids));
+  }
+  const { DB } = database(t);
+  const response = await rosterResponse({ DB, API_FOOTBALL_KEY: TEST_KEY, FOOTBALL_TEAM_IDS: '40,invalid' }, {
+    fetcher: async () => assert.fail('Invalid config must not call the provider'), now: T0,
+  });
+  assert.equal(response.status, 503);
+  const text = await response.text();
+  assert.equal(JSON.parse(text).status, 'unavailable');
+  assert.equal(text.includes(TEST_KEY), false);
+  assert.equal(text.includes('40,invalid'), false);
+});
+
+test('successful provider data is normalized, cached for a week and refreshed after expiry', async t => {
+  const { DB, sqlite } = database(t);
+  const env = { DB, API_FOOTBALL_KEY: TEST_KEY, FOOTBALL_TEAM_IDS: '40' };
+  const mock = provider((url, call) => {
+    assert.equal(url.pathname, '/players/squads');
+    assert.equal(url.searchParams.get('team'), '40');
+    return json(squad(40, call === 1 ? 'Fixture United' : 'Fixture United Updated'));
+  });
+  const first = await (await rosterResponse(env, { fetcher: mock.fetcher, now: T0 })).json();
+  assert.equal(first.status, 'ready');
+  assert.equal(first.refreshIntervalDays, 7);
+  const club = first.catalog.clubs[0];
+  assert.equal(club.id, 'api-football:team:40');
+  assert.equal(club.players[4].id, 'api-football:player:4005');
+  assert.equal(club.players[4].number, null);
+  assert.equal(club.players[4].profile.playerId, club.players[4].id);
+  assert.equal(club.players[4].profile.overall, null);
+  assert.ok(Object.values(club.players[4].profile.attributes).every(value => value === null));
+  assert.equal(club.source.retrievedAt, new Date(T0).toISOString());
+  assert.equal(club.source.sourceUpdatedAt, null);
+  assert.equal(club.source.stale, false);
+  const row = sqlite.prepare('SELECT fetched_at, expires_at, lock_until FROM roster_cache WHERE cache_key = ?').get('squad:40');
+  assert.equal(row.fetched_at, T0);
+  assert.equal(row.expires_at, T0 + ROSTER_TTL_MS);
+  assert.equal(row.lock_until, 0);
+
+  const hit = await (await rosterResponse(env, { fetcher: mock.fetcher, now: T0 + ROSTER_TTL_MS - 1 })).json();
+  assert.equal(mock.calls.length, 1);
+  assert.equal(hit.catalog.clubs[0].name, 'Fixture United');
+  assert.equal(hit.catalog.clubs[0].source.retrievedAt, new Date(T0).toISOString());
+  const refreshedAt = T0 + ROSTER_TTL_MS + 1;
+  const refreshed = await (await rosterResponse(env, { fetcher: mock.fetcher, now: refreshedAt })).json();
+  assert.equal(mock.calls.length, 2);
+  assert.equal(refreshed.status, 'ready');
+  assert.equal(refreshed.catalog.clubs[0].name, 'Fixture United Updated');
+  assert.equal(refreshed.catalog.clubs[0].players[4].id, club.players[4].id);
+  assert.equal(refreshed.catalog.clubs[0].source.retrievedAt, new Date(refreshedAt).toISOString());
+});
+
+test('quota, authentication and malformed feed failures retain last-good squads and back off retries', async t => {
+  const cases = [
+    ['quota', () => json({ error: `${RAW_ERROR}:${TEST_KEY}` }, 429)],
+    ['authentication', () => json({ error: `${RAW_ERROR}:${TEST_KEY}` }, 401)],
+    ['provider', () => json({ ...squad(), errors: { access: `${RAW_ERROR}:${TEST_KEY}` } })],
+    ['invalid-data', () => new Response(`${RAW_ERROR}:${TEST_KEY}`, { status: 200 })],
+  ];
+  for (const [code, failingResponse] of cases) await t.test(code, async sub => {
+    const { DB, sqlite } = database(sub);
+    const env = { DB, API_FOOTBALL_KEY: TEST_KEY, FOOTBALL_TEAM_IDS: '40' };
+    let failing = false;
+    const mock = provider(() => failing ? failingResponse() : json(squad()));
+    await rosterResponse(env, { fetcher: mock.fetcher, now: T0 });
+    failing = true;
+    const failedAt = T0 + ROSTER_TTL_MS + 10;
+    const response = await rosterResponse(env, { fetcher: mock.fetcher, now: failedAt });
+    assert.equal(response.status, 200, 'a valid cached squad remains usable');
+    const text = await response.text(), body = JSON.parse(text);
+    assert.equal(body.status, 'partial');
+    assert.equal(body.catalog.clubs[0].name, 'Fixture United');
+    assert.equal(body.catalog.clubs[0].source.stale, true);
+    assert.equal(body.catalog.clubs[0].source.retrievedAt, new Date(T0).toISOString());
+    assert.equal(text.includes(TEST_KEY), false);
+    assert.equal(text.includes(RAW_ERROR), false);
+    const row = sqlite.prepare('SELECT error_code, retry_after, payload, lock_until FROM roster_cache WHERE cache_key = ?').get('squad:40');
+    assert.equal(row.error_code, code);
+    assert.ok(row.retry_after > failedAt);
+    assert.equal(row.lock_until, 0);
+    assert.equal(JSON.parse(row.payload).name, 'Fixture United');
+
+    const backedOff = await (await rosterResponse(env, { fetcher: mock.fetcher, now: failedAt + 5 * 60 * 1000 })).json();
+    assert.equal(backedOff.status, 'partial');
+    assert.equal(mock.calls.length, 2, 'backoff prevents repeated upstream failures from consuming quota');
+    failing = false;
+    const recovered = await (await rosterResponse(env, { fetcher: mock.fetcher, now: row.retry_after + 1 })).json();
+    assert.equal(recovered.status, 'ready');
+    assert.equal(mock.calls.length, 3);
+  });
+});
+
+test('simultaneous cache misses share one refresh lease instead of duplicating provider requests', { timeout: 3000 }, async t => {
+  const { DB } = database(t);
+  const env = { DB, API_FOOTBALL_KEY: TEST_KEY, FOOTBALL_TEAM_IDS: '40' };
+  let enter, release;
+  const entered = new Promise(resolve => { enter = resolve; });
+  const gate = new Promise(resolve => { release = resolve; });
+  const mock = provider(async () => { enter(); await gate; return json(squad()); });
+  const first = rosterResponse(env, { fetcher: mock.fetcher, now: T0 });
+  await entered;
+  const second = await rosterResponse(env, { fetcher: mock.fetcher, now: T0 });
+  assert.equal(mock.calls.length, 1);
+  assert.equal(second.status, 503, 'a cold pending refresh does not invent a squad');
+  assert.equal((await second.json()).catalog, null);
+  release();
+  assert.equal((await (await first).json()).status, 'ready');
+  const cached = await (await rosterResponse(env, { fetcher: mock.fetcher, now: T0 + 1 })).json();
+  assert.equal(cached.status, 'ready');
+  assert.equal(mock.calls.length, 1);
+});
+
+test('default Al Nassr lookup uses the unique Saudi result and caches the discovered identity', async t => {
+  const { DB } = database(t);
+  const env = { DB, API_FOOTBALL_KEY: TEST_KEY };
+  const discoveredId = 8675309;
+  const mock = provider(url => {
+    if (url.pathname === '/teams') {
+      assert.equal(url.searchParams.get('search'), 'Al Nassr');
+      return json({ errors: [], response: [
+        { team: { id: 123, name: 'Al Nassr', country: 'United Arab Emirates' } },
+        { team: { id: discoveredId, name: 'Al-Nassr FC', country: 'Saudi Arabia' } },
+      ] });
+    }
+    assert.equal(url.pathname, '/players/squads');
+    assert.equal(url.searchParams.get('team'), String(discoveredId), 'team identity must come from the lookup response');
+    return json(squad(discoveredId, 'Al-Nassr FC'));
+  });
+  const body = await (await rosterResponse(env, { fetcher: mock.fetcher, now: T0 })).json();
+  assert.equal(body.status, 'ready');
+  assert.equal(body.catalog.clubs[0].id, `api-football:team:${discoveredId}`);
+  await rosterResponse(env, { fetcher: mock.fetcher, now: T0 + ROSTER_TTL_MS + 1 });
+  assert.equal(mock.calls.filter(url => new URL(url).pathname === '/teams').length, 1);
+  assert.equal(mock.calls.filter(url => new URL(url).pathname === '/players/squads').length, 2);
+});
+
+test('ambiguous, non-Saudi or malformed lookup identities do not select an arbitrary club', async t => {
+  const cases = [
+    ['wrong-country', [{ team: { id: 500, name: 'Al Nassr', country: 'United Arab Emirates' } }]],
+    ['ambiguous', [
+      { team: { id: 500, name: 'Al Nassr', country: 'Saudi Arabia' } },
+      { team: { id: 501, name: 'Al Nassr FC', country: 'Saudi Arabia' } },
+    ]],
+    ['unsafe-discovered-id', [{ team: { id: 1e21, name: 'Al Nassr', country: 'Saudi Arabia' } }]],
+  ];
+  for (const [label, response] of cases) await t.test(label, async sub => {
+    const { DB, sqlite } = database(sub);
+    const mock = provider(url => {
+      assert.equal(url.pathname, '/teams');
+      return json({ errors: [], response });
+    });
+    const result = await rosterResponse({ DB, API_FOOTBALL_KEY: TEST_KEY }, { fetcher: mock.fetcher, now: T0 });
+    assert.equal(result.status, 503);
+    assert.equal((await result.json()).catalog, null);
+    assert.equal(mock.calls.length, 1);
+    assert.equal(sqlite.prepare('SELECT payload FROM roster_cache WHERE cache_key = ?').get('lookup:saudiarabia:alnassr').payload, null,
+      'a rejected identity must not be retained in the long-lived lookup cache');
+  });
+});
+
+test('redirects, excessive response bodies and mismatched club data cannot enter the cache', async t => {
+  const limit = 1024 * 1024;
+  const cases = [
+    ['redirect', () => Response.redirect('https://untrusted.example/redirect-target', 302)],
+    ['announced-size', () => json(squad(), 200, { 'Content-Length': String(limit + 1) })],
+    ['streamed-size', () => new Response('x'.repeat(limit + 1), { headers: { 'Content-Type': 'application/json' } })],
+    ['wrong-team', () => json(squad(41, 'Wrong Club'))],
+  ];
+  for (const [label, response] of cases) await t.test(label, async sub => {
+    const { DB, sqlite } = database(sub);
+    const mock = provider(response);
+    const result = await rosterResponse({ DB, API_FOOTBALL_KEY: TEST_KEY, FOOTBALL_TEAM_IDS: '40' }, { fetcher: mock.fetcher, now: T0 });
+    assert.equal(result.status, 503);
+    const text = await result.text();
+    assert.equal(JSON.parse(text).catalog, null);
+    assert.equal(text.includes(TEST_KEY), false);
+    assert.equal(text.includes('untrusted.example'), false);
+    assert.equal(sqlite.prepare('SELECT payload FROM roster_cache WHERE cache_key = ?').get('squad:40').payload, null);
+    assert.equal(mock.calls.length, 1);
+  });
+});
+
+test('one unavailable club returns the successful configured club with an explicit partial status', async t => {
+  const { DB } = database(t);
+  const mock = provider(url => url.searchParams.get('team') === '40' ? json(squad()) : json({ error: RAW_ERROR }, 500));
+  const result = await rosterResponse({ DB, API_FOOTBALL_KEY: TEST_KEY, FOOTBALL_TEAM_IDS: '40,42' }, { fetcher: mock.fetcher, now: T0 });
+  const body = await result.json();
+  assert.equal(result.status, 200);
+  assert.equal(body.status, 'partial');
+  assert.equal(body.catalog.clubs.length, 1);
+  assert.equal(body.catalog.clubs[0].id, 'api-football:team:40');
+});
+
+test('the Worker routes static assets, HEAD, API reads and unsupported methods explicitly', async () => {
+  const app = createWorker({
+    '/index.html': { type: 'text/html; charset=utf-8', body: '<main>Fixture game</main>' },
+    '/assets/game-123.js': { type: 'text/javascript; charset=utf-8', body: 'export const fixture = true;' },
+    '/api/squads': { type: 'text/plain', body: 'must not override API route' },
+  });
+  const request = (path, method = 'GET') => app.fetch(new Request(`https://hyperfootball.example${path}`, { method }), {});
+  const home = await request('/');
+  assert.equal(home.status, 200);
+  assert.equal(await home.text(), '<main>Fixture game</main>');
+  assert.match(home.headers.get('content-type'), /text\/html/u);
+  assert.equal(home.headers.get('cache-control'), 'no-cache');
+  assert.equal(home.headers.get('x-content-type-options'), 'nosniff');
+  const asset = await request('/assets/game-123.js');
+  assert.match(asset.headers.get('cache-control'), /immutable/u);
+  const head = await request('/', 'HEAD');
+  assert.equal(head.status, 200);
+  assert.equal(await head.text(), '');
+  assert.equal(head.headers.get('content-type'), home.headers.get('content-type'));
+  assert.equal((await request('/missing')).status, 404);
+  assert.equal((await request('/api/missing')).status, 404);
+  const api = await request('/api/squads?team=999');
+  assert.equal((await api.json()).status, 'unconfigured');
+  const post = await request('/', 'POST');
+  assert.equal(post.status, 405);
+  assert.equal(post.headers.get('allow'), 'GET, HEAD');
+  const apiHead = await request('/api/squads', 'HEAD');
+  assert.equal(apiHead.status, 405);
+  assert.equal(apiHead.headers.get('allow'), 'GET');
+  assert.equal(await apiHead.text(), '');
+});
+
+for (const outcome of ['success', 'failure']) {
+  test(`expired refresh lease cannot overwrite a newer squad on late ${outcome}`, { timeout: 3000 }, async t => {
+    const { DB, sqlite } = database(t);
+    const env = { DB, API_FOOTBALL_KEY: TEST_KEY, FOOTBALL_TEAM_IDS: '40' };
+    const started = Promise.withResolvers();
+    const delayed = Promise.withResolvers();
+    const first = rosterResponse(env, { now: T0, fetcher: () => {
+      started.resolve();
+      return delayed.promise;
+    } });
+    await started.promise;
+    const second = await rosterResponse(env, { now: T0 + 21000, fetcher: () => json(squad(40, 'New club')) });
+    assert.equal((await second.json()).status, 'ready');
+    delayed.resolve(outcome === 'success' ? json(squad(40, 'Old club')) : json({}, 429));
+    const body = await (await first).json();
+    assert.equal(body.catalog.clubs[0].name, 'New club');
+    const row = sqlite.prepare('SELECT * FROM roster_cache').get();
+    assert.equal(row.fetched_at, T0 + 21000);
+    assert.equal(row.retry_after, 0);
+    assert.equal(row.error_code, null);
+    assert.equal(JSON.parse(row.payload).name, 'New club');
+  });
+}
+
+test('a transfer conflict between cached squads blocks publication until the feed agrees', async t => {
+  const { DB } = database(t);
+  const env = { DB, API_FOOTBALL_KEY: TEST_KEY, FOOTBALL_TEAM_IDS: '40,41' };
+  const fetcher = url => {
+    const data = squad(Number(new URL(url).searchParams.get('team')));
+    data.response[0].players[0].id = 4001;
+    return json(data);
+  };
+  const response = await rosterResponse(env, { now: T0, fetcher });
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).catalog, null);
+  const recovered = await rosterResponse(env, { now: T0 + ROSTER_TTL_MS + 1,
+    fetcher: url => json(squad(Number(new URL(url).searchParams.get('team')))) });
+  assert.equal((await recovered.json()).status, 'ready');
+});
+
+test('a failed Al Nassr lookup refresh is disclosed even with a fresh squad', async t => {
+  const { DB } = database(t);
+  const env = { DB, API_FOOTBALL_KEY: TEST_KEY };
+  const fetcher = url => new URL(url).pathname === '/teams'
+    ? json({ errors: [], response: [{ team: { id: 40, name: 'Al Nassr', country: 'Saudi Arabia' } }] })
+    : json(squad(40, 'Al Nassr'));
+  await rosterResponse(env, { now: T0, fetcher });
+  const now = T0 + 31 * 86400000;
+  const response = await rosterResponse(env, { now,
+    fetcher: url => new URL(url).pathname === '/teams' ? json({}, 429) : fetcher(url) });
+  const body = await response.json();
+  assert.equal(body.status, 'partial');
+  assert.match(body.message, /pencarian lama/);
+  assert.equal(body.catalog.clubs[0].source.stale, false);
+  assert.equal(body.catalog.clubs[0].source.retrievedAt, new Date(now).toISOString());
+});

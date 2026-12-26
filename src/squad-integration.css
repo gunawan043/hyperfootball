@@ -1,0 +1,11 @@
+.squad-open-button { pointer-events: auto; }
+.squad-save-note { max-width: 400px; font-size: 13px; line-height: 1.5; color: #f0ce99; margin: 10px 0 0; }
+.welcome-bottom > .inspect-player-button { max-width: calc(50% - 9px); }
+.session-card .match-card-teams > span { min-width: 0; overflow-wrap: anywhere; }
+.match-team-name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.fulltime-team > span { min-width: 0; overflow-wrap: anywhere; }
+.intro-detail > span:last-child { line-height: 1.5; }
+@media (max-width: 520px) {
+  .welcome-bottom { gap: 10px; }
+  .welcome-bottom > .inspect-player-button { padding: 10px 12px; font-size: 14px; max-width: calc(55% - 5px); }
+}
