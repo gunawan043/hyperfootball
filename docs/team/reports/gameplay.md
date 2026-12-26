@@ -1,3 +1,16 @@
+# Referee fair-play extension (2026-12-27)
+
+Implementation branch: `improve/referee-fairplay-tackle-guards` (PR #45).
+
+- Guard the 11v11 tackle entry point: inactive / substitute / red-carded players and stoppage phases cannot challenge.
+- Add deterministic, *conservative* opportunity classification for a ball carrier advancing toward goal; consider location, number of available defenders beyond the attacker, and possession. Clear opportunity outside the penalty area can lead to DOGSO red; potential promising-attack denial to a yellow.
+- Do **not** infer a clear opportunity from stationary ball carriers, missing defenders, loose balls or unobserved tactical intent. Preserve preexisting non-card advantage behavior.
+- Add rule-level and match-level regression tests for these scenarios. The estimates are gameplay heuristics, not full IFAB referee accreditation.
+- Historical guard-only commit `5b478ae` passed CI; an initial opportunity-classification commit failed advantage regressions. Follow-up patch `e2f3b2f` tightened the classification and must be checked by CI before merging.
+- Additional follow-ups: explicitly model a real attempt to play the ball for DOGSO penalty-area reduction; expand opponent movement/goalkeeper positioning, tactical fouls and referee review observations.
+
+---
+
 # Local Multiplayer — integration addendum (2026-12-26)
 
 Integrated [PR #24](https://github.com/gunawan043/hyperfootball/pull/24), merge commit `893bfe31`, on top of the previously integrated GAME-02 AI. **This addendum supersedes only the historical merge-status assertions below**, not the older AI implementation notes.

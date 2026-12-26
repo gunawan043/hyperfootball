@@ -2,7 +2,7 @@ import { FULL_FIELD, demoFullMatchSetup, fullFormationPosition, canOccupyFullSlo
 import {computeFullMatchClock,normaliseAddedTime} from './full-match-clock.js';
 import { checkOffside, evaluateTackle, applyCard, checkSubstitution,
   keeperInsideOwnPenaltyArea, goalkeeperEightSecondCorner,
-  shouldPlayAdvantage, directRestartGoalDecision, goalkeeperHandDecision,
+  shouldPlayAdvantage, assessFoulOpportunity, directRestartGoalDecision, goalkeeperHandDecision,
   evaluateHandball, opponentTouchOffsideDecision,
   offsideInterferenceDecision } from './full-match-rules.js';
 
@@ -446,7 +446,9 @@ export class FullMatchSimulation {
         'Advantage recalled after losing possession');
   }
   _tackle(player){
-    if(!player)return;
+    // Fair play: a substitute, dismissed player or an athlete at a dead ball
+    // cannot initiate a challenge, even through an internal/API call.
+    if(this.state.phase!=='playing'||!player?.active||player.discipline?.red)return;
     const owner=this._actor(this.state.ball.owner);
     if(!owner||owner.team===player.team)return;
     if(this.state.keeperControl?.keeperId===owner.id&&this.state.keeperControl.hands){
@@ -462,9 +464,25 @@ export class FullMatchSimulation {
     const v={x:player.vx-owner.vx,z:player.vz-owner.vz};
     const force=clamp(Math.hypot(v.x,v.z)/9,0,1);
     const fromBehind=(owner.z-player.z)*dirFor(owner.team,this.state.period)<-0.3;
-    const result=evaluateTackle({tackler:player,victim:owner,ball:this.state.ball,
+    let result=evaluateTackle({tackler:player,victim:owner,ball:this.state.ball,
       fromBehind,playedBall:distance(player,this.state.ball)<.6&&force<.5,
       force,field:FULL_FIELD,attackDirection:dirFor(owner.team,this.state.period)});
+    if(result.foul && result.card!=='red'){
+      const opportunity=assessFoulOpportunity({
+        victim:owner,offender:player,defenders:this.activePlayers,
+        field:FULL_FIELD,attackDirection:dirFor(owner.team,this.state.period),
+        controlled:this.state.ball.owner===owner.id,
+      });
+      // A genuine challenge for the ball in the penalty area would normally
+      // reduce DOGSO from red to yellow. This simplified engine cannot infer
+      // that from proximity alone, so it conservatively cautions in the area.
+      const sanction=opportunity.kind==='dogso'
+        ? (result.type==='penalty'?'yellow':'red')
+        : opportunity.kind==='spa'?'yellow':null;
+      if(sanction){
+        result={...result,card:sanction,opportunity:opportunity.kind};
+      }
+    }
     if(result.foul){
       this.state.stats[player.team].fouls++;
       if(result.card){
