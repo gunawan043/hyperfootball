@@ -207,8 +207,8 @@ export function createSquadUI({ container, onApply, onClose }) {
       const marker = button('', 'squad-pitch-player', () => {
         const select = card.slots.get(spot.slot);
         select?.focus({ preventScroll: false });
-        // Native picker is a progressive enhancement, never a requirement.
-        try { select?.showPicker?.(); } catch { /* Browser may disallow picker opening. */ }
+        // Keep focus on the real selector. Native showPicker can restore focus
+        // unpredictably in WebGL/headless browsers and is not required.
       });
       marker.style.setProperty('--pitch-x', `${spot.x}%`);
       marker.style.setProperty('--pitch-y', `${spot.y}%`);
