@@ -150,7 +150,9 @@
   position: absolute; inset: 0; height: 100%; width: 100%;
   fill: none; stroke: #b8c3cf52; stroke-width: 1.15;
 }
-.fc-field { position: absolute; inset: 0; }
+.fc-field { position: absolute; inset: 0; pointer-events: none; }
+.fc-field > .fc-player { pointer-events: auto; z-index: 2; }
+.fc-pitch-lines { pointer-events: none; }
 .fc-player {
   position: absolute;
   display: flex; flex-direction: column; align-items: center;
