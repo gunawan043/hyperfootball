@@ -1,0 +1,163 @@
+/* Kick Off - minimal console home screen, inspired by modern football-game UI.
+   Original product typography and symbols, no EA intellectual-property assets. */
+body:not(.is-playing) .topbar {
+  min-height: 72px;
+  padding: 12px 4vw !important;
+  background: linear-gradient(90deg,#10141ced,#101923b9);
+  border-bottom: 1px solid #ffffff21;
+}
+body:not(.is-playing) .brand-mark { color: #f1f7f4; width:26px;height:31px; }
+body:not(.is-playing) .brand-type {font-size:15px;letter-spacing:-.02em;}
+body:not(.is-playing) .brand-type > span {display:none;}
+body:not(.is-playing) .top-center {display:none;}
+.fc-kickoff {
+  background:
+    linear-gradient(90deg, #0b1222f5 0%, #0e1524f2 30%, #101724ca 59%, #0c1623a3 100%),
+    linear-gradient(180deg,#151d2e2b 0%,transparent 36%,#070f17ae 100%);
+}
+.fc-kickoff .fc-lobby-nav {
+  position:absolute;z-index:2;top:76px;left:4vw;right:4vw;
+  display:flex;align-items:stretch;gap:0;
+  height:56px;pointer-events:auto;
+  border-bottom:1px solid #9ca6b53b;
+}
+.fc-lobby-brand {
+  display:inline-flex;align-items:center;
+  margin-right:42px;font-size:19px;font-weight:900;color:#f3f8fd;
+  letter-spacing:-.04em;
+}
+.fc-lobby-link {
+  background:transparent;border:0;border-bottom:3px solid transparent;
+  padding:2px 22px;color:#9facbd;font:inherit;font-size:12px;font-weight:760;
+  cursor:pointer;letter-spacing:.02em;
+}
+.fc-lobby-link.active {color:#f3faf7;border-bottom-color:#b6f9ca;}
+.fc-lobby-link:hover,.fc-lobby-link:focus-visible {color:white;outline-color:#d1ead4;}
+.fc-kickoff .welcome-copy {
+  top:54%;left:6.1%;width:min(48vw,615px);
+  transform:translateY(-44%);z-index:2;
+}
+.fc-kickoff .eyebrow {font-size:10px;color:#a1e2bc;margin-bottom:18px;font-weight:850;letter-spacing:.16em;}
+.fc-kickoff .eyebrow-square {width:6px;height:6px;background:#c0f5ba;}
+.fc-kickoff h1 {
+  font-size:clamp(50px,5.9vw,94px) !important;line-height:.96;
+  margin:0 0 20px;
+  font-weight:940;letter-spacing:-.072em;text-shadow:0 4px 24px #0006;
+}
+.fc-kickoff h1 span {color:#f3f6f4 !important;}
+.fc-kickoff .intro-copy {
+  margin:0 0 23px;
+  font-size:clamp(12px,1.17vw,15px);
+  line-height:1.5;color:#bdc9d1;max-width:520px;
+}
+.fc-kickoff .mode-selector {
+  border:0; background:#172535b8;backdrop-filter:none;
+  border-radius:3px;padding:3px;margin-bottom:9px;
+}
+.fc-kickoff .mode-button {
+  min-height:36px;border:1px solid transparent;border-radius:2px;
+  font-size:12px;letter-spacing:.025em;font-weight:800;color:#b6c6d1;
+}
+.fc-kickoff .mode-button.active {color:#f8fff4;background:#395648aa;border-color:#74967b77;}
+.fc-kickoff .player-mode-selector {margin:0 0 15px;gap:5px;border:0;background:transparent;padding:0;}
+.fc-kickoff .human-mode-button {min-height:51px;min-width:136px;background:#152433dd;border:1px solid #d9e6ed37;border-radius:3px;}
+.fc-kickoff .human-mode-button strong {font-size:12px;color:inherit;}
+.fc-kickoff .human-mode-button span {font-size:9px;}
+.fc-kickoff .human-mode-button[aria-pressed="true"] {background:#baf0b7;border-color:#d5ffdb;color:#112e2c;}
+.fc-kickoff .local-controls-note {
+  margin:-7px 0 9px;color:#bed7ce;font-size:11px;
+}
+.fc-kickoff .intro-detail {margin:0 0 16px;font-size:12px;color:#c9d5d3;}
+.fc-kickoff .detail-icon {width:17px;height:17px;opacity:.75;}
+.fc-kickoff .primary-button.start-button {
+  min-height:50px;width:clamp(245px,25vw,320px);
+  border-radius:3px;background:#b7f4b0;
+  border:1px solid #d6ffcf;color:#17332f;
+  font-weight:950;font-size:12px;
+  box-shadow:none;margin:0;
+}
+.fc-kickoff .primary-button.start-button:hover {background:#d3ffcf;transform:none;}
+.fc-kickoff .start-button svg {color:#17332f;}
+.fc-kickoff .key-hint {border:1px solid #2b564e49;}
+.fc-kickoff .intro-note {display:none;}
+.fc-kickoff .session-card {
+  position:absolute;top:50%;bottom:auto;right:6%;transform:translateY(-34%);
+  width: min(33vw,455px);min-width:300px;
+  background:linear-gradient(135deg,#202b39e8,#141d2ceb);
+  border:1px solid #b8c3d136;border-radius:3px;
+  padding:25px 27px 15px;
+  box-shadow:0 20px 80px #0007;backdrop-filter:none;
+}
+.fc-kickoff .card-eyebrow {
+  margin:0 0 16px;font-size:11px;letter-spacing:.15em;
+  font-weight:820;color:#c3f1c1;
+}
+.fc-kickoff .match-card-format {margin-bottom:16px;}
+.fc-kickoff .match-card-format span {border:0;background:#ffffff15;font-size:10px;color:#b6c2d0;}
+.fc-kickoff .match-card-format span:first-child {background:#baf4b326;color:#d6ffdc;}
+.fc-kickoff .match-card-teams {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:clamp(15px,1.5vw,22px);
+  letter-spacing:-.04em;font-weight:900;
+}
+.fc-kickoff .match-card-teams i {font-size:10px;font-style:normal;color:#8a9baa;text-transform:uppercase;}
+.fc-kickoff .session-card p {margin:7px 0 14px;color:#a9b9c5;font-size:11px;line-height:1.5;}
+.fc-kickoff .tactical-sketch {
+  height:150px;
+  margin:3px 0 8px;
+  background:#0d1d28a6;
+  border:1px solid #a8bbcc23;
+  border-radius:2px;
+}
+.fc-kickoff .tactical-sketch svg {max-height:100%;}
+.fc-kickoff .match-card-legend {margin:9px 0 10px;}
+.fc-kickoff .session-card-footer {
+  background:none;border-top:1px solid #a5b7c333;padding:10px 0 0;
+}
+.fc-kickoff .welcome-bottom {
+  left:6%;right:6%;bottom:30px;
+  font-size:10px;letter-spacing:.05em;color:#9fabb5;
+}
+.fc-kickoff .welcome-bottom .inspect-player-button {
+  min-height:35px;padding:8px 13px;background:#233441ac;
+  border:1px solid #a0b2bf48;border-radius:3px;
+  color:#d8e4dd;font-size:11px;
+}
+@media(max-width:1050px){
+  .fc-kickoff .fc-lobby-nav {top:70px;left:25px;right:25px;height:47px;}
+  .fc-lobby-brand {margin-right:13px;font-size:15px;}
+  .fc-lobby-link {padding:0 12px;font-size:10px;}
+  .fc-kickoff .welcome-copy {left:5%;width:50vw;}
+  .fc-kickoff .session-card {right:4%;min-width:240px;width:36vw;padding:18px;}
+  .fc-kickoff .tactical-sketch {height:100px;}
+  .fc-kickoff h1 {font-size:clamp(50px,6vw,72px) !important;}
+}
+@media(max-width:720px){
+  .fc-kickoff {overflow-y:auto;overflow-x:hidden;pointer-events:auto;}
+  .fc-kickoff .fc-lobby-nav {top:65px;left:12px;right:12px;height:40px;}
+  .fc-lobby-brand {display:none;}
+  .fc-lobby-link {flex:1;padding:0 4px;font-size:9px;}
+  .fc-kickoff .welcome-copy {position:relative;left:auto;right:auto;top:auto;transform:none;width:auto;margin:135px 18px 50px;}
+  .fc-kickoff h1 {font-size:clamp(48px,11.5vw,72px) !important;margin-bottom:13px;}
+  .fc-kickoff .eyebrow {margin-bottom:12px;}
+  .fc-kickoff .intro-copy {margin-bottom:16px;}
+  .fc-kickoff .session-card {display:none;}
+  .fc-kickoff .human-mode-button {min-width:0;flex:1;}
+  .fc-kickoff .welcome-bottom {display:none;}
+  .fc-kickoff .intro-detail {margin-bottom:13px;}
+  .fc-kickoff .primary-button.start-button {width:100%;max-width:100%;}
+}
+@media(max-height:650px) and (min-width:721px){
+  .fc-kickoff .fc-lobby-nav {height:40px;top:62px;}
+  .fc-kickoff .welcome-copy {top:55%;}
+  .fc-kickoff .eyebrow {margin-bottom:8px;}
+  .fc-kickoff h1 {font-size:52px!important;margin-bottom:7px;}
+  .fc-kickoff .intro-copy {margin-bottom:8px;}
+  .fc-kickoff .player-mode-selector {margin-bottom:7px;}
+  .fc-kickoff .human-mode-button {min-height:37px;}
+  .fc-kickoff .session-card {top:56%;}
+  .fc-kickoff .tactical-sketch {height:70px;}
+}
+@media(prefers-reduced-motion:reduce){
+  .fc-kickoff .primary-button.start-button:hover {transition:none;}
+}
