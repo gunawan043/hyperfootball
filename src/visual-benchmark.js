@@ -11,7 +11,14 @@ const status = $('status'), output = $('results');
 const canvas = $('stage');
 const qualityInput = $('quality'), countInput = $('count'), poseInput = $('pose');
 const cameraInput = $('camera');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+} catch (error) {
+  status.textContent = 'WebGL tidak tersedia: ' + error.message;
+  output.textContent = String(error.stack || error);
+  throw error;
+}
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -120,7 +127,9 @@ function finishSample(sample) {
     frameMsP50: Number(percentile(values, 0.50).toFixed(2)),
     frameMsP95: Number(percentile(values, 0.95).toFixed(2)),
     drawCalls: sample.callsMax, triangles: sample.trianglesMax,
-    renderer: renderer.info.programs?.length ?? null,
+    shaderPrograms: renderer.info.programs?.length ?? null,
+    webglVendor: renderer.getContext().getParameter(renderer.getContext().VENDOR),
+    webglRenderer: renderer.getContext().getParameter(renderer.getContext().RENDERER),
     userAgent: navigator.userAgent,
     webglVersion: renderer.capabilities.isWebGL2 ? 'WebGL 2' : 'WebGL 1',
     timestamp: new Date().toISOString(),
@@ -130,7 +139,7 @@ function finishSample(sample) {
   return result;
 }
 async function measure() {
-  // Three seconds for shader/canvas warmup, then three seconds of sampling.
+  // Warm up and sample requestAnimationFrame cadence (not GPU query timing).
   const version = configurationVersion;
   await new Promise(resolve => setTimeout(resolve, 3000));
   if (version !== configurationVersion) throw new Error('Benchmark configuration changed during warmup');
