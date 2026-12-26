@@ -7,11 +7,11 @@ import { FullMatchSimulation } from '../src/full-match-simulation.js';
 const STEP=1/60;
 const start=(options={})=>{const sim=new FullMatchSimulation(options);sim.start();return sim;};
 
-function tackleInAttack(sim,{z=29,x=0,force=.55}={}){
+function tackleInAttack(sim,{z=29,x=0,force=.55,fromBehind=false}={}){
   const victim=sim._outfield('home').find(p=>p.slot==='ST') || sim._outfield('home').at(-1);
   const tackler=sim._outfield('away')[0];
   victim.x=x;victim.z=z;victim.vx=0;victim.vz=0;
-  tackler.x=x+.35;tackler.z=z;tackler.vx=force*9;tackler.vz=0;
+  tackler.x=x+.35;tackler.z=z+(fromBehind?.45:0);tackler.vx=force*9;tackler.vz=0;
   sim.state.ball.owner=victim.id;sim.state.ball.lastTouched=victim.id;
   sim.state.ball.x=x;sim.state.ball.z=z;
   sim.state.ball.vx=0;sim.state.ball.vz=0;
@@ -86,7 +86,7 @@ test('A real shot completes advantage so a later save cannot roll back the shoot
 test('Penalty-area fouls, red cards and non-promising fouls are whistled immediately',()=>{
   for(const [z,force,reason] of [[44,.55,'penalty'],[29,.9,'dangerous'],[8,.55,'own-half']]){
     const sim=start({localMultiplayer:true});
-    const {tackler}=tackleInAttack(sim,{z,force});
+    const {tackler}=tackleInAttack(sim,{z,force,fromBehind:reason==='dangerous'});
     assert.equal(sim.state.phase,'stoppage',reason);
     assert.equal(sim.state.advantage,null,reason);
     assert.equal(sim.state.restart.side,'home');
