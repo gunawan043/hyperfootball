@@ -290,6 +290,34 @@ export function createSquadUI({ container, onApply, onClose }) {
       swaps: [],
     };
 
+    // Console roster panel: starters first, then reserves beside the pitch.
+    const starters = element('div', 'squad-starter-group');
+    starters.append(element('span', 'squad-candidate-label', 'PEMAIN INTI · 5'));
+    const starterList = element('div', 'squad-candidate-list');
+    for (const code of LINEUP_SLOTS) {
+      const starter = club.players.find(player => player.id === lineup[code]);
+      if (!starter) continue;
+      const action = button('', 'squad-candidate squad-starter-row', () => {
+        selectPosition(side, code);
+        card.reserves.querySelector('[data-starter-slot="' + code + '"]')
+          ?.focus({ preventScroll: true });
+      });
+      action.dataset.starterSlot = code;
+      action.disabled = importing || applying;
+      action.setAttribute('aria-pressed', String(slot === code));
+      action.setAttribute('aria-label', code + ', ' + starter.name + ', nomor '
+        + shirtNumber(starter) + ', OVR ' + rating(starter) + '. Pilih posisi.');
+      action.append(element('span', 'squad-candidate-number', shirtNumber(starter)));
+      const identity = element('span', 'squad-candidate-identity');
+      identity.append(element('strong', '', starter.name),
+        element('span', '', code + ' · OVR ' + rating(starter)));
+      action.append(identity,
+        element('span', 'squad-candidate-action', selection[side + 'CaptainId'] === starter.id ? 'KAPTEN' : 'INTI'));
+      starterList.append(action);
+    }
+    starters.append(starterList);
+    panel.append(starters);
+
     function group(label, candidates, kind) {
       const section = element('div', 'squad-candidate-group');
       section.append(element('span', 'squad-candidate-label', label + ' · ' + candidates.length));
