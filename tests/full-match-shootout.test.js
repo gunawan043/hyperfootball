@@ -8,8 +8,8 @@ test('E2 penalty shootout is deterministic, alternates shots, and creates a uniq
   let turns=0;
   while(first.state.status==='shooting'&&turns<100){
     const side=first.state.next;
-    const attempt={side,aim:side==='home'?.33:-.42,
-      keeperDive:side==='home'?-.4:.7,accuracy:side==='home'?.99:.3,power:.75};
+    const attempt={side,aim:side==='home'?0.33:-0.42,
+      keeperDive:side==='home'?-.4:.7,accuracy:side==='home'?0.99:0.3,power:.75};
     assert.deepEqual(first.take(attempt),second.take(attempt));
     turns++;
   }
