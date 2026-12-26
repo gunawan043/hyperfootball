@@ -95,8 +95,14 @@ try {
   check(await home.locator('.squad-pitch-player[data-slot="GK"]').getAttribute('aria-label')
     !== null, 'Pitch cards were not refreshed after keeper substitution');
 
+  // Actual pointer input must activate a field slot as reliably as Enter.
   await home.locator('.squad-board').evaluate(element =>
     element.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  const rmBox = await home.locator('.squad-pitch-player[data-slot="RM"]').boundingBox();
+  check(Boolean(rmBox), 'RM field card is not measurable');
+  await page.mouse.click(rmBox.x + rmBox.width / 2, rmBox.y + rmBox.height / 2);
+  check(await home.locator('.squad-pitch-player[data-slot="RM"]').getAttribute('aria-pressed') === 'true',
+    'Mouse press did not activate the RM field position');
   await screenshot('02-formation-desktop.png');
   await page.setViewportSize({ width: 390, height: 844 });
   await home.locator('.squad-board').evaluate(element =>
