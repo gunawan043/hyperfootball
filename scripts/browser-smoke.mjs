@@ -39,7 +39,59 @@ try {
   check(webgl, 'Game canvas did not provide a real WebGL2 context');
   await screenshot('01-menu.png');
 
-  await page.locator('#start-button').click();
+  // B0.1: field-based lineup editor must display actual five-a-side slots
+  // and remain wired to the proven selectable XI and its validation.
+  await page.locator('#squad-button').click();
+  await page.waitForFunction(() => !document.querySelector('#squad-modal')?.classList.contains('hidden'));
+  check(await page.locator('.squad-team-home .squad-pitch-player').count() === 5, 'Home board does not show five players');
+  check(await page.locator('.squad-team-away .squad-pitch-player').count() === 5, 'Away board does not show five players');
+  const originalLm = await page.locator('#squad-home-lm').inputValue();
+  const originalRm = await page.locator('#squad-home-rm').inputValue();
+  check(originalLm !== originalRm, 'Fixture must have distinct LM and RM players');
+  // The dialog has fixed header/footer with a scrolling middle section.
+  // Align the board inside the middle viewport before hitting its top row.
+  await page.locator('.squad-team-home .squad-board').evaluate(element =>
+    element.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    const markerHit = await page.evaluate(() => {
+    const button = document.querySelector('.squad-team-home .squad-pitch-player[data-slot="ST"]');
+    const pitch = button.closest('.squad-pitch');
+    const rect = button.getBoundingClientRect();
+    const parent = pitch.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+    const target = document.elementFromPoint(cx, cy);
+    return { button: rect.toJSON(), pitch: parent.toJSON(), target: target?.outerHTML?.slice(0, 180),
+      hitMarker: button.contains(target), position: getComputedStyle(button).position, pointerEvents: getComputedStyle(button).pointerEvents,
+      overflow: getComputedStyle(pitch).overflow };
+  });
+  console.log('FIELD MARKER HIT TEST: ' + JSON.stringify(markerHit));
+  check(markerHit.hitMarker, 'Pitch marker is not hit-testable by mouse');
+  // Use genuine pointer input at the verified centre. locator.click can scroll
+  // the nested modal again and move the target under the fixed header.
+  await page.evaluate(() => {
+    window.__formationClicks = 0;
+    document.querySelector('.squad-team-home .squad-pitch-player[data-slot="ST"]')
+      .addEventListener('click', () => { window.__formationClicks += 1; });
+  });
+  await page.mouse.click(markerHit.button.x + markerHit.button.width / 2,
+    markerHit.button.y + markerHit.button.height / 2);
+  const pitchClick = await page.evaluate(() => ({
+    hits: window.__formationClicks,
+    focused: document.activeElement?.id,
+    hit: document.elementFromPoint(412, 270)?.closest('button')?.dataset.slot || null,
+  }));
+  console.log('FORMATION CLICK DIAGNOSTIC: ' + JSON.stringify(pitchClick));
+  // Pointerdown intentionally prevents a follow-up click because moving
+  // focus during pointerdown would otherwise scroll this nested modal.
+  check(pitchClick.focused === 'squad-home-st',
+    'Pitch player did not focus its replacement selector');
+  await page.locator('#squad-home-lm').selectOption(originalRm);
+  check(await page.locator('#squad-home-rm').inputValue() === originalLm, 'UI did not swap existing field positions');
+  check((await page.locator('.squad-team-home .squad-pitch-player[data-slot="LM"]').getAttribute('aria-label')).includes('OVR '),
+    'Pitch preview did not refresh player details');
+  await screenshot('02-formation.png');
+  await page.locator('.squad-apply').click();
+  await page.waitForFunction(() => document.querySelector('#squad-modal')?.classList.contains('hidden'));
+    await page.locator('#start-button').click();
   await page.waitForFunction(() => document.body.classList.contains('is-playing'));
   check(await page.locator('#welcome').evaluate(element => element.classList.contains('hidden')), 'Start did not hide the menu');
   const clockStart = await page.locator('#match-clock').innerText();
