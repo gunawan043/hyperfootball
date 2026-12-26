@@ -1,7 +1,7 @@
 import { FULL_FIELD, demoFullMatchSetup, fullFormationPosition, canOccupyFullSlot } from './full-match-formations.js';
 import { checkOffside, evaluateTackle, applyCard, checkSubstitution,
   keeperInsideOwnPenaltyArea, goalkeeperEightSecondCorner,
-  shouldPlayAdvantage } from './full-match-rules.js';
+  shouldPlayAdvantage, directRestartGoalDecision } from './full-match-rules.js';
 
 /**
  * E2 opt-in 11v11 match laboratory, not a replacement for 5v5 MatchSimulation.
@@ -103,7 +103,7 @@ export class FullMatchSimulation {
       players:[],ball:{x:0,z:0,y:FULL_FIELD.ballRadius,vx:0,vz:0,vy:0,owner:null,lastTouched:null},
       score:{home:0,away:0},possessionTeam:'home',controlledId:null,
       ...(this.localMultiplayer?{awayControlledId:null,playerMode:'local'}:{}),
-      restart:null,offsidePending:null,restartOrigin:null,
+      restart:null,offsidePending:null,restartOrigin:null,directRestart:null,
       // Open-play keeper possession only: goal kicks are taken with the foot.
       keeperControl:null,advantage:null,
       substitutions:{home:0,away:0},windows:{home:0,away:0},
@@ -146,6 +146,7 @@ export class FullMatchSimulation {
     this.state.restart=null;
     this.state.offsidePending=null;
     this.state.restartOrigin=null;
+    this.state.directRestart=null;
     this.state.keeperControl=null;
     this.state.advantage=null;
     this._goalKickRelease=0;
@@ -190,11 +191,13 @@ export class FullMatchSimulation {
       vx:0,vz:0,vy:0,owner:taker.id,lastTouched:taker.id};
     this.state.restart=null;this.state.offsidePending=null;
     this.state.keeperControl=null;
+    this.state.directRestart=null;
     // Law 11 exempts ONLY the ball received directly from these three
     // restarts. Consuming the origin at the first kick prevents a permanent
     // exemption on subsequent open-play passes.
-    this.state.restartOrigin=['goal-kick','corner','throw-in'].includes(restart.type)
-      ? restart.type : null;
+    this.state.restartOrigin=[
+      'goal-kick','corner','throw-in','offside','indirect-free-kick','direct-free-kick',
+    ].includes(restart.type) ? restart.type : null;
     this.state.phase='playing';this.state.possessionTeam=side;
     this._goalKickRelease=restart.type==='goal-kick' ? .55 : 0;
     this._kickLock=.22;
@@ -222,6 +225,7 @@ export class FullMatchSimulation {
     this.state.ball.y=FULL_FIELD.ballRadius;
     this.state.offsidePending=null;
     this.state.restartOrigin=null;
+    this.state.directRestart=null;
     this.state.keeperControl=null;
     this._goalKickRelease=0;
     this._passCandidate=null;
@@ -327,6 +331,8 @@ export class FullMatchSimulation {
     const offside=checkOffside({passer:player,receiver,ball:this.state.ball,defenders:opponents,
       direction,restart});
     this.state.offsidePending=offside.offside?{receiverId:receiver.id,side:player.team,spot:offside.spot}:null;
+    this.state.directRestart=this.state.restartOrigin
+      ? {type:this.state.restartOrigin,side:player.team,kickerId:player.id}:null;
     this.state.restartOrigin=null;
     this.state.keeperControl=null;
     this._goalKickRelease=0;
@@ -358,6 +364,8 @@ export class FullMatchSimulation {
     this.state.offsidePending=null;this._passCandidate=null;
     // A useful shot completes the advantage even if the keeper saves it.
     this.state.advantage=null;
+    this.state.directRestart=this.state.restartOrigin
+      ? {type:this.state.restartOrigin,side:player.team,kickerId:player.id}:null;
     this.state.restartOrigin=null;this.state.keeperControl=null;this._goalKickRelease=0;
     this._kickLock=.25;this._aiClock=0;
     this.state.stats[player.team].shots++;
@@ -431,6 +439,7 @@ export class FullMatchSimulation {
       this.state.possessionTeam=player.team;
       this.state.offsidePending=null;
       this.state.restartOrigin=null;
+      this.state.directRestart=null;
       this.state.keeperControl=null;
       this._goalKickRelease=0;
       this._kickLock=.13;
@@ -450,6 +459,12 @@ export class FullMatchSimulation {
       this._stop('offside',other(claim.team),marker.spot,'Offside: '+claim.name);
       return;
     }
+    // A restart taker cannot touch the ball twice before another player.
+    if(this.state.directRestart?.kickerId===claim.id){
+      this._stop('indirect-free-kick',other(claim.team),
+        {x:ball.x,z:ball.z},'Illegal second touch by '+claim.name);
+      return;
+    }
     this.state.ball.owner=claim.id;
     this.state.ball.vx=this.state.ball.vz=0;
     this.state.ball.y=FULL_FIELD.ballRadius;
@@ -457,6 +472,7 @@ export class FullMatchSimulation {
     this.state.possessionTeam=claim.team;
     this.state.offsidePending=null;
     this.state.restartOrigin=null;
+    this.state.directRestart=null;
     this._goalKickRelease=0;
     this._passCandidate=null;
     // Distinguish a legal hand catch in the keeper's own penalty area from
@@ -496,9 +512,23 @@ export class FullMatchSimulation {
       const attacking=sign===1?(this.state.period===1?'home':'away'):
         this.state.period===1?'away':'home';
       if(Math.abs(x)+FULL_FIELD.ballRadius<FULL_FIELD.goalWidth/2){
-        this.state.score[attacking]++;
-        this._stop('kickoff',other(attacking),{x:0,z:0},'GOAL for '+attacking);
-        this._event('goal','GOAL for '+attacking,{scoringTeam:attacking});
+        const direct=this.state.directRestart;
+        const decision=direct?directRestartGoalDecision({
+          type:direct.type,side:direct.side,goalFor:attacking,
+        }):{outcome:'goal'};
+        if(decision.outcome==='goal-kick'){
+          this._stop('goal-kick',decision.awardedTo,
+            {x:clamp(x,-5,5),z:sign*(H-5)},
+            'No direct goal from '+direct.type+': goal kick');
+        }else if(decision.outcome==='corner'){
+          this._stop('corner',decision.awardedTo,
+            {x:x<0?-W+.7:W-.7,z:sign*(H-.5)},
+            'Direct own-goal from '+direct.type+': corner kick');
+        }else{
+          this.state.score[attacking]++;
+          this._stop('kickoff',other(attacking),{x:0,z:0},'GOAL for '+attacking);
+          this._event('goal','GOAL for '+attacking,{scoringTeam:attacking});
+        }
       }else{
         const touched=this._actor(ball.lastTouched)?.team;
         const defending=other(attacking);
