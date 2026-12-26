@@ -4,6 +4,7 @@ import {
 } from './roster.js';
 import { formationBoard } from './formation-board.js';
 import { gamepadEdges, nextManagementMenu } from './management-gamepad.js';
+import { EDITOR_MODES, normalizeEditorMode, editableTeamSides, isEditableTeam } from './team-editor-mode.js';
 import { PREVIEW_PHASES, describeTacticalPreview } from './tactical-preview.js';
 import { clubFacets, discoverClubs, describeClubCategory } from './club-discovery.js';
 import { resolveFormation, FORMATION_IDS, isFormation } from './formation-presets.js';
@@ -76,6 +77,7 @@ export function createSquadUI({ container, onApply, onClose }) {
   const pendingBench = { home: null, away: null };
   let activeSide = 'home';
   let activeMenu = 'lineup';
+  let editorMode = EDITOR_MODES.SINGLE;
   let previewPhase = 'attack';
   let padFrame = null;
   let lastPadButtons = [];
@@ -106,6 +108,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     pendingBench.away = null;
     activeSide = 'home';
     activeMenu = 'lineup';
+    editorMode = EDITOR_MODES.SINGLE;
     previewPhase = 'attack';
     clubQueries.home = '';
     clubQueries.away = '';
@@ -196,7 +199,10 @@ export function createSquadUI({ container, onApply, onClose }) {
     elements.validation.classList.toggle('hidden', problems.length === 0);
     elements.apply.disabled = problems.length > 0 || importing || applying;
     elements.apply.textContent = applying ? 'Menerapkan susunan…' : 'Gunakan susunan';
-    elements.summary.textContent = problems.length ? 'Lengkapi susunan sebelum melanjutkan.' : 'Dua tim siap. Masing-masing 1 kiper dan 4 pemain lapangan.';
+    elements.summary.textContent = problems.length ? 'Lengkapi susunan sebelum melanjutkan.'
+      : editorMode === EDITOR_MODES.SINGLE
+        ? '1 pemain vs CPU · masing-masing tim memiliki 5 atlet.'
+        : '2 editor terlihat · pertandingan masih 1 pemain vs CPU.';
     elements.export.disabled = !clubFor('home') || !clubFor('away') || importing || applying;
     elements.import.disabled = importing || applying;
     for (const side of ['home', 'away']) {
@@ -262,7 +268,9 @@ export function createSquadUI({ container, onApply, onClose }) {
       notify('info', 'Susunan awal disiapkan. Kamu dapat mengganti pemain pada tiap posisi.');
     }
     renderTeams();
-    teamElements.get(side)?.clubSelect.focus({ preventScroll: true });
+    if (side === 'away' && editorMode === EDITOR_MODES.SINGLE)
+      elements.opponentSelect?.focus({ preventScroll: true });
+    else teamElements.get(side)?.clubSelect.focus({ preventScroll: true });
   }
 
 
@@ -608,8 +616,9 @@ export function createSquadUI({ container, onApply, onClose }) {
               teamElements.get(activeSide)?.board?.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
             }
           } else if (action === 'left' || action === 'right') {
-            showSide(action === 'left' ? 'home' : 'away', false);
-            const side = action === 'left' ? 'home' : 'away';
+            const side = editorMode === EDITOR_MODES.SINGLE
+              ? 'home' : action === 'left' ? 'home' : 'away';
+            showSide(side, false);
             teamElements.get(side)?.board?.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
           } else if (action === 'up' || action === 'down') {
             const candidates = [...(teamElements.get(activeSide)?.board?.querySelectorAll('button:not(:disabled)') || []),
@@ -669,9 +678,9 @@ export function createSquadUI({ container, onApply, onClose }) {
 
     if (activeMenu === 'clubs') {
       panel.append(element('p', 'squad-context-note',
-        'Cari klub dan saring berdasarkan negara atau liga yang benar-benar tercantum pada data. Katalog yang belum memiliki informasi kompetisi tetap dapat dipilih lewat pencarian nama.'));
+        editorMode === EDITOR_MODES.SINGLE ? 'Atur klub pemain. Lawan CPU dipilih pada bilah di bawah, tanpa editor tim kedua.' : 'Pemain 1 dan Pemain 2 memilih klub secara mandiri. Katalog hanya memakai metadata yang benar-benar tersedia.'));
       const directories = element('div', 'squad-club-directories');
-      for (const side of ['home', 'away']) {
+      for (const side of editableTeamSides(editorMode)) {
         const section = element('section', 'squad-directory-team');
         section.dataset.side = side;
         const title = element('div', 'squad-directory-title');
@@ -770,9 +779,9 @@ export function createSquadUI({ container, onApply, onClose }) {
 
     if (activeMenu === 'formation') {
       panel.append(element('p', 'squad-context-note',
-        'Tiga formasi 5v5 yang dapat dimainkan. Perubahan posisi terlihat di lapangan dan memengaruhi susunan saat kickoff serta pergerakan tanpa bola. Setiap klub dapat memilih formasinya sendiri.'));
+        'Tiga formasi 5v5 yang dapat dimainkan. Hanya tim yang tampil sebagai editor dapat diatur; bentuk tim lawan CPU tetap disimpan terpisah.'));
       const choices = element('div', 'squad-formation-grid');
-      for (const side of ['home', 'away']) {
+      for (const side of editableTeamSides(editorMode)) {
         const club = clubFor(side);
         const group = element('section', 'squad-formation-team');
         group.append(element('strong', '', (club?.name || SIDE_NAMES[side]).toUpperCase()));
@@ -817,7 +826,7 @@ export function createSquadUI({ container, onApply, onClose }) {
       const options = [['defensive', 'BERTAHAN'], ['balanced', 'SEIMBANG'], ['attacking', 'MENYERANG']];
       const attackLabels = { balanced: 'Seimbang', forward: 'Naik menyerang', hold: 'Tetap di belakang' };
       const defenseLabels = { balanced: 'Seimbang', press: 'Tekan bola', hold: 'Jaga posisi' };
-      for (const side of ['home', 'away']) {
+      for (const side of editableTeamSides(editorMode)) {
         const group = element('section', 'squad-tactic-team');
         group.append(element('strong', '', (clubFor(side)?.name || SIDE_NAMES[side]).toUpperCase()));
         const buttons = element('div', 'squad-tactic-options');
@@ -882,9 +891,9 @@ export function createSquadUI({ container, onApply, onClose }) {
 
     if (activeMenu === 'roles') {
       panel.append(element('p', 'squad-context-note',
-        'Tentukan kapten dan eksekutor sepak pojok serta tendangan ke dalam untuk masing-masing tim. Pilihan eksekutor digunakan saat bola mati terjadi dalam pertandingan.'));
+        'Tentukan kapten dan eksekutor bola mati untuk tim yang sedang diatur. Pilihan ini dipakai saat pertandingan berlangsung.'));
       const controls = element('div', 'squad-context-sides');
-      for (const side of ['home', 'away']) {
+      for (const side of editableTeamSides(editorMode)) {
         const club = clubFor(side);
         const group = element('section', 'squad-role-team');
         group.append(element('strong', '', (club?.name || SIDE_NAMES[side]).toUpperCase()));
@@ -941,7 +950,7 @@ export function createSquadUI({ container, onApply, onClose }) {
 
     if (activeMenu === 'players') {
       const controls = element('div', 'squad-context-sides');
-      for (const side of ['home', 'away']) {
+      for (const side of editableTeamSides(editorMode)) {
         const club = clubFor(side);
         const slot = selectedSlots[side] || 'ST';
         const playerId = selection[side + 'Lineup']?.[slot];
@@ -996,20 +1005,66 @@ export function createSquadUI({ container, onApply, onClose }) {
 
   // Both teams remain visible together. The quick navigation only identifies
   // which team's menus to operate on, never hides the other formation.
+
+  // Previewing a second HUMAN workspace never activates two-human gameplay.
+  // The match continues to run with a single human and an AI opponent.
+  function setEditorMode(nextMode) {
+    if (!opened) return;
+    editorMode = normalizeEditorMode(nextMode);
+    if (editorMode === EDITOR_MODES.SINGLE) {
+      activeSide = 'home';
+      selectedSlots.away = null;
+      pendingBench.away = null;
+    }
+    container.dataset.editorMode = editorMode;
+    elements.columns.dataset.editorMode = editorMode;
+    for (const [mode, action] of elements.editorModeButtons) {
+      action.setAttribute('aria-pressed', String(mode === editorMode));
+    }
+    elements.opponentBar.hidden = editorMode !== EDITOR_MODES.SINGLE;
+    elements.sideShortcut.hidden = editorMode === EDITOR_MODES.SINGLE;
+    elements.previewWarning.hidden = editorMode === EDITOR_MODES.SINGLE;
+    renderTeams();
+  }
+
+  function renderOpponentSelector() {
+    if (!elements.opponentSelect) return;
+    const picker = elements.opponentSelect;
+    const currentHome = selection?.homeClubId;
+    const options = (catalog?.clubs || [])
+      .filter(club => club.id !== currentHome)
+      .map(club => {
+        const option = element('option', '', club.name);
+        option.value = club.id;
+        return option;
+      });
+    picker.replaceChildren(...options);
+    picker.value = selection?.awayClubId || '';
+    picker.disabled = importing || applying || !options.length;
+    const club = clubFor('away');
+    elements.opponentName.textContent = club
+      ? club.name + ' · dikendalikan komputer'
+      : 'Pilih tim lawan CPU';
+  }
+
   function showSide(side, focus = false) {
-    if (!teamElements.has(side)) return;
+    if (!teamElements.has(side) || !isEditableTeam(side, editorMode)) return;
     activeSide = side;
     for (const key of ['home', 'away']) {
       const card = teamElements.get(key);
-      card.card.hidden = false;
-      card.card.classList.toggle('squad-focused-team', key === side);
+      const visible = isEditableTeam(key, editorMode);
+      card.card.hidden = !visible;
+      card.card.setAttribute('aria-hidden', String(!visible));
+      card.card.classList.toggle('squad-focused-team', visible && key === side);
       const shortcut = elements.teamTabs?.get(key);
       if (shortcut) {
+        shortcut.hidden = !visible;
         const club = clubFor(key);
-        shortcut.textContent = (key === 'home' ? 'TIM KAMU' : 'LAWAN')
+        shortcut.textContent = (editorMode === EDITOR_MODES.SINGLE
+          ? 'TIM KAMU' : key === 'home' ? 'PEMAIN 1' : 'PEMAIN 2')
           + (club ? ' · ' + (club.shortName || club.name) : '');
-        shortcut.setAttribute('aria-pressed', String(key === side));
-        shortcut.tabIndex = 0;
+        shortcut.setAttribute('aria-pressed', String(visible && key === side));
+        shortcut.tabIndex = visible ? 0 : -1;
       }
     }
     if (focus) {
@@ -1021,8 +1076,11 @@ export function createSquadUI({ container, onApply, onClose }) {
   }
 
   function renderTeams() {
+    // Both match teams retain their own validated state, even while only
+    // the human-controlled editor is visible in Single Player.
     for (const side of ['home', 'away']) renderTeam(side);
-    showSide(activeSide);
+    renderOpponentSelector();
+    showSide(isEditableTeam(activeSide, editorMode) ? activeSide : 'home');
     updateValidation();
   }
 
@@ -1196,7 +1254,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     const label = element('span', 'squad-nav-label', 'SQUAD');
     const tabs = element('div', 'squad-team-tabs');
     tabs.setAttribute('role', 'group');
-    tabs.setAttribute('aria-label', 'Navigasi kedua tim - keduanya tetap ditampilkan');
+    tabs.setAttribute('aria-label', 'Navigasi editor untuk pemain manusia yang dipilih');
     const teamTabs = new Map();
     for (const side of ['home', 'away']) {
       const tab = button(side === 'home' ? 'TIM KAMU' : 'LAWAN', 'squad-team-tab', () => showSide(side, true));
@@ -1208,11 +1266,12 @@ export function createSquadUI({ container, onApply, onClose }) {
       teamTabs.set(side, tab);
     }
     tabs.addEventListener('keydown', event => {
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      if (editorMode !== EDITOR_MODES.LOCAL_PREVIEW
+        || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
       event.preventDefault();
       showSide(activeSide === 'home' ? 'away' : 'home', true);
     });
-    nav.append(label, tabs, element('span', 'squad-nav-format', 'DUA TIM · 5V5  /  FORMATION 1–2–1'));
+    nav.append(label, tabs, element('span', 'squad-nav-format', '5V5 · 1 PEMAIN VS CPU'));
     const modeBar = element('nav', 'squad-mode-bar');
     modeBar.setAttribute('aria-label', 'Menu pengaturan tim');
     const modeButtons = new Map();
@@ -1258,6 +1317,39 @@ export function createSquadUI({ container, onApply, onClose }) {
     menuContext.id = 'squad-menu-context';
     menuContext.setAttribute('aria-label', 'Pengaturan tim yang dipilih');
     scroll.append(message, menuContext);
+    const editorModeToolbar = element('section', 'squad-editor-mode-toolbar');
+    editorModeToolbar.setAttribute('aria-label', 'Jumlah editor tim pada layar');
+    const editorModeTitle = element('strong', 'squad-editor-mode-title', 'PENGATURAN PEMAIN');
+    const editorModeButtons = new Map();
+    const editorModeChoices = element('div', 'squad-editor-mode-choices');
+    for (const [mode, text] of [
+      [EDITOR_MODES.SINGLE, '1 PEMAIN'],
+      [EDITOR_MODES.LOCAL_PREVIEW, '2 PEMAIN · PRATINJAU'],
+    ]) {
+      const action = button(text, 'squad-editor-mode-option', () => setEditorMode(mode));
+      action.dataset.editorMode = mode;
+      action.setAttribute('aria-pressed', String(mode === editorMode));
+      editorModeChoices.append(action);
+      editorModeButtons.set(mode, action);
+    }
+    const previewWarning = element('p', 'squad-editor-preview-warning',
+      'Pratinjau dua pengaturan tim. Ini BELUM multiplayer playable: pertandingan tetap 1 pemain melawan CPU.');
+    previewWarning.hidden = editorMode === EDITOR_MODES.SINGLE;
+    editorModeToolbar.append(editorModeTitle, editorModeChoices, previewWarning);
+    scroll.append(editorModeToolbar);
+
+    const opponentBar = element('section', 'squad-solo-opponent');
+    opponentBar.setAttribute('aria-label', 'Pilih lawan CPU tanpa editor tim kedua');
+    const opponentCopy = element('div', 'squad-opponent-copy');
+    opponentCopy.append(element('strong', '', 'LAWAN CPU'));
+    const opponentName = element('span', 'squad-opponent-name');
+    opponentCopy.append(opponentName);
+    const opponentSelect = element('select', 'squad-opponent-select');
+    opponentSelect.setAttribute('aria-label', 'Pilih klub yang dikendalikan komputer');
+    opponentSelect.addEventListener('change', event => changeClub('away', event.target.value));
+    opponentBar.append(opponentCopy, opponentSelect);
+    opponentBar.hidden = editorMode !== EDITOR_MODES.SINGLE;
+    scroll.append(opponentBar);
     const phaseToolbar = element('section', 'squad-phase-toolbar');
     phaseToolbar.setAttribute('aria-label', 'Pratinjau instruksi taktik kedua tim');
     phaseToolbar.append(element('strong', 'squad-phase-label', 'FASE TAKTIK · 5V5'));
@@ -1276,6 +1368,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     phaseToolbar.append(phaseControls, phaseNote);
     scroll.append(phaseToolbar);
     const columns = element('div', 'squad-columns');
+    columns.dataset.editorMode = editorMode;
     for (const side of ['home', 'away']) {
       const card = element('section', `squad-team squad-team-${side}`);
       card.id = 'squad-team-panel-' + side;
@@ -1345,6 +1438,8 @@ export function createSquadUI({ container, onApply, onClose }) {
     const summary = element('p', 'squad-footer-summary');
     const shortcuts = element('div', 'squad-controller-help');
     const padHint = element('strong', 'squad-pad-status', 'KEYBOARD / MOUSE');
+    const sideShortcut = element('span', '', 'Q / E · GANTI TIM');
+    sideShortcut.hidden = editorMode === EDITOR_MODES.SINGLE;
     const padShortcuts = element('span', 'squad-pad-shortcuts');
     padShortcuts.append(
       element('span', '', 'L1 / R1 · MENU'),
@@ -1353,7 +1448,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     shortcuts.append(
       padHint,
       padShortcuts,
-      element('span', '', 'Q / E · GANTI TIM'),
+      sideShortcut,
       element('span', '', '1–7 · MENU'),
       element('span', '', 'PANAH · NAVIGASI'),
       element('span', '', 'V · FASE TAKTIK'),
@@ -1365,6 +1460,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     actions.append(cancel, apply);
     footer.append(shortcuts, summary, actions);
     container.replaceChildren(header, mobilePanes, scroll, footer);
+    container.dataset.editorMode = editorMode;
     container.onkeydown = event => {
       if (!opened || event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.target?.closest?.('input,select,textarea,[contenteditable="true"]')) return;
@@ -1379,8 +1475,10 @@ export function createSquadUI({ container, onApply, onClose }) {
         if (activeMenu !== 'lineup') setMenu('lineup');
         else requestClose();
       } else if (key === 'q' || key === 'e') {
-        event.preventDefault(); event.stopPropagation();
-        showSide(key === 'q' ? 'home' : 'away', false);
+        if (editorMode === EDITOR_MODES.LOCAL_PREVIEW) {
+          event.preventDefault(); event.stopPropagation();
+          showSide(key === 'q' ? 'home' : 'away', false);
+        }
       } else if (/^[1-7]$/.test(key)) {
         event.preventDefault(); event.stopPropagation();
         setMenu(MENU_ITEMS[Number(key) - 1][0]);
@@ -1397,16 +1495,17 @@ export function createSquadUI({ container, onApply, onClose }) {
         event.stopPropagation();
       }
     };
-    elements = { message, validation: validationBox, apply, summary, export: exportButton, import: importButton, remote: source, remoteTitle: sourceTitle, remoteMessage: sourceMessage, refresh, teamTabs, modeButtons, menuContext, utilities, padHint, padShortcuts, phaseButtons, phaseNote };
+    elements = { message, validation: validationBox, apply, summary, export: exportButton, import: importButton, remote: source, remoteTitle: sourceTitle, remoteMessage: sourceMessage, refresh, teamTabs, modeButtons, menuContext, utilities, padHint, padShortcuts, phaseButtons, phaseNote, columns, editorModeButtons, previewWarning, opponentBar, opponentName, opponentSelect, sideShortcut };
     renderTeams();
     updatePhasePreview();
     updateRemote();
   }
 
   return {
-    open({ catalog: initialCatalog, selection: initialSelection } = {}) {
+    open({ catalog: initialCatalog, selection: initialSelection, editorMode: initialEditorMode = EDITOR_MODES.SINGLE } = {}) {
       close();
       opened = true;
+      editorMode = normalizeEditorMode(initialEditorMode);
       catalog = copy(initialCatalog?.clubs?.length ? initialCatalog : createDemoCatalog());
       repairSelection(copy(initialSelection || {}));
       remote = { state: 'loading', message: 'Skuad yang sedang kamu susun tetap tersedia.' };
