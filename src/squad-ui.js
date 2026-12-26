@@ -3,6 +3,7 @@ import {
   createDefaultLineup, validateLineup, createMatchSetup,
 } from './roster.js';
 import { formationBoard } from './formation-board.js';
+import { resolveFormation, FORMATION_IDS, isFormation } from './formation-presets.js';
 import { eligibleForPosition, lineupChoices, editLineupPosition } from './formation-lineup.js';
 
 const MAX_IMPORT_BYTES = 1024 * 1024;
@@ -128,6 +129,7 @@ export function createSquadUI({ container, onApply, onClose }) {
         next[side + 'CaptainId'] = null;
       if (!['balanced', 'defensive', 'attacking'].includes(next[side + 'Style']))
         next[side + 'Style'] = 'balanced';
+      if (!isFormation(next[side + 'Formation'])) next[side + 'Formation'] = 'diamond';
     }
     selection = next;
     return repaired;
@@ -183,6 +185,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     const oldLineup = selection[`${side}Lineup`];
     const oldCaptain = selection[side + 'CaptainId'] || null;
     const oldStyle = selection[side + 'Style'] || 'balanced';
+    const oldFormation = selection[side + 'Formation'] || 'diamond';
     if (selection[`${other}ClubId`] === id && oldId !== id) {
       selection[`${side}ClubId`] = id;
       selection[`${side}Lineup`] = { ...selection[`${other}Lineup`] };
@@ -192,12 +195,15 @@ export function createSquadUI({ container, onApply, onClose }) {
       selection[other + 'CaptainId'] = oldCaptain;
       selection[side + 'Style'] = selection[other + 'Style'] || 'balanced';
       selection[other + 'Style'] = oldStyle;
+      selection[side + 'Formation'] = selection[other + 'Formation'] || 'diamond';
+      selection[other + 'Formation'] = oldFormation;
       notify('info', 'Kedua tim bertukar sisi. Tim kamu bermain dengan warna biru.');
     } else {
       selection[`${side}ClubId`] = id;
       selection[`${side}Lineup`] = { ...createDefaultLineup(clubFor(side)) };
       selection[side + 'CaptainId'] = null;
       selection[side + 'Style'] = 'balanced';
+      selection[side + 'Formation'] = 'diamond';
       notify('info', 'Susunan awal disiapkan. Kamu dapat mengganti pemain pada tiap posisi.');
     }
     renderTeams();
@@ -361,7 +367,9 @@ export function createSquadUI({ container, onApply, onClose }) {
     const fieldLines = element('div', 'squad-pitch-lines');
     fieldLines.setAttribute('aria-hidden', 'true');
     pitch.append(fieldLines);
-    for (const spot of formationBoard(club, selection[`${side}Lineup`])) {
+    const preset = resolveFormation(selection[side + 'Formation']);
+    pitch.dataset.formation = preset.id;
+    for (const spot of formationBoard(club, selection[`${side}Lineup`], preset.id)) {
       const activate = () => selectPosition(side, spot.slot);
       const marker = button('', 'squad-pitch-player', activate);
       // Native mousedown focus can scroll a nested modal between down and up.
@@ -377,13 +385,13 @@ export function createSquadUI({ container, onApply, onClose }) {
       marker.style.setProperty('--pitch-x', `${spot.x}%`);
       marker.style.setProperty('--pitch-y', `${spot.y}%`);
       marker.dataset.slot = spot.slot;
-      marker.setAttribute('aria-label', `${spot.slot}: ${spot.name}, nomor ${spot.number}, OVR ${spot.overall}. Pilih untuk mengganti.`);
+      marker.setAttribute('aria-label', `${spot.role} (${spot.slot}): ${spot.name}, nomor ${spot.number}, OVR ${spot.overall}. Pilih untuk mengganti.`);
       marker.title = `Ganti ${spot.slot} · ${spot.name}`;
       const avatar = element('span', 'squad-pitch-avatar');
       avatar.setAttribute('aria-hidden', 'true');
       avatar.append(element('span', 'squad-avatar-head'), element('span', 'squad-avatar-kit'));
       const shirt = element('span', 'squad-pitch-shirt', spot.number);
-      const code = element('span', 'squad-pitch-position', spot.slot);
+      const code = element('span', 'squad-pitch-position', spot.role);
       const name = element('span', 'squad-pitch-name', spot.name);
       const overall = element('span', 'squad-pitch-overall', `OVR ${spot.overall}`);
       marker.append(avatar, shirt, code, name, overall);
@@ -397,7 +405,7 @@ export function createSquadUI({ container, onApply, onClose }) {
       : 'Pilih pemain di lapangan untuk melihat pergantian dan perbandingan.');
     card.boardHint = note;
     const heading = element('div', 'squad-board-heading');
-    heading.append(element('strong', '', 'FORMATION 1–2–1'), element('span', '', '5V5 · GK + 4 PEMAIN'));
+    heading.append(element('strong', '', 'FORMASI ' + preset.name), element('span', '', '5V5 · ' + preset.subtitle));
     board.append(heading, pitch, note);
   }
 
@@ -540,14 +548,43 @@ export function createSquadUI({ container, onApply, onClose }) {
 
     if (activeMenu === 'formation') {
       panel.append(element('p', 'squad-context-note',
-        'Formasi mesin pertandingan saat ini: 1–2–1 + kiper (5v5). Posisi GK, CB, LM, RM, ST dapat diisi dan ditukar dari lapangan. Variasi 11v11 belum didukung.'));
-      const controls = element('div', 'squad-context-actions');
+        'Tiga formasi 5v5 yang dapat dimainkan. Perubahan posisi terlihat di lapangan dan memengaruhi susunan saat kickoff serta pergerakan tanpa bola. Setiap klub dapat memilih formasinya sendiri.'));
+      const choices = element('div', 'squad-formation-grid');
       for (const side of ['home', 'away']) {
         const club = clubFor(side);
-        controls.append(button('RESET SUSUNAN · ' + (club?.shortName || SIDE_NAMES[side]), 'squad-context-action',
-          () => resetTeamLineup(side)));
+        const group = element('section', 'squad-formation-team');
+        group.append(element('strong', '', (club?.name || SIDE_NAMES[side]).toUpperCase()));
+        const options = element('div', 'squad-formation-options');
+        for (const id of FORMATION_IDS) {
+          const shape = resolveFormation(id);
+          const pick = button('', 'squad-formation-preset', () => {
+            if (!opened || importing || applying) return;
+            selection[side + 'Formation'] = id;
+            renderBoard(side, clubFor(side));
+            renderMenu();
+            notify('info', (club?.name || SIDE_NAMES[side]) + ': formasi ' + shape.name + ' diterapkan.');
+          });
+          pick.dataset.side = side;
+          pick.dataset.formation = id;
+          pick.setAttribute('aria-pressed', String((selection[side + 'Formation'] || 'diamond') === id));
+          const miniature = element('span', 'squad-mini-pitch');
+          miniature.setAttribute('aria-hidden', 'true');
+          for (const spot of shape.spots.filter(spot => spot.slot !== 'GK')) {
+            const dot = element('span', 'squad-mini-dot');
+            dot.style.left = spot.x + '%';
+            dot.style.top = spot.y + '%';
+            miniature.append(dot);
+          }
+          pick.append(miniature, element('strong', '', shape.name),
+            element('span', '', shape.subtitle));
+          options.append(pick);
+        }
+        group.append(options,
+          button('RESET STARTING FIVE', 'squad-context-action', () => resetTeamLineup(side)));
+        choices.append(group);
       }
-      panel.append(controls);
+      panel.append(choices, element('p', 'squad-context-note',
+        'Formasi 11v11 seperti 4-2-2-2 akan tersedia setelah mesin pertandingan 11v11 siap.')); 
       return;
     }
 
