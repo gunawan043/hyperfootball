@@ -1,3 +1,25 @@
+# Local Multiplayer — integration addendum (2026-12-26)
+
+Integrated [PR #24](https://github.com/gunawan043/hyperfootball/pull/24), merge commit `893bfe31`, on top of the previously integrated GAME-02 AI. **This addendum supersedes only the historical merge-status assertions below**, not the older AI implementation notes.
+
+### End-to-end behavior
+
+- One-player matches remain CPU-versus-human, with keyboard/mouse as before. A new explicitly selected *2 PEMAIN · MULTIPLAYER LOKAL* match mode accepts **two human inputs in the same match**.
+- P1 (Home) has WASD movement; J pass, K/Space shot, Q switch, F tackle, E close-control, left Shift sprint. P2 (Away) has arrow movement; U pass, I shot, O switch, P tackle, L close-control, right Shift sprint.
+- Each human selects only their own outfield athlete, and the off-ball tactical AI is prohibited from moving either selected athlete. The remaining 4 athletes per side are subject to the existing AI/keeper logic.
+- Separate player input edges and shot charge prevent a pass/switch/shot by one human from activating the other. Existing 5v5 rules (without full 11v11 offside/foul simulation) remain.
+- Recording/replay retains the local match identity plus both selected athlete IDs in snapshots. The follow-up PR interpolates both shot meters in playback without breaking legacy solo clips.
+- Two editor views are visible in local match setup, but one editor remains in solo. Starting players stay only on pitch markers; the adjacent right-hand panel contains substitutes only.
+
+### Evidence and known limitations
+
+- CI: 293 of 293 tests and production build passed on PR #24 head `341e8889`: [run 51962381373](https://github.com/gunawan043/hyperfootball/actions/runs/51962381373).
+- Chromium/WebGL smoke passed, including real P2 keyboard switch, pause, reset, and training isolation: [run 51962381391](https://github.com/gunawan043/hyperfootball/actions/runs/51962381391).
+- **Not yet supported:** online/networked multiplayer, two physical gameplay controllers, PS5 deployment, guaranteed hardware NKRO keyboard compatibility, or measured real GPU FPS.
+- Further QA: visual comparison on actual monitor and low-performance GPU, two people playing simultaneously on a physical keyboard (ghosting), ergonomic controls, two-gamepad matchmaking, goalkeeper distribution and opponent-controlled keeper interactions.
+
+---
+
 # Team 02 — Gameplay & AI — GAME-02 integration handoff
 
 Date: 2026-12-26
