@@ -1169,3 +1169,67 @@
   .squad-formation-preset { justify-content:center; }
   .squad-mini-pitch { height:40px; }
 }
+
+
+/* B0.4 — real source metadata club discovery. Unknown remains unknown. */
+.squad-club-filters {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;
+  gap:5px; margin:1px 0 3px;
+}
+.squad-country-filter,
+.squad-league-filter {
+  width:100%; min-width:0; height:31px; border:1px solid #7b9a91a8;
+  color:#edf8f3; background:#192c30; border-radius:2px;
+  font:inherit; font-size:.68rem; padding:4px 6px;
+  cursor:pointer;
+}
+.squad-country-filter:disabled,.squad-league-filter:disabled {
+  color:#819892; border-color:#45645d70; cursor:default; opacity:.8;
+}
+.squad-filter-reset {
+  min-width:0; padding:5px 6px;
+  background:#25382e; border:1px solid #89a88b7c; border-radius:2px;
+  color:#d3e9ce; font-size:.56rem; font-weight:800; cursor:pointer;
+}
+.squad-filter-reset:disabled { opacity:.42; cursor:default; }
+.squad-club-result-count { margin:1px 0 6px; font-size:.6rem; color:#a5cbb4; }
+.squad-directory-team .squad-club-choice { min-height:56px; }
+.squad-directory-team .squad-directory-club { gap:1px; }
+.squad-directory-team .squad-club-choice .squad-directory-club > span:nth-child(2) {
+  color:#c6dfc5; font-size:.57rem; line-height:1.16;
+}
+.squad-directory-team .squad-club-choice .squad-directory-club > span.squad-directory-source {
+  color:#90aba7; font-size:.51rem; line-height:1.16;
+}
+.squad-mobile-panes { display:none; }
+@media (max-width:1040px) {
+  .squad-club-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .squad-filter-reset { grid-column:1 / -1; width:max-content; min-height:28px; }
+}
+@media (max-width:700px) {
+  .squad-mobile-panes {
+    display:flex; position:sticky; top:-1px; z-index:5;
+    align-items:center; flex-wrap:wrap; gap:5px;
+    padding:6px 7px; margin:1px 0 6px;
+    background:linear-gradient(100deg,#172b2c,#0c2025);
+    border:1px solid #769c7c7d; border-radius:2px;
+    box-shadow:0 3px 8px #0007;
+  }
+  .squad-mobile-pane {
+    flex:1 1 95px; min-height:34px; padding:6px 5px; border:1px solid #8da8a67d;
+    background:#22353a; color:#c8d6d0; border-radius:2px; white-space:nowrap;
+    font:inherit; font-size:.67rem; font-weight:800; letter-spacing:.03em;
+    cursor:pointer;
+  }
+  .squad-mobile-pane[aria-pressed="true"] {
+    color:#162a23; background:#d1ee91; border-color:#eaffc0;
+  }
+  .squad-mobile-pane-hint { flex:1 0 100%; text-align:center; font-size:.54rem; color:#8ebbac; }
+  .squad-columns { scroll-behavior:auto; }
+  .squad-club-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .squad-directory-team .squad-club-directory { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:365px) {
+  .squad-directory-team .squad-club-directory { grid-template-columns:1fr; }
+  .squad-country-filter,.squad-league-filter { font-size:.6rem; }
+}
