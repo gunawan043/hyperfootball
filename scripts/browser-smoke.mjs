@@ -92,22 +92,15 @@ try {
     'Assignments must have only captain and two available set-piece choices');
   await page.locator('.fc-tab[data-tab="squad"]').click();
   const firstField = page.locator('.fc-player[data-side="home"][data-slot="ST"]');
-  const pointerDiag = await firstField.evaluate(node => {
-    const r = node.getBoundingClientRect();
-    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return {
-      rect: { x:r.x, y:r.y, width:r.width, height:r.height },
-      target: hit?.className || hit?.tagName,
-      nodePointer:getComputedStyle(node).pointerEvents,
-      fieldPointer:getComputedStyle(node.parentElement).pointerEvents,
-      mainScroll:document.querySelector('.fc-main')?.scrollTop,
-    };
-  });
-  console.log('FC-PITCH-POINTER-DIAGNOSTIC', JSON.stringify(pointerDiag));
-  await firstField.click({ timeout: 4500 });
+  const pressPitchAt = async locator => {
+    const bounds = await locator.boundingBox();
+    check(Boolean(bounds), 'Pitch marker is not measurable');
+    await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  };
+  await pressPitchAt(firstField);
   check(await firstField.getAttribute('aria-pressed') === 'true',
     'Pitch starter selection did not work');
-  await firstField.click();
+  await pressPitchAt(firstField);
   await page.locator('.fc-footer-actions .fc-secondary').first().click();
   check(await page.locator('.squad-team-home').isVisible(),
     'Optional advanced editor must remain accessible without cluttering the default UI');
