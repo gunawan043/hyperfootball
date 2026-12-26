@@ -9,6 +9,8 @@ const browser = await chromium.launch({
     '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-sandbox'],
 });
 const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1 });
+// Software WebGL in CI should validate behavior, not benchmark full grass detail.
+await page.addInitScript(() => localStorage.setItem('hyperfootball.preferences.v1', JSON.stringify({ quality: 'low' })));
 const pageErrors = [];
 page.on('pageerror', error => pageErrors.push(error.message));
 const check = (value, message) => { if (!value) throw new Error(message); };
