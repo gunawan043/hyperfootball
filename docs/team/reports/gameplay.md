@@ -14,7 +14,9 @@ Canonical baseline: `main` at `6f9b52ad1f5072a6470305296953459c9e56dfc0`. This G
 
 ## Verification / evidence
 - Prior standalone module branch `team/gameplay-ai`: GitHub Actions successful at commit `aabf25b93d10fbe91004b9b51b49168491297b71`. That is a *separate* simplified module.
-- Full canonical tests and production build are executed via integration-branch workflow (see GitHub Actions for outcome). Do not describe tests as passing until the integrated run completes successfully.
+- **Integrated GitHub Actions passed**: run [51930055447](https://github.com/gunawan043/hyperfootball/actions/runs/51930055447) on source commit `46d5dc5169188c00f4f8dafb21e8479983ec9f7c`: `npm ci` succeeded, **230/230 tests passed**, and `npm run build` completed successfully (production Vite build). Existing bundle-size warning remains.
+- Initial integrated runs failed first on a real manual passing regression (`h3` received instead of intended `h2`), then on a missing `chooseSupportPosition` helper while recovering the legacy kickoff baseline. Both were corrected before the passing run. These failures are not represented as passing.
+- The integration retains original during-flight GAME-01 receiving/keeper behavior, and protects early manual kickoff passing while enabling GAME-02 tactical planning in settled attacking/defending phases.
 - This session lacks the original `/workspace/scratch/ea2d22f7a153/fifa-gameplay` worktree, but the complete game baseline was recovered via the user's GitHub repository. The earlier original `AGENTS.md`, `docs/team/README.md` and `docs/team/02-gameplay-ai.md` are not present on GitHub.
 
 ## Known limitations / review points
@@ -24,6 +26,9 @@ Canonical baseline: `main` at `6f9b52ad1f5072a6470305296953459c9e56dfc0`. This G
 - The planner is stateless per tick; may produce nearby-target preference oscillation. Consider hysteresis and spacing telemetry once integration quality is measured.
 - The two-press cap applies to AI tactics; a manually controlled defender can additionally press independently.
 - This branch is separated from standalone branch because the standalone branch's CommonJS syntax/package.json do not match the canonical ESM/Vite game. Do not merge standalone package.json into the actual game.
+
+## Concurrent PM changes
+The PM simultaneously added `src/ai-support-position.js` and a manual-pass-lane safeguard on the current `main` branch (e.g. commit `bba82b2893ddab048e810d0743afc448c6697b87`). The integration branch copied the helper to retain compatibility with the baseline movement method, **not** to supersede PM's implementation. PM should compare both approaches carefully, port the unique defensive coordination and tactical planning, and resolve divergent `match-simulation.js` edits rather than blindly merging the draft PR. The native ESM branch is the review target, not the standalone CommonJS branch.
 
 ## PM integration checklist
 1. Review integration PR against canonical `main`. Ensure its base is the latest canonical game.
