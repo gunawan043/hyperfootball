@@ -1,0 +1,36 @@
+# Team 02 — Gameplay & AI — GAME-02 integration handoff
+
+Date: 2026-12-26
+Status: **Integrated implementation proposed for PM review; not merged or published.**
+Canonical baseline: `main` at `6f9b52ad1f5072a6470305296953459c9e56dfc0`. This GitHub main now contains the match simulation and the GAME-01 selector. Integration branch: `team/gameplay-ai-game02-integration`.
+
+## Work completed
+- Pure ESM `src/tactical-ai.js` with deterministic, immutable movement planning, attacking space searches (hold formation, forward, wide and short-pass support) scored against opposition proximity, ball-lane risk, teammate spacing, and player stamina/attributes.
+- Defensive pressure: up to two pressing participants, exactly one leading the ball challenge; second covers an outlet. Remaining defenders mark distinct pass lanes or hold the positional block.
+- `src/match-simulation.js` integration uses current tick snapshots, existing `_seek` and movement/physics; manual controlled players and keepers are left alone. Receiver chasing an actual released pass overrides support movement. Only designated lead may attempt AI tackles.
+- Existing GAME-01 `_chooseAiPass` and passing logic untouched.
+- `tests/tactical-integration.test.js` adds 13 targeted scenarios covering pure planning, defensive cohesion, stamina, duplicate marks, bounds, stoppages, GAME-01 pass selector, physical movement and 30/60 Hz determinism.
+- GitHub workflow `.github/workflows/game02-integrated.yml` runs `npm ci`, full `npm test` and app `npm run build` on the integration branch.
+
+## Verification / evidence
+- Prior standalone module branch `team/gameplay-ai`: GitHub Actions successful at commit `aabf25b93d10fbe91004b9b51b49168491297b71`. That is a *separate* simplified module.
+- Full canonical tests and production build are executed via integration-branch workflow (see GitHub Actions for outcome). Do not describe tests as passing until the integrated run completes successfully.
+- This session lacks the original `/workspace/scratch/ea2d22f7a153/fifa-gameplay` worktree, but the complete game baseline was recovered via the user's GitHub repository. The earlier original `AGENTS.md`, `docs/team/README.md` and `docs/team/02-gameplay-ai.md` are not present on GitHub.
+
+## Known limitations / review points
+- The five-a-side simulation has no offside/fouls; planner does not introduce them.
+- Tactical lane scoring is a *run-selection* approximation, not a duplicate or replacement for GAME-01's safer ballistic pass evaluation.
+- No full camera/animation quality evaluation in browser here. Regression tests are necessary but not a substitute for a human playtest.
+- The planner is stateless per tick; may produce nearby-target preference oscillation. Consider hysteresis and spacing telemetry once integration quality is measured.
+- The two-press cap applies to AI tactics; a manually controlled defender can additionally press independently.
+- This branch is separated from standalone branch because the standalone branch's CommonJS syntax/package.json do not match the canonical ESM/Vite game. Do not merge standalone package.json into the actual game.
+
+## PM integration checklist
+1. Review integration PR against canonical `main`. Ensure its base is the latest canonical game.
+2. Verify that GitHub Actions full tests and production build complete successfully. Inspect regression failures, if any.
+3. Playtest match situations: attack/defend transitions, collision spacing, goalkeeper distribution, pass acceptance and second-half / restart behavior.
+4. Run and review replay snapshots at 30/60 Hz and substitution/roster regression tests. All shared match state and public snapshots remain unchanged.
+5. Integrate to main and publish only from PM workstream. This team has not merged or released.
+
+## Proposed GAME-03
+Adaptive Match Tactics & Formation Transitions: context-dependent build-up/counter-press/rest-defense, offside-aware timed runs (after rule implementation), structured set-piece runs, and replay-stable tactical phase transitions with diagnostics.
