@@ -1157,9 +1157,9 @@ export function createSquadUI({ container, onApply, onClose }) {
       columns.append(card);
       teamElements.set(side, { card, clubSelect, crest, clubName, power, identity, board, slotList, reserves, ratingNote, source: sourceLabel, freshness, slots: new Map(), markers: new Map(), boardHint: null });
     }
-    // Mobile uses an explicit pane jump instead of requiring a hard-to-discover
-    // sideways gesture. The two team cards remain mounted simultaneously and
-    // each keeps its roster to the RIGHT of its formation pitch.
+    // Keep mobile pane controls OUTSIDE the scroll viewport so they are
+    // always reachable while the formation and bench scroll vertically.
+    // Both team cards remain mounted; each bench stays to the RIGHT.
     const mobilePanes = element('nav', 'squad-mobile-panes');
     mobilePanes.setAttribute('aria-label', 'Navigasi lapangan dan daftar pemain pada layar kecil');
     const pitchPane = button('◀ LAPANGAN', 'squad-mobile-pane', () => {
@@ -1184,7 +1184,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     syncMobilePane();
     const validationBox = element('div', 'squad-validation hidden');
     validationBox.setAttribute('aria-live', 'polite');
-    scroll.append(mobilePanes, columns, validationBox, utilities);
+    scroll.append(columns, validationBox, utilities);
 
     const footer = element('footer', 'squad-footer');
     const summary = element('p', 'squad-footer-summary');
@@ -1199,7 +1199,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     const apply = button('TERAPKAN SUSUNAN', 'squad-apply', applySelection);
     actions.append(cancel, apply);
     footer.append(shortcuts, summary, actions);
-    container.replaceChildren(header, scroll, footer);
+    container.replaceChildren(header, mobilePanes, scroll, footer);
     container.onkeydown = event => {
       if (!opened || event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.target?.closest?.('input,select,textarea,[contenteditable="true"]')) return;
