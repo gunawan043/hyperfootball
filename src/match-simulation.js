@@ -2,6 +2,7 @@ import { resetPlayerMotion, setMotionIntent, advancePlayerMotion, registerBallCo
 import { attribute } from './player-ratings.js';
 import { attachPlayerProfile, createPlayerProfile } from './player-profiles.js';
 import { chooseAiPass } from './ai-pass-selection.js';
+import { chooseSupportPosition } from './ai-support-position.js';
 import { planTeamTactics } from './tactical-ai.js';
 
 /**
