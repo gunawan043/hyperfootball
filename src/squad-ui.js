@@ -255,7 +255,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     const slot = selectedSlots[side];
     panel.setAttribute('aria-label', 'Pilihan pemain ' + SIDE_NAMES[side]);
     const heading = element('div', 'squad-candidates-heading');
-    heading.append(element('strong', '', slot ? 'GANTI PEMAIN · ' + slot : 'BANGKU CADANGAN'));
+    heading.append(element('strong', '', slot ? 'GANTI PEMAIN · ' + slot : 'SUSUNAN PEMAIN'));
     const guidance = element('p', 'squad-candidates-hint', slot
       ? 'Pilih pengganti untuk ' + slot + '. Kamu juga bisa menukar pemain inti.'
       : 'Pilih posisi di lapangan untuk mengganti atau menukar pemain.');
