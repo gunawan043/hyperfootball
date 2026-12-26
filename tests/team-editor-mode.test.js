@@ -11,18 +11,19 @@ test('single human is the default and edits only their own team', () => {
   }
 });
 
-test('explicit two-human editor layout is a preview, not a match player count', () => {
-  assert.equal(normalizeEditorMode(EDITOR_MODES.LOCAL_PREVIEW), EDITOR_MODES.LOCAL_PREVIEW);
-  assert.deepEqual(editableTeamSides(EDITOR_MODES.LOCAL_PREVIEW), ['home', 'away']);
-  assert.equal(isEditableTeam('away', EDITOR_MODES.LOCAL_PREVIEW), true);
-  assert.equal(isEditableTeam('home', EDITOR_MODES.LOCAL_PREVIEW), true);
-  assert.equal(isEditableTeam('opponent', EDITOR_MODES.LOCAL_PREVIEW), false);
+test('explicit local match allows both human teams to edit independently', () => {
+  assert.equal(normalizeEditorMode(EDITOR_MODES.LOCAL), EDITOR_MODES.LOCAL);
+  assert.deepEqual(editableTeamSides(EDITOR_MODES.LOCAL), ['home', 'away']);
+  assert.equal(isEditableTeam('away', EDITOR_MODES.LOCAL), true);
+  assert.equal(isEditableTeam('home', EDITOR_MODES.LOCAL), true);
+  assert.equal(isEditableTeam('opponent', EDITOR_MODES.LOCAL), false);
   assert.deepEqual(editableTeamSides('single'), ['home']);
+  assert.deepEqual(editableTeamSides('local-preview'), ['home']);
 });
 
 test('caller cannot mutate shared editor team scope', () => {
   assert.equal(Object.isFrozen(editableTeamSides(EDITOR_MODES.SINGLE)), true);
-  assert.equal(Object.isFrozen(editableTeamSides(EDITOR_MODES.LOCAL_PREVIEW)), true);
+  assert.equal(Object.isFrozen(editableTeamSides(EDITOR_MODES.LOCAL)), true);
   assert.throws(() => editableTeamSides('single').push('away'), TypeError);
   assert.deepEqual(editableTeamSides('single'), ['home']);
 });

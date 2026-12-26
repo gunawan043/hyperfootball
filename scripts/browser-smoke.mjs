@@ -101,17 +101,29 @@ try {
     timeout: 14000, fallbackSelector: '#squad-modal',
   }), 'Solo Team Management screenshot must be captured for layout review');
 
-  // Future local multiplayer layout: preview two independent team workspaces
-  // without advertising unsupported two-human gameplay.
-  await page.locator('.squad-editor-mode-option[data-editor-mode="local-preview"]').click();
+  // Local multiplayer is now an actual MATCH MODE, picked on the welcome
+  // screen before opening Team Management. The editor cannot quietly change
+  // the number of humans during a pending match.
+  await page.locator('.squad-close').click();
+  await page.waitForFunction(() => document.querySelector('#squad-modal')?.classList.contains('hidden'));
+  check(await page.locator('.human-mode-button[data-player-mode="single"]').getAttribute('aria-pressed') === 'true',
+    'Existing one-human match must stay the default');
+  await page.locator('.human-mode-button[data-player-mode="local"]').click();
+  check(await page.locator('.human-mode-button[data-player-mode="local"]').getAttribute('aria-pressed') === 'true',
+    'Explicit local multiplayer mode must be selected');
+  check(await page.locator('#local-controls-note').isVisible()
+    && await page.locator('#away-mode-label').innerText() === 'PEMAIN 2',
+    'Welcome must show the two-player keyboard contract and second human team');
+  await page.locator('#squad-button').click();
+  await page.waitForFunction(() => !document.querySelector('#squad-modal')?.classList.contains('hidden'));
+  check(await page.locator('#squad-content').getAttribute('data-editor-mode') === 'local',
+    'Playable multiplayer must directly select the two-team editor layout');
   check(await home.isVisible() && await away.isVisible()
-    && await page.locator('.squad-editor-preview-warning').isVisible(),
-    'Explicit two-player preview must show two editors plus a gameplay warning');
+    && await page.locator('.squad-editor-mode-title').innerText() === '2 PEMAIN · MULTIPLAYER LOKAL',
+    'Two local humans must have independent, simultaneously visible team editors');
   check(await page.locator('.squad-solo-opponent').isHidden()
     && await page.locator('#squad-team-tab-away').isVisible(),
-    'Two-editor preview must hide the solo CPU chooser and expose player 2');
-  check((await page.locator('.squad-editor-preview-warning').innerText()).includes('BELUM multiplayer'),
-    'Two-player preview must not pretend multiplayer gameplay is released');
+    'Two-human mode must hide the CPU-only opponent selector');
   for (const team of [home, away]) {
     const gk = await team.locator('.squad-pitch-player[data-slot="GK"]').boundingBox();
     const frame = await page.locator('.squad-editor-viewport').boundingBox();
@@ -527,6 +539,12 @@ try {
   check(await page.locator('#welcome').evaluate(element => element.classList.contains('hidden')), 'Start did not hide the menu');
   const clockStart = await page.locator('#match-clock').innerText();
   await page.waitForFunction(previous => document.querySelector('#match-clock')?.textContent !== previous, clockStart, { timeout: 25000 });
+  check(await page.locator('#player-two-card').isVisible()
+    && await page.locator('#player-two-name').innerText() !== '',
+    'Actual match should show Player 2 selected away footballer');
+  check(await page.locator('#local-controls-help').isVisible()
+    && await page.locator('#solo-controls-help').isHidden(),
+    'Local match must display both keyboard bindings instead of the solo legend');
   await screenshot('02-match.png');
   // Verify actual game input events do not crash the render loop.
   await page.locator('#game').focus();
@@ -535,7 +553,18 @@ try {
   await page.keyboard.up('w');
   await page.keyboard.press('j');
   await page.keyboard.press('q');
-  await page.waitForTimeout(700);
+  const awayNameBefore = await page.locator('#player-two-name').innerText();
+  await page.keyboard.press('o'); // Player Two: select another AWAY outfielder
+  await page.waitForFunction(previous => document.querySelector('#player-two-name')?.textContent !== previous,
+    awayNameBefore, { timeout: 8000 });
+  check(await page.locator('#player-two-name').innerText() !== awayNameBefore,
+    'Player Two switch input should select a different opponent-team athlete');
+  await page.keyboard.down('ArrowRight'); // Player Two: separate movement
+  await page.keyboard.down('ShiftRight');
+  await page.waitForTimeout(350);
+  await page.keyboard.up('ArrowRight');
+  await page.keyboard.up('ShiftRight');
+  await page.waitForTimeout(350);
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.querySelector('#pause-modal')?.classList.contains('hidden'), null, { timeout: 5000 });
   await screenshot('03-pause.png');
@@ -555,6 +584,8 @@ try {
   await page.locator('#home-button').click();
   await page.waitForFunction(() => !document.querySelector('#welcome')?.classList.contains('hidden'));
   await page.locator('.mode-button[data-mode="training"]').click();
+  check(await page.locator('#player-mode-selector').isHidden(),
+    'Two-player selector must not affect training controls');
   await page.locator('#start-button').click();
   await page.waitForFunction(() => document.body.classList.contains('is-playing')
     && !document.body.classList.contains('is-match'), null, { timeout: 10000 });
@@ -564,7 +595,7 @@ try {
   await writeFile(new URL('result.json', out), JSON.stringify({
     passed: true, webgl, matchClockStart: clockStart, pageErrors, userAgent: await page.evaluate(() => navigator.userAgent),
   }, null, 2));
-  console.log('PHASE-1 BROWSER SMOKE PASSED: WebGL2, match, input, pause, reset and training');
+  console.log('PHASE-1 BROWSER SMOKE PASSED: WebGL2, two-human match, input isolation, pause, reset and training');
 } catch (error) {
   failed = true;
   await writeFile(new URL('failure.txt', out), error.stack ?? String(error));

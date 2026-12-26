@@ -12,10 +12,10 @@ const EPSILON = 1e-8;
  * No browser, renderer, clock, or persistence is required by this controller.
  */
 export class TrainingSession {
-  constructor({ mode = 'training', difficulty = 'balanced', scenario = 'combination', matchDuration = 180, autoReplay = true, matchSetup = null } = {}) {
+  constructor({ mode = 'training', difficulty = 'balanced', scenario = 'combination', matchDuration = 180, autoReplay = true, matchSetup = null, localMultiplayer = false } = {}) {
     this.mode = mode === 'match' ? 'match' : 'training';
     this.simulation = this.mode === 'match'
-      ? new MatchSimulation({ difficulty, duration: matchDuration, matchSetup })
+      ? new MatchSimulation({ difficulty, duration: matchDuration, matchSetup, localMultiplayer })
       : new FootballSimulation({ difficulty, scenario });
     this.buffer = new ReplayBuffer({ seconds: 7, sampleRate: 30 });
     this.playback = null;
