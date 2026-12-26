@@ -620,3 +620,98 @@
   .squad-pitch-player, .squad-team-away .squad-pitch-player { width: 69px; }
   .squad-team-tab { font-size: .58rem; padding: 0 5px; }
 }
+
+
+/* B0.3 correction: BOTH teams visible, each with pitch LEFT and roster RIGHT.
+   The quick navigation highlights a team but never hides the opponent. */
+.modal.squad-modal { width: calc(100vw - 20px); height: calc(100dvh - 20px); max-height: calc(100dvh - 20px); }
+.squad-scroll { padding: 12px 17px 18px; }
+.squad-columns {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start; gap: 14px;
+}
+.squad-team {
+  min-width: 0; padding: 10px 11px 12px;
+  border: 1px solid #5b757675; border-radius: 4px;
+  background: linear-gradient(160deg, #101f26, #14252b);
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(190px, 1fr);
+  gap: 6px 9px;
+  grid-template-areas:
+    "teamheading teamheading"
+    "select select"
+    "identity identity"
+    "field bench"
+    "manual manual"
+    "rating rating"
+    "source source";
+}
+.squad-team.squad-focused-team { border-color: #83daa17a; }
+.squad-team-heading { margin: 0; }
+.squad-team-identity { text-align: left; }
+.squad-board, .squad-candidates { margin: 0; }
+.squad-board-heading { margin-bottom: 5px; }
+.squad-board-heading strong { font-size: .73rem; }
+.squad-board-heading span { font-size: .59rem; }
+.squad-pitch {
+  height: clamp(310px, 46dvh, 390px);
+}
+.squad-pitch-player,
+.squad-team-away .squad-pitch-player {
+  width: clamp(65px, 27%, 90px);
+  min-height: 81px; padding: 1px 2px 3px;
+}
+.squad-pitch-avatar { width: 39px; height: 39px; }
+.squad-avatar-head { width: 14px; height: 15px; left: calc(50% - 7px); }
+.squad-avatar-kit { height: 20px; }
+.squad-pitch-shirt { top: 39px; }
+.squad-pitch-name { font-size: .67rem; }
+.squad-pitch-position { font-size: .58rem; }
+.squad-pitch-overall { font-size: .71rem; }
+.squad-candidates {
+  height: calc(clamp(310px, 46dvh, 390px) + 29px);
+  padding: 8px; overflow-x: hidden; overflow-y: auto;
+}
+.squad-focus-card { padding: 7px 5px; gap: 7px; }
+.squad-focus-avatar { flex: 0 0 39px; transform: scale(.76); transform-origin: left center; }
+.squad-focus-identity strong { font-size: .83rem; }
+.squad-focus-rating strong { font-size: 1.25rem; }
+.squad-candidate { gap: 5px; padding: 6px 5px; }
+.squad-candidate-number { flex-basis: 26px; min-height: 31px; font-size: .72rem; }
+.squad-candidate-identity strong { font-size: .72rem; }
+.squad-candidate-identity span { font-size: .64rem; }
+.squad-candidate-action { font-size: .59rem; padding: 3px; }
+.squad-manual[open] .squad-slot-list { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.squad-rating-note { margin: 0; }
+.squad-provenance { padding-bottom: 0; }
+@media (max-width: 1190px) {
+  .squad-columns { grid-template-columns: 1fr; }
+  .squad-team { grid-template-columns: minmax(0,1.3fr) minmax(240px,.9fr); }
+  .squad-pitch { height: clamp(310px, 45dvh, 410px); }
+  .squad-candidates { height: calc(clamp(310px, 45dvh, 410px) + 29px); }
+}
+@media (max-width: 700px) {
+  .modal.squad-modal { width: calc(100vw - 8px); height: calc(100dvh - 8px); max-height: calc(100dvh - 8px); }
+  .squad-scroll { padding: 10px 7px 16px; }
+  .squad-columns {
+    display: flex; flex-direction: column; gap: 13px;
+    overflow-x: auto; overscroll-behavior-x: contain;
+    scrollbar-width: thin; padding-bottom: 6px;
+  }
+  .squad-team {
+    flex: 0 0 auto;
+    width: max(570px, 100%);
+    grid-template-columns: minmax(0,1.22fr) minmax(220px, .9fr);
+    grid-template-areas: "teamheading teamheading" "select select"
+      "identity identity" "field bench" "manual manual"
+      "rating rating" "source source";
+    padding: 9px;
+  }
+  .squad-pitch { height: 335px; }
+  .squad-candidates { height: 364px; margin: 0; }
+  .squad-team-heading { margin: 0; }
+  .squad-pitch-player, .squad-team-away .squad-pitch-player { width: 73px; min-height: 80px; }
+  .squad-candidate-list { display: grid; grid-template-columns: 1fr; }
+  .squad-nav-format { display: none; }
+  .squad-manual[open] .squad-slot-list { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
