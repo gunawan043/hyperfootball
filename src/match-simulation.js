@@ -522,7 +522,7 @@ export class MatchSimulation {
         id: player.id, team: player.team, role: player.role, position: player.position,
         x: player.x, z: player.z, stamina: player.stamina,
         attributes: {
-          offBall: (attribute(player, 'positioning') - 1) / 98,
+          offBall: (attribute(player, 'attackPositioning') - 1) / 98,
           defense: (attribute(player, 'defensiveAwareness') - 1) / 98,
         },
       })),
