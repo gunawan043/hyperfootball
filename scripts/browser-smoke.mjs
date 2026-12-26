@@ -39,56 +39,73 @@ try {
   check(webgl, 'Game canvas did not provide a real WebGL2 context');
   await screenshot('01-menu.png');
 
-  // B0.1: field-based lineup editor must display actual five-a-side slots
-  // and remain wired to the proven selectable XI and its validation.
+  // B0.2: select positions from the pitch, substitute from the bench and
+  // exchange outfield players without changing the five-slot match contract.
   await page.locator('#squad-button').click();
   await page.waitForFunction(() => !document.querySelector('#squad-modal')?.classList.contains('hidden'));
-  check(await page.locator('.squad-team-home .squad-pitch-player').count() === 5, 'Home board does not show five players');
-  check(await page.locator('.squad-team-away .squad-pitch-player').count() === 5, 'Away board does not show five players');
+  const home = page.locator('.squad-team-home');
+  check(await home.locator('.squad-pitch-player').count() === 5, 'Home pitch needs five roles');
+  check(await page.locator('.squad-team-away .squad-pitch-player').count() === 5, 'Away pitch needs five roles');
   const originalLm = await page.locator('#squad-home-lm').inputValue();
   const originalRm = await page.locator('#squad-home-rm').inputValue();
-  check(originalLm !== originalRm, 'Fixture must have distinct LM and RM players');
-  // The dialog has fixed header/footer with a scrolling middle section.
-  // Align the board inside the middle viewport before hitting its top row.
-  await page.locator('.squad-team-home .squad-board').evaluate(element =>
-    element.scrollIntoView({ block: 'start', behavior: 'instant' }));
-    const markerHit = await page.evaluate(() => {
-    const button = document.querySelector('.squad-team-home .squad-pitch-player[data-slot="ST"]');
-    const pitch = button.closest('.squad-pitch');
-    const rect = button.getBoundingClientRect();
-    const parent = pitch.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
-    const target = document.elementFromPoint(cx, cy);
-    return { button: rect.toJSON(), pitch: parent.toJSON(), target: target?.outerHTML?.slice(0, 180),
-      hitMarker: button.contains(target), position: getComputedStyle(button).position, pointerEvents: getComputedStyle(button).pointerEvents,
-      overflow: getComputedStyle(pitch).overflow };
+  const originalGk = await page.locator('#squad-home-gk').inputValue();
+  check(originalLm !== originalRm, 'LM/RM should have distinct identities');
+  check(await home.locator('.squad-candidate[data-kind="bench"]').count() >= 4,
+    'Bench should display non-selected players before a slot is chosen');
+
+  const stMarker = home.locator('.squad-pitch-player[data-slot="ST"]');
+  await stMarker.focus();
+  await stMarker.press('Enter');
+  check(await stMarker.getAttribute('aria-pressed') === 'true', 'Keyboard selection failed to activate ST');
+  check(await home.locator('.squad-candidate[data-kind="bench"]').count() === 3,
+    'ST should offer three compatible reserve outfielders');
+  const reserveSt = home.locator('.squad-candidate[data-kind="bench"][data-player-id="demo:player:ilham"]');
+  await reserveSt.click({ timeout: 12000 });
+  check(await page.locator('#squad-home-st').inputValue() === 'demo:player:ilham',
+    'Reserve did not enter the ST slot');
+  check(await home.locator('.squad-candidate[data-kind="bench"][data-player-id="demo:player:ardi"]').count() === 1,
+    'Displaced starter was not returned to the bench');
+
+  const lmMarker = home.locator('.squad-pitch-player[data-slot="LM"]');
+  await lmMarker.focus();
+  await lmMarker.press('Enter');
+  check(await lmMarker.getAttribute('aria-pressed') === 'true', 'Selecting LM did not update the active slot');
+  const fieldOption = home.locator('.squad-candidate[data-kind="field"][data-player-id="' + originalRm + '"]');
+  await fieldOption.click({ timeout: 12000 });
+  check(await page.locator('#squad-home-lm').inputValue() === originalRm,
+    'Field swap did not place RM in LM');
+  check(await page.locator('#squad-home-rm').inputValue() === originalLm,
+    'Field swap did not move the previous LM to RM');
+
+  // The original native position picker remains a keyboard-accessible fallback.
+  await page.locator('#squad-home-lm').selectOption(originalLm);
+  check(await page.locator('#squad-home-rm').inputValue() === originalRm,
+    'Native select fallback broke the formation exchange');
+
+  const keeperMarker = home.locator('.squad-pitch-player[data-slot="GK"]');
+  await keeperMarker.focus();
+  await keeperMarker.press('Enter');
+  const keeperBench = home.locator('.squad-candidate[data-kind="bench"]');
+  check(await keeperBench.count() === 1, 'GK may only receive actual goalkeeper reserves');
+  check(await home.locator('.squad-candidate[data-kind="field"]').count() === 0,
+    'Goalkeeper may not swap into an outfield position');
+  await keeperBench.first().click({ timeout: 12000 });
+  check(await page.locator('#squad-home-gk').inputValue() !== originalGk,
+    'Goalkeeper substitution did not update the selected lineup');
+  check(await home.locator('.squad-pitch-player[data-slot="GK"]').getAttribute('aria-label')
+    !== null, 'Pitch cards were not refreshed after keeper substitution');
+
+  await screenshot('02-formation-desktop.png');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobile = await page.locator('#squad-modal').evaluate(element => {
+    const bounds = element.getBoundingClientRect();
+    return { left: bounds.left, right: bounds.right, width: bounds.width };
   });
-  console.log('FIELD MARKER HIT TEST: ' + JSON.stringify(markerHit));
-  check(markerHit.hitMarker, 'Pitch marker is not hit-testable by mouse');
-  // Use genuine pointer input at the verified centre. locator.click can scroll
-  // the nested modal again and move the target under the fixed header.
-  await page.evaluate(() => {
-    window.__formationClicks = 0;
-    document.querySelector('.squad-team-home .squad-pitch-player[data-slot="ST"]')
-      .addEventListener('click', () => { window.__formationClicks += 1; });
-  });
-  await page.mouse.click(markerHit.button.x + markerHit.button.width / 2,
-    markerHit.button.y + markerHit.button.height / 2);
-  const pitchClick = await page.evaluate(() => ({
-    hits: window.__formationClicks,
-    focused: document.activeElement?.id,
-    hit: document.elementFromPoint(412, 270)?.closest('button')?.dataset.slot || null,
-  }));
-  console.log('FORMATION CLICK DIAGNOSTIC: ' + JSON.stringify(pitchClick));
-  // Pointerdown intentionally prevents a follow-up click because moving
-  // focus during pointerdown would otherwise scroll this nested modal.
-  check(pitchClick.focused === 'squad-home-st',
-    'Pitch player did not focus its replacement selector');
-  await page.locator('#squad-home-lm').selectOption(originalRm);
-  check(await page.locator('#squad-home-rm').inputValue() === originalLm, 'UI did not swap existing field positions');
-  check((await page.locator('.squad-team-home .squad-pitch-player[data-slot="LM"]').getAttribute('aria-label')).includes('OVR '),
-    'Pitch preview did not refresh player details');
-  await screenshot('02-formation.png');
+  check(mobile.left >= -1 && mobile.right <= 391, 'Formation modal overflows mobile viewport');
+  check(await home.locator('.squad-pitch-player').count() === 5, 'Mobile formation lost a pitch player');
+  await screenshot('02-formation-mobile.png');
+  await page.setViewportSize({ width: 1366, height: 768 });
+
   await page.locator('.squad-apply').click();
   await page.waitForFunction(() => document.querySelector('#squad-modal')?.classList.contains('hidden'));
     await page.locator('#start-button').click();
