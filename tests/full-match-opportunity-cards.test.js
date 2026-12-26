@@ -4,7 +4,7 @@ import { FULL_FIELD } from '../src/full-match-formations.js';
 import { assessFoulOpportunity } from '../src/full-match-rules.js';
 import { FullMatchSimulation } from '../src/full-match-simulation.js';
 
-const athlete=(id,team,x,z)=>({id,team,x,z,active:true,discipline:{red:false}});
+const athlete=(id,team,x,z)=>({id,team,x,z,vz:team==='home'?3:0,active:true,discipline:{red:false}});
 const scene=(z=34,defenderCount=1)=>({
   victim:athlete('h9','home',0,z),
   offender:athlete('a4','away',.3,z),
@@ -33,7 +33,7 @@ test('SPA: promising attack only when offence location and covering opponents su
 function arrange(sim,z){
   const victim=sim._outfield('home').find(p=>p.slot==='ST');
   const offender=sim._outfield('away')[0];
-  victim.x=0;victim.z=z;victim.vx=0;victim.vz=0;
+  victim.x=0;victim.z=z;victim.vx=0;victim.vz=3;
   offender.x=.35;offender.z=z;offender.vx=5;offender.vz=0;
   for(const p of sim.activePlayers.filter(p=>p.team==='away'&&p.id!==offender.id)){
     p.x=5;p.z=z-8;p.vx=0;p.vz=0;
