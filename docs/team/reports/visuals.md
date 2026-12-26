@@ -60,6 +60,30 @@
 
 **Temuan:** Beban draw call besar pada 22 atlet, terutama kualitas Tinggi. Screenshot memperlihatkan perbedaan jumlah detail serta shadow, tetapi proporsi masih bersifat prototipe prosedural. Kurangi draw calls/mesh, gunakan LOD terukur, dan benchmark perangkat sasaran sebelum target 60 FPS dianggap tercapai. Jangan mengubah rig atau animasi semata-mata demi mengoptimasi screenshot.
 
+
+## Pemeriksaan matched-pose WebGL — revisi akhir harness
+
+Run [51930304376](https://github.com/gunawan043/hyperfootball/actions/runs/51930304376) untuk commit `a0758f1` telah selesai dengan **success**. Tahap `Render actual athletes and collect WebGL evidence` dan `Upload screenshots, renderer details, and measurements` keduanya berhasil. [Artifact `visual-01-webgl-evidence`](https://github.com/gunawan043/hyperfootball/actions/runs/51930304376/artifacts) (id 17904718781, 2.7 MB) telah diunduh dan diperiksa. Validasi render tetap ANGLE SwiftShader (WebGL 2, software rasterizer) dan tidak bisa menggantikan pengujian GPU pengguna.
+
+Revisi capture membekukan waktu animasi pada `t=0.75` sehingga model kualitas Ringan dan Tinggi pada screenshot berdiri di pose dan sudut kamera yang sama; kamera tunggal diperbesar agar proporsi, leher, rambut, sambungan bahu, serta kaki terlihat lebih jelas. Pembuatan delapan screenshot pose, scene 22 atlet, dan berkas metrik tetap berhasil. Dari visual close-up: **siluet manusia terbaca, tetapi kepala/rambut masih generik, wajah sangat sederhana, sambungan bahu terlihat berupa segmen terpisah, dan detail anatomis belum masuk taraf hyperrealistic**. Sepatu berposisi dekat permukaan rumput pada frame yang ditangkap, namun **foot sliding saat bergerak dan kontak pada setiap event bola tidak dapat dibuktikan oleh screenshot statis**.
+
+### Metrik matched-pose run 51930304376 (software WebGL, bukan GPU target)
+
+| Kualitas | Atlet | FPS | Frame p50 ms | Frame p95 ms | Draw calls | Segitiga |
+|---|---:|---:|---:|---:|---:|---:|
+| Ringan | 1 | 13.3 | 50.0 | 200.0 | 41 | 6,274 |
+| Ringan | 4 | 18.7 | 50.0 | 66.7 | 161 | 25,090 |
+| Ringan | 10 | 15.7 | 66.6 | 66.8 | 403 | 62,770 |
+| Ringan | 22 | 10.3 | 100.0 | 100.1 | 885 | 138,082 |
+| Tinggi | 1 | 11.7 | 83.4 | 166.6 | 82 | 12,886 |
+| Tinggi | 4 | 8.3 | 133.2 | 133.4 | 325 | 51,538 |
+| Tinggi | 10 | 6.3 | 166.6 | 183.3 | 819 | 129,010 |
+| Tinggi | 22 | 3.9 | 283.2 | 550.0 | 1,799 | 283,786 |
+
+Perbedaan FPS antarrun dipengaruhi CPU runner, load dan interval RAF; draw calls dan jumlah segitiga stabil pada dua run. Skala draw call harus menjadi prioritas pengoptimalan visual, misalnya menggabungkan dekorasi/mesh statis dan mengevaluasi instancing yang tidak memengaruhi rig atau identitas pemain. **Tidak ada game release atau penggabungan ke main dari Tim Visual**.
+
+**Keputusan saat ini:** WebGL model aktual **TERVERIFIKASI** pada software rasterizer. Penerimaan VISUAL-01 secara keseluruhan **BELUM DIBERIKAN**, karena tiga variasi kepala/rambut belum muncul pada source, deformasi/foot sliding bergerak belum lulus tinjauan artistik berurutan, dan benchmark GPU perangkat target belum tersedia. Draft PR #5 berisi harness dan laporan siap direview PM sebagai tooling diagnostik; bukan implementasi v2 final.
+
 ## Cara verifikasi PM
 
 Pada checkout PR branch ini di lingkungan dengan akses internet dan WebGL:
