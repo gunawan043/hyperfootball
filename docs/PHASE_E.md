@@ -3,6 +3,45 @@
 **Tanggal peninjauan:** 26 Desember 2026. **Repo:** `gunawan043/hyperfootball`.  
 **Prioritas terbaru:** pemilik proyek menunda Fase B/API dan Fase D/grafis sampai data asli tersedia. Fase E dikerjakan secara modular, dengan game 5v5 yang sudah berjalan tetap tidak berubah.
 
+## Audit penerimaan Fase E — 27 Desember 2026
+
+Status fase ini **belum selesai seluruhnya**. Perubahan berikut sudah diuji dan digabung ke `main`:
+
+| Bagian | Status implementasi | Bukti |
+| --- | --- | --- |
+| E1 — formasi 11v11 | Fondasi/lab terintegrasi | PR #30, 11 pemain aktif masing-masing tim, 5 preset, 12 cadangan demo |
+| E2 — aturan dan tendangan gawang | Perbaikan restart terintegrasi | [PR #31](https://github.com/gunawan043/hyperfootball/pull/31), 337/337 tes pada PR, browser/WebGL lulus |
+| E3 — laga liga terhubung ke karier | Integrasi fixture terverifikasi | [PR #32](https://github.com/gunawan043/hyperfootball/pull/32), 337/337 tes pada PR, browser/WebGL lulus |
+| E4 — penghubung lockstep dua manusia | Driver deterministik terintegrasi, **tanpa jaringan** | [PR #33](https://github.com/gunawan043/hyperfootball/pull/33), 342/342 tes pada PR, browser/WebGL lulus |
+
+### Perbaikan E2 yang dapat diuji
+
+- Pertama kali bola ditendang dari goal kick, throw-in atau corner kick, penerima langsung tidak dihukum offside. **Operan kedua kembali dinilai seperti permainan biasa**; origin restart tidak boleh bocor ke fase berikutnya.
+- Goal kick otomatis dilepas dari kaki penjaga gawang baik untuk lawan AI maupun dua manusia lokal, sehingga pertandingan 11v11 tidak macet saat kiper tidak bisa dipilih secara manual. Ini prosedur prototipe, bukan simulasi semua keputusan wasit dan teknik goalkeeper.
+- Dasar aturan: [IFAB Law 11 edisi 2026/27](https://www.theifab.com/laws/latest/offside/), pengecualian offside untuk ketiga restart tersebut.
+
+### Perbaikan E3 yang dapat diuji
+
+- 11v11 LAB mengikat pertandingan ke satu ID fixture. Putaran kedua membalik klub Home/Away sesuai jadwal; transfer karier masuk ke skuad pertandingan berikutnya.
+- Hasil dikirim sekaligus ke ledger liga dan karier setelah memvalidasi fixture, arah pertandingan dan skor. Tidak dapat mencatat satu skor berkali-kali ke laga berbeda; musim baru hanya sesudah semua fixture selesai.
+- Penguatan simpan/muat agar satu ledger menjadi sumber kebenaran, migrasi backup liga lama dan uji reload disiapkan pada [PR #34](https://github.com/gunawan043/hyperfootball/pull/34). **Periksa status merge PR ini sebelum menganggapnya diterima.**
+
+### Perbaikan E4 yang dapat diuji
+
+- `FullMatchLockstepSession` menggabungkan journal dua paket pemain ke `FullMatchSimulation` melalui fixed-step 60 Hz, hanya saat kedua sisi hadir.
+- Paket datang terbalik atau dikirim ulang tidak menambah frame. Paket hilang menahan permainan tanpa membuat input palsu; jeda babak menahan buffer hingga pertandingan dilanjutkan.
+- Fingerprint frame mendeteksi hasil state yang menyimpang, tetapi bukan tanda tangan kriptografis, anticheat, atau otoritas server.
+
+### Pekerjaan yang **masih terbuka** untuk Fase E akhir
+
+1. **E1:** masuk 11v11 dari alur Kick Off utama, roster nyata setelah Fase B diizinkan, pengelolaan line-up skala besar, dan pengujian perangkat akhir.
+2. **E2:** keunggulan wasit/advantage, deflection dan offside aktif yang lebih lengkap, tambahan waktu, adu penalti yang terhubung pertandingan/piala, AI 22 pemain, kartu, penjaga gawang, set piece, fisika bola serta seluruh variasi aturan; uji determinisme lintas perangkat.
+3. **E3:** kalender karier panjang, kontrak, gaji, cedera, scouting, transfer lawan, promosi/degradasi, registrasi pemain, database andal dan UI manajer.
+4. **E4:** server otoritatif, protokol transport nyata, otentikasi, jaringan lintas perangkat, latency/jitter, reconnect, rollback, rate limit, anti-cheat dan pengujian keamanan/performa. **Online multiplayer belum playable.**
+5. **Deploy:** perubahan `main` bukan bukti situs publik sudah menerima build terbaru. Penerbitan butuh target hosting dan verifikasi versi yang dapat dibuka.
+
+Batas tetap: **Fase B API dan Fase D grafis ditunda**, keyboard/mouse tetap input utama PC, dan 5v5 production tidak diganti mesin 11v11 LAB yang masih eksperimental.
+
 ## Pemisahan produk
 
 - **Kick Off 5v5:** `src/match-simulation.js`, `src/formation-presets.js`, `src/roster.js`, renderer WebGL dan multiplayer keyboard saat ini. Semua kontrak ini tetap tersedia.
