@@ -15,11 +15,24 @@ await page.addInitScript(() => localStorage.setItem('hyperfootball.preferences.v
 const pageErrors = [];
 page.on('pageerror', error => pageErrors.push(error.message));
 const check = (value, message) => { if (!value) throw new Error(message); };
-const screenshot = async name => {
+const screenshot = async (name, { timeout = 6500, fallbackSelector = null } = {}) => {
+  const path = new URL(name, out).pathname;
   try {
-    await page.screenshot({ path: new URL(name, out).pathname, timeout: 6500, animations: 'disabled' });
+    await page.screenshot({ path, timeout, animations: 'disabled' });
     return true;
   } catch (error) {
+    // On SwiftShader, a full-page screenshot can miss its deadline even with
+    // a fully functional modal. Crop the actual editor as a second attempt.
+    if (fallbackSelector) {
+      try {
+        await page.locator(fallbackSelector).screenshot({
+          path, timeout: 18000, animations: 'disabled',
+        });
+        return true;
+      } catch (fallbackError) {
+        console.warn('Editor screenshot fallback unavailable: ' + name + ': ' + fallbackError.message);
+      }
+    }
     console.warn('Optional screenshot unavailable: ' + name + ': ' + error.message);
     return false;
   }
@@ -79,7 +92,9 @@ try {
   check(await page.locator('.squad-directory-team').count() === 1,
     'Single Player club directory must edit only the human team');
   await page.locator('.squad-mode-option[data-menu="lineup"]').click();
-  await screenshot('02-solo-editor-1366x768.png');
+  check(await screenshot('02-solo-editor-1366x768.png', {
+    timeout: 14000, fallbackSelector: '#squad-modal',
+  }), 'Solo Team Management screenshot must be captured for layout review');
 
   // Future local multiplayer layout: preview two independent team workspaces
   // without advertising unsupported two-human gameplay.
