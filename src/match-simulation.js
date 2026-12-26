@@ -506,7 +506,13 @@ export class MatchSimulation {
   _updateTeams(dt, input) {
     // Preserve the proven flight-time movement and pickup behavior for an
     // already released GAME-01 pass, including home manual-receiver switching.
-    if (!this.state.ball.owner && this._kickInfo?.type === 'pass') {
+    const preservingKickoffPass = this.state.restart?.kind === 'kickoff'
+      && this.state.elapsed < 2
+      && (this._player(this.state.ball.owner)?.team === 'home'
+        || this._kickInfo?.team === 'home');
+    // Preserve opening scripted kick-off support positioning for the manually
+    // selected pass target; tactical support takes over after the opening play.
+    if (preservingKickoffPass || (!this.state.ball.owner && this._kickInfo?.type === 'pass')) {
       this._legacyLoosePassMovement(dt, input);
       return;
     }
