@@ -123,7 +123,7 @@
 .squad-board-heading span { color: #aac5b3; font-size: .77rem; }
 .squad-pitch {
   position: relative; isolation: isolate;
-  height: 352px; overflow: hidden; border: 2px solid #94c599;
+  height: 352px; overflow: hidden; border: 2px solid #94c599; pointer-events: none;
   border-radius: 7px; background:
     repeating-linear-gradient(180deg, #276f4f 0 36px, #2d7955 36px 72px);
   box-shadow: inset 0 0 26px #052b1c6d;
@@ -153,7 +153,7 @@
   gap: 1px; padding: 5px 4px 4px;
   border-radius: 8px; border: 1px solid #c1e3ecb5;
   background: #122d4df0; color: #f2f8fa;
-  box-shadow: 0 3px 9px #091f23a1; cursor: pointer;
+  box-shadow: 0 3px 9px #091f23a1; cursor: pointer; pointer-events: auto;
 }
 .squad-team-away .squad-pitch-player { background: #652b38f0; border-color: #f0b8b6a8; }
 .squad-pitch-player:hover, .squad-pitch-player:focus-visible { background: #254e70; border-color: #f7ffe6; outline: 2px solid #f1f9c2; outline-offset: 1px; }
