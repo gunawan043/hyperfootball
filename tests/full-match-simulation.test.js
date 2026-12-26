@@ -103,7 +103,7 @@ test('E2 performs real 5 substitutions with 3 non-halftime windows, preserving 1
   const sim=boot();
   sim._stop('throw-in','away',{x:33,z:5},'Throw-in');
   const starters=sim._outfield('home').map(p=>p.id);
-  const bench=sim.state.players.filter(p=>p.team==='home'&&p.bench);
+  const bench=sim.state.players.filter(p=>p.team==='home'&&p.bench&&p.position!=='GK');
   for(let i=0;i<2;i++){
     const result=sim.substitute('home',starters[i],bench[i].id);
     assert.equal(result.allowed,true);
