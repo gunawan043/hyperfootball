@@ -1233,3 +1233,44 @@
   .squad-directory-team .squad-club-directory { grid-template-columns:1fr; }
   .squad-country-filter,.squad-league-filter { font-size:.6rem; }
 }
+
+
+/* B0.4b: right-hand team panel is BENCH ONLY. All five starters live on
+   their pitch markers; tap two outfield markers to swap without duplication. */
+.squad-candidates-heading strong { color:#d9ffc4; letter-spacing:.11em; }
+.squad-candidates .squad-candidate-group { margin-top:6px; }
+.squad-candidate[disabled] { opacity:.47; cursor:not-allowed; }
+.squad-candidate[disabled] .squad-candidate-action { color:#b2bdb5; border-bottom-color:#64756b; }
+.squad-candidates .squad-candidate-list { grid-template-columns:1fr; }
+.squad-tactical-caption {
+  display:block; font-size:.66rem; font-weight:820; letter-spacing:.1em;
+  color:#acdfbb; margin:11px 0 6px;
+}
+.squad-instruction-grid { display:grid; gap:5px; }
+.squad-instruction-row {
+  display:grid; grid-template-columns:minmax(96px,1fr) minmax(0,1.15fr) minmax(0,1.15fr);
+  gap:6px; align-items:center;
+  border:1px solid #79998a4f; background:#1b3435; padding:5px;
+}
+.squad-instruction-player {
+  min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  font-size:.69rem; color:#e0f0de; font-weight:760;
+}
+.squad-instruction-select,.squad-setpiece-select {
+  min-width:0; width:100%; min-height:34px; padding:5px 6px;
+  border:1px solid #98b3a080; border-radius:2px;
+  background:#13282d; color:#dcebe0;
+  font:inherit; font-size:.65rem; cursor:pointer;
+}
+.squad-instruction-select:focus-visible,.squad-setpiece-select:focus-visible {
+  outline:2px solid #d8ff9c; outline-offset:1px;
+}
+.squad-setpiece-roles { display:grid; grid-template-columns:1fr; gap:9px; width:100%; margin:7px 0 0; }
+.squad-setpiece-field { display:grid; gap:3px; }
+.squad-setpiece-field span {
+  color:#b5dfbb; font-size:.65rem; font-weight:820; letter-spacing:.08em;
+}
+@media(max-width:750px) {
+  .squad-instruction-row { grid-template-columns:1fr; padding:7px; }
+  .squad-instruction-select { font-size:.72rem; }
+}
