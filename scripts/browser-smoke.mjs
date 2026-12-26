@@ -138,6 +138,22 @@ try {
       'Missing full Team Management menu: ' + menu);
   }
 
+  // Keyboard first: arrows navigate between markers and the bench without
+  // making an accidental substitution. Enter continues to activate a marker.
+  const originalKeyboardCb = await page.locator('#squad-home-cb').inputValue();
+  await home.locator('.squad-pitch-player[data-slot="CB"]').focus();
+  await page.keyboard.press('ArrowDown');
+  check(await home.locator('.squad-pitch-player:focus').count() === 1,
+    'ArrowDown must move keyboard focus to another pitch marker');
+  await page.keyboard.press('ArrowRight');
+  check(await home.locator('.squad-candidate:focus').count() === 1,
+    'ArrowRight must navigate from pitch to bench on PC');
+  await page.keyboard.press('ArrowLeft');
+  check(await home.locator('.squad-pitch-player:focus').count() === 1,
+    'ArrowLeft must navigate back to the pitch on PC');
+  check(await page.locator('#squad-home-cb').inputValue() === originalKeyboardCb,
+    'Keyboard navigation may not make an unconfirmed substitution');
+
   await page.locator('.squad-mode-option[data-menu="clubs"]').click();
   check(await page.locator('.squad-directory-team').count() === 2,
     'Club menu must show independent directories for both teams');
