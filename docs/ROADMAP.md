@@ -55,6 +55,12 @@
 - **Selesai untuk cakupan 5v5 ini:** [260 tes dan build](https://github.com/gunawan043/hyperfootball/actions/runs/51945006113) serta [tes browser WebGL](https://github.com/gunawan043/hyperfootball/actions/runs/51945006099) lulus. Belum ada deployment Site.
 - **Sisa B0.4:** navigasi liga/negara berbasis metadata sumber nyata, penyempurnaan navigasi mobile ke roster samping, instruksi pemain dan peran bola mati yang dikaitkan ke aturan mesin sebelum dapat diberi status selesai.
 
+**B0.4a — Navigasi kompetisi & mobile roster (diterima 26 Desember 2026)**
+- [PR #13](https://github.com/gunawan043/hyperfootball/pull/13) merangkum filter negara/liga per tim, hanya dari metadata sumber yang ada. Data `players/squads` pada umumnya **tidak menyediakan liga**, sehingga UI tidak akan mengarang negara/liga bila kolom tersebut kosong. Katalog impor yang memiliki field eksplisit mempertahankannya.
+- Tombol `Lapangan` dan `Daftar Pemain` membantu navigasi pada layar sempit tanpa melanggar kontrak **dua tim** dan **daftar di samping lapangan**.
+- [266 tes CI lulus](https://github.com/gunawan043/hyperfootball/actions/runs/51948266941); [Chromium/WebGL2 lulus](https://github.com/gunawan043/hyperfootball/actions/runs/51948266940). Belum diterbitkan ke Site.
+- **B0.4b pending:** instruksi individual pemain, aturan/peran set-piece yang sungguh diproses mesin, peningkatan UI mobile dan pengayaan katalog liga nyata dengan sumber provider yang sah.
+
 **B1 — DATA-02 kompatibilitas**
 - Bandingkan PR #3 dengan `worker/roster-service.js`, `src/roster.js`, dan D1: pemetaan ID, cache 7 hari, transfer bertahap, tanggapan error, batas kuota.
 - Ambil **tes/fitur yang belum ada saja**; jangan membawa penyimpanan JSON atau scheduler single-process sebagai pengganti Worker/D1.
@@ -106,7 +112,7 @@
 | --- | --- | --- | --- |
 | 1 | A1 — smoke test browser GAME-02 | **next** | kendali, pressing, replay, WebGL |
 | 2 | A2 — audit deploy/staging | **next** | endpoint + commit produksi |
-| 3 | B0 — UI formasi dan pemilihan klub ala FIFA/PES | **B0.1–B0.3.2 integrated; B0.4 next** | dua tim penuh, daftar di samping, 3 formasi 5v5 nyata, klub, taktik, kapten, QA 260 tes |
+| 3 | B0 — UI formasi dan pemilihan klub ala FIFA/PES | **B0.1–B0.4a integrated; B0.4b pending** | dua tim; lineup samping; 3 formasi 5v5; filter negara/liga berbasis data; mobile pane; 266 tes |
 | 4 | B1 — delta DATA-02 | **next** | diff kompatibilitas + tes |
 | 5 | D1 — perbaiki harness VISUAL-01 | **blocked by failing WebGL diagnostic** | 8 skenario sah + capture |
 | 6 | B2 — API-Football live | **blocked by secret/deploy config** | respons sumber asli, tanpa ekspos key |
