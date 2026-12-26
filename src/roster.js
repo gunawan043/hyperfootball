@@ -1,3 +1,4 @@
+import { isFormation } from './formation-presets.js';
 import { ATTRIBUTE_KEYS, OUTFIELD_ATTRIBUTE_KEYS, normalizePosition, isValidRating } from './player-ratings.js';
 import { createPlayerProfile, attachPlayerProfile } from './player-profiles.js';
 
@@ -386,6 +387,9 @@ export function createMatchSetup(catalog, selection) {
     if (style != null && !['balanced', 'defensive', 'attacking'].includes(style))
       fail('Pendekatan taktik tim tidak valid.');
     if (style && style !== 'balanced') teams[side].style = style;
+    const formation = selection[side + 'Formation'];
+    if (formation != null && !isFormation(formation)) fail('Formasi 5v5 tidak dikenal.');
+    if (formation && formation !== 'diamond') teams[side].formation = formation;
     const captainId = selection[side + 'CaptainId'];
     if (captainId != null) {
       if (typeof captainId !== 'string' || !Object.values(lineup).includes(captainId))
