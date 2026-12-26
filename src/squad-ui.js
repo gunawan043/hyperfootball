@@ -72,7 +72,7 @@ export function createSquadUI({ container, onApply, onClose }) {
   const pendingBench = { home: null, away: null };
   let activeSide = 'home';
   let activeMenu = 'lineup';
-  let clubQuery = '';
+  const clubQueries = { home: '', away: '' };
 
   function clubFor(side) {
     return catalog?.clubs?.find(club => club.id === selection?.[`${side}ClubId`]) || null;
@@ -94,7 +94,8 @@ export function createSquadUI({ container, onApply, onClose }) {
     pendingBench.away = null;
     activeSide = 'home';
     activeMenu = 'lineup';
-    clubQuery = '';
+    clubQueries.home = '';
+    clubQueries.away = '';
   }
 
   function requestClose() {
@@ -566,37 +567,50 @@ export function createSquadUI({ container, onApply, onClose }) {
     panel.append(heading);
 
     if (activeMenu === 'clubs') {
-      const instructions = element('p', 'squad-context-note',
-        'Pilih sisi tim, cari klub berdasarkan nama, lalu pilih. Skuad dan sumber data tetap ditampilkan di kedua sisi.');
-      const sides = element('div', 'squad-context-sides');
+      panel.append(element('p', 'squad-context-note',
+        'Pilih klub untuk kedua sisi secara terpisah. Katalog hanya menampilkan klub yang benar-benar tersedia dari demo atau sumber tersambung.'));
+      const directories = element('div', 'squad-club-directories');
       for (const side of ['home', 'away']) {
-        const choice = button(side === 'home' ? 'TIM KAMU' : 'LAWAN', 'squad-context-side', () => showSide(side));
-        choice.setAttribute('aria-pressed', String(activeSide === side));
-        sides.append(choice);
+        const section = element('section', 'squad-directory-team');
+        section.dataset.side = side;
+        const title = element('div', 'squad-directory-title');
+        title.append(element('strong', '', side === 'home' ? 'TIM KAMU' : 'LAWAN'),
+          element('span', '', (clubFor(side)?.name || 'Belum dipilih').toUpperCase()));
+        const search = element('input', 'squad-club-search');
+        search.type = 'search';
+        search.placeholder = 'Cari klub…';
+        search.setAttribute('aria-label', 'Cari klub untuk ' + SIDE_NAMES[side]);
+        search.value = clubQueries[side];
+        const results = element('div', 'squad-club-directory');
+        const refresh = () => {
+          results.replaceChildren();
+          const query = clubQueries[side].trim().toLocaleLowerCase('id-ID');
+          const matches = (catalog?.clubs || []).filter(club =>
+            (club.name + ' ' + club.shortName).toLocaleLowerCase('id-ID').includes(query));
+          for (const club of matches) {
+            const item = button('', 'squad-club-choice', () => changeClub(side, club.id));
+            item.dataset.clubId = club.id;
+            item.setAttribute('aria-pressed', String(selection[side + 'ClubId'] === club.id));
+            item.setAttribute('aria-label', 'Pilih ' + club.name + ' untuk ' + SIDE_NAMES[side]);
+            const crest = element('span', 'squad-directory-crest',
+              (club.shortName || club.name).split(/\\s+/).map(word => word[0]).join('').slice(0,2).toUpperCase());
+            crest.setAttribute('aria-hidden','true');
+            const info = element('span', 'squad-directory-club');
+            info.append(element('strong', '', club.name),
+              element('span', '', club.source?.label || 'Sumber belum diketahui'));
+            const badge = element('span', 'squad-directory-badge',
+              club.identityKind === 'fictional' ? 'DEMO' : 'SKUAD');
+            item.append(crest, info, badge);
+            results.append(item);
+          }
+          if (!matches.length) results.append(element('p', 'squad-context-note', 'Klub tidak ditemukan.'));
+        };
+        search.addEventListener('input', () => { clubQueries[side] = search.value; refresh(); });
+        section.append(title, search, results);
+        directories.append(section);
+        refresh();
       }
-      const search = element('input', 'squad-club-search');
-      search.type = 'search';
-      search.placeholder = 'Cari nama klub…';
-      search.setAttribute('aria-label', 'Cari klub');
-      search.value = clubQuery;
-      const results = element('div', 'squad-club-directory');
-      const refresh = () => {
-        results.replaceChildren();
-        const query = clubQuery.trim().toLocaleLowerCase('id-ID');
-        const matches = (catalog?.clubs || []).filter(club => club.name.toLocaleLowerCase('id-ID').includes(query));
-        for (const club of matches) {
-          const item = button('', 'squad-club-choice', () => changeClub(activeSide, club.id));
-          item.setAttribute('aria-label', 'Pilih ' + club.name + ' untuk ' + SIDE_NAMES[activeSide]);
-          item.append(element('strong', '', club.name),
-            element('span', '', club.identityKind === 'fictional' ? 'DEMO' : 'DATA IMPOR'),
-            element('span', '', club.source?.label || 'Sumber belum diketahui'));
-          results.append(item);
-        }
-        if (!matches.length) results.append(element('p', 'squad-context-note', 'Tidak ada klub yang cocok.'));
-      };
-      search.addEventListener('input', () => { clubQuery = search.value; refresh(); });
-      panel.append(instructions, sides, search, results);
-      refresh();
+      panel.append(directories);
       return;
     }
 
