@@ -6,6 +6,7 @@ import { formationBoard } from './formation-board.js';
 import { clubFacets, discoverClubs, describeClubCategory } from './club-discovery.js';
 import { resolveFormation, FORMATION_IDS, isFormation } from './formation-presets.js';
 import { eligibleForPosition, editLineupPosition } from './formation-lineup.js';
+import { normalizeInstructions, INSTRUCTION_SLOTS, ATTACK_INSTRUCTIONS, DEFENSE_INSTRUCTIONS } from './player-instructions.js';
 
 const MAX_IMPORT_BYTES = 1024 * 1024;
 const MAX_SOURCE_BYTES = 2 * 1024 * 1024;
@@ -151,6 +152,15 @@ export function createSquadUI({ container, onApply, onClose }) {
       if (!['balanced', 'defensive', 'attacking'].includes(next[side + 'Style']))
         next[side + 'Style'] = 'balanced';
       if (!isFormation(next[side + 'Formation'])) next[side + 'Formation'] = 'diamond';
+      try { next[side + 'Instructions'] = normalizeInstructions(next[side + 'Instructions']); }
+      catch { next[side + 'Instructions'] = {}; repaired++; }
+      for (const key of ['CornerTakerId', 'KickinTakerId']) {
+        const field = side + key;
+        if (next[field] && !['CB', 'LM', 'RM', 'ST'].some(slot => lineup[slot] === next[field])) {
+          next[field] = null;
+          repaired++;
+        }
+      }
     }
     selection = next;
     return repaired;
@@ -209,6 +219,9 @@ export function createSquadUI({ container, onApply, onClose }) {
     const oldCaptain = selection[side + 'CaptainId'] || null;
     const oldStyle = selection[side + 'Style'] || 'balanced';
     const oldFormation = selection[side + 'Formation'] || 'diamond';
+    const oldInstructions = structuredClone(selection[side + 'Instructions'] || {});
+    const oldCorner = selection[side + 'CornerTakerId'] || null;
+    const oldKickin = selection[side + 'KickinTakerId'] || null;
     if (selection[`${other}ClubId`] === id && oldId !== id) {
       selection[`${side}ClubId`] = id;
       selection[`${side}Lineup`] = { ...selection[`${other}Lineup`] };
@@ -220,6 +233,12 @@ export function createSquadUI({ container, onApply, onClose }) {
       selection[other + 'Style'] = oldStyle;
       selection[side + 'Formation'] = selection[other + 'Formation'] || 'diamond';
       selection[other + 'Formation'] = oldFormation;
+      selection[side + 'Instructions'] = structuredClone(selection[other + 'Instructions'] || {});
+      selection[other + 'Instructions'] = oldInstructions;
+      selection[side + 'CornerTakerId'] = selection[other + 'CornerTakerId'] || null;
+      selection[other + 'CornerTakerId'] = oldCorner;
+      selection[side + 'KickinTakerId'] = selection[other + 'KickinTakerId'] || null;
+      selection[other + 'KickinTakerId'] = oldKickin;
       notify('info', 'Kedua tim bertukar sisi. Tim kamu bermain dengan warna biru.');
     } else {
       selection[`${side}ClubId`] = id;
@@ -227,6 +246,9 @@ export function createSquadUI({ container, onApply, onClose }) {
       selection[side + 'CaptainId'] = null;
       selection[side + 'Style'] = 'balanced';
       selection[side + 'Formation'] = 'diamond';
+      selection[side + 'Instructions'] = {};
+      selection[side + 'CornerTakerId'] = null;
+      selection[side + 'KickinTakerId'] = null;
       notify('info', 'Susunan awal disiapkan. Kamu dapat mengganti pemain pada tiap posisi.');
     }
     renderTeams();
@@ -247,9 +269,11 @@ export function createSquadUI({ container, onApply, onClose }) {
     const previous = club.players.find(item => item.id === result.displacedId);
     selection[side + 'Lineup'] = result.lineup;
     pendingBench[side] = null;
-    if (selection[side + 'CaptainId']
-      && !Object.values(result.lineup).includes(selection[side + 'CaptainId']))
-      selection[side + 'CaptainId'] = null;
+    for (const key of ['CaptainId', 'CornerTakerId', 'KickinTakerId']) {
+      const field = side + key;
+      if (selection[field] && !Object.values(result.lineup).includes(selection[field]))
+        selection[field] = null;
+    }
     renderTeam(side);
     if (activeMenu === 'roles' || activeMenu === 'players') renderMenu();
     updateValidation();
@@ -506,6 +530,8 @@ export function createSquadUI({ container, onApply, onClose }) {
     selectedSlots[side] = null;
     pendingBench[side] = null;
     selection[side + 'CaptainId'] = null;
+    selection[side + 'CornerTakerId'] = null;
+    selection[side + 'KickinTakerId'] = null;
     renderTeams();
     notify('info', 'Susunan awal ' + club.name + ' dikembalikan.');
   }
