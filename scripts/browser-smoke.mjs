@@ -699,7 +699,16 @@ try {
   check(await page.evaluate(() => window.__E11_DIAG__.snapshot().teams.home.formation) === '4-2-2-2',
     'Eleven-a-side formation must change without affecting the five-a-side menu');
   await page.locator('#two-player').check();
+  check(await page.locator('#add-time').isDisabled(),
+    'Added time cannot be announced before the match begins');
   await page.locator('#start').click();
+  check(await page.locator('#add-time').isEnabled(),
+    'The referee must be able to announce additional time while play continues');
+  await page.locator('#add-time').click();
+  check(await page.evaluate(() => {
+    const s=window.__E11_DIAG__.snapshot();
+    return s.match.addedTime.first>0 && s.match.addedTime.second===0;
+  }), 'Lab referee must add first-half time without changing second-half minimum');
   const eBefore = await page.evaluate(() => {
     const s = window.__E11_DIAG__.snapshot();
     return { phase:s.phase,home:s.players.find(p => p.id === s.controlledId).x,

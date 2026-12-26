@@ -280,10 +280,11 @@ const show=()=>{
   if(!sim)return;
   const state=sim.state;
   $('score').textContent=state.score.home+' — '+state.score.away;
-  $('clock').textContent=formatMinute(state.minute);
+  $('clock').textContent=state.match.displayClock||formatMinute(state.minute);
   const ongoing=state.phase==='playing',idle=state.phase==='ready';
   $('start').disabled=!idle;
   $('continue').disabled=!['halftime','stoppage'].includes(state.phase);
+  $('add-time').disabled=!['playing','stoppage'].includes(state.phase);
   $('home-formation').disabled=!idle;
   $('away-formation').disabled=!idle;
   $('two-player').disabled=!idle;
@@ -298,6 +299,14 @@ const show=()=>{
 };
 $('start').addEventListener('click',()=>{sim.start();show()});
 $('continue').addEventListener('click',()=>{sim.continuePlay();show()});
+$('add-time').addEventListener('click',()=>{
+  const half=sim.state.period===1?'first':'second';
+  // One visual football minute in the 90-minute match display, scaled to
+  // the configured playable match duration; announcement is monotonic.
+  const oneMinute=sim.duration/90;
+  const next=sim.state.match.addedTime[half]+oneMinute;
+  if(sim.announceAddedTime(next))show();
+});
 $('reset').addEventListener('click',resetMatch);
 $('home-formation').addEventListener('change',resetMatch);
 $('away-formation').addEventListener('change',resetMatch);

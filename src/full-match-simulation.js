@@ -1,4 +1,5 @@
 import { FULL_FIELD, demoFullMatchSetup, fullFormationPosition, canOccupyFullSlot } from './full-match-formations.js';
+import {computeFullMatchClock,normaliseAddedTime} from './full-match-clock.js';
 import { checkOffside, evaluateTackle, applyCard, checkSubstitution,
   keeperInsideOwnPenaltyArea, goalkeeperEightSecondCorner,
   shouldPlayAdvantage, directRestartGoalDecision, goalkeeperHandDecision,
@@ -44,7 +45,8 @@ function makeAthlete(item,side,formation,period,active) {
 
 export class FullMatchSimulation {
   constructor({setup=demoFullMatchSetup(),duration=540,localMultiplayer=false,
-    substitutionLimit=5,substitutionWindows=3,keeperDistributionSeconds=2.4}={}) {
+    substitutionLimit=5,substitutionWindows=3,keeperDistributionSeconds=2.4,
+    addedTimeSeconds={first:0,second:0}}={}) {
     if(setup?.schemaVersion!==2||setup?.format!=='11v11'
       ||!['home','away'].every(side=>setup.teams?.[side]?.starters?.length===11))
       throw new TypeError('11v11 setup must use validated E1 formation schema');
@@ -54,6 +56,10 @@ export class FullMatchSimulation {
       throw new RangeError('Invalid substitution limits');
     this.setup=structuredClone(setup);
     this.duration=duration;
+    // Law 7: these are per-half *minimum* announced seconds in the scaled
+    // simulation, not an estimate inferred from every natural throw-in.
+    this.initialAddedTime=normaliseAddedTime(addedTimeSeconds);
+    this.addedTime={...this.initialAddedTime};
     this.localMultiplayer=Boolean(localMultiplayer);
     this.substitutionLimit=substitutionLimit;
     this.substitutionWindows=substitutionWindows;
@@ -89,6 +95,7 @@ export class FullMatchSimulation {
   }
 
   reset(){
+    this.addedTime={...this.initialAddedTime};
     this._accumulator=0;this._edges={home:{},away:{}};
     this._kickLock=0;this._aiClock=0;this._passCandidate=null;
     this._goalKickRelease=0;
@@ -96,7 +103,9 @@ export class FullMatchSimulation {
     this.state={
       mode:'full-match',schemaVersion:2,field:FULL_FIELD,
       phase:'ready',period:1,elapsed:0,minute:0,
-      match:{duration:this.duration,remaining:this.duration,finished:false},
+      match:{duration:this.duration,
+        remaining:this.duration+this.addedTime.first+this.addedTime.second,
+        addedTime:{...this.addedTime},displayClock:"00'",finished:false},
       teams:{home:{id:this.setup.teams.home.id,name:this.setup.teams.home.name,
         formation:this.setup.teams.home.formation},
         away:{id:this.setup.teams.away.id,name:this.setup.teams.away.name,
@@ -163,6 +172,27 @@ export class FullMatchSimulation {
     this._setSelected('home',homeAttacker?.id||null);
     if(this.localMultiplayer)this._setSelected('away',awayAttacker?.id||null);
   }
+  /**
+   * Referee may raise, but never reduce, announced minimum additional time.
+   * Separate halves cannot compensate for a timing error in the other half.
+   */
+  announceAddedTime(seconds){
+    if(typeof seconds!=='number'||!Number.isFinite(seconds)
+      ||seconds<0||seconds>3600)throw new RangeError('Invalid added time');
+    if(!['playing','stoppage'].includes(this.state.phase))return false;
+    const half=this.state.period===1?'first':'second';
+    if(seconds+EPS<this.addedTime[half])return false;
+    if(Math.abs(seconds-this.addedTime[half])<EPS)return true;
+    this.addedTime[half]=seconds;
+    const clock=computeFullMatchClock({elapsed:this.state.elapsed,
+      duration:this.duration,period:this.state.period,addedTime:this.addedTime});
+    this.state.match.addedTime={...this.addedTime};
+    this.state.match.remaining=clock.remaining;
+    this.state.minute=clock.minute;
+    this.state.match.displayClock=clock.displayClock;
+    this._event('added-time',half+' half: referee announces minimum '+seconds+' seconds');
+    return true;
+  }
   start(){
     if(this.state.phase!=='ready')return false;
     this.state.phase='playing';
@@ -175,6 +205,10 @@ export class FullMatchSimulation {
       this._prepareKickoff('away');
       this.state.phase='playing';
       this._openWindow={home:false,away:false};
+      const clock=computeFullMatchClock({elapsed:this.state.elapsed,
+        duration:this.duration,period:2,addedTime:this.addedTime});
+      this.state.minute=clock.minute;
+      this.state.match.displayClock=clock.displayClock;
       this._event('second-half','Babak kedua dimulai.');
       return true;
     }
@@ -656,9 +690,14 @@ export class FullMatchSimulation {
 
   _tick(dt,orders) {
     const state=this.state;
-    state.elapsed=Math.min(this.duration,state.elapsed+dt);
-    state.minute=Math.floor(state.elapsed/this.duration*90);
-    state.match.remaining=Math.max(0,this.duration-state.elapsed);
+    const time=computeFullMatchClock({
+      elapsed:state.elapsed+dt,duration:this.duration,
+      period:state.period,addedTime:this.addedTime,
+    });
+    state.elapsed=Math.min(time.fulltimeWhistle,state.elapsed+dt);
+    state.minute=time.minute;
+    state.match.remaining=time.remaining;
+    state.match.displayClock=time.displayClock;
     const home=orders.home, away=orders.away;
     if(state.advantage){
       state.advantage.remaining=Math.max(0,state.advantage.remaining-dt);
@@ -731,10 +770,10 @@ export class FullMatchSimulation {
     }
     this._ball(dt);
     if(state.phase!=='playing')return;
-    if(state.elapsed>=this.duration-EPS){
+    if(state.period===2&&state.elapsed>=time.fulltimeWhistle-EPS){
       state.phase='finished';state.match.finished=true;state.restart=null;state.advantage=null;
       this._event('fulltime','Full-time: '+state.score.home+'–'+state.score.away);
-    }else if(state.period===1&&state.elapsed>=this.duration/2-EPS){
+    }else if(state.period===1&&state.elapsed>=time.halftimeWhistle-EPS){
       state.phase='halftime';state.restart=null;state.advantage=null;
       this._event('halftime','Half-time');
     }
