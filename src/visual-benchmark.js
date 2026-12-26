@@ -40,6 +40,11 @@ ground.receiveShadow = true;
 scene.add(ground);
 const actors = [];
 let elapsed = 0;
+let frozenAt = null;
+window.__VISUAL01_DIAG__ = Object.freeze({
+  freeze(at = 0.75) { frozenAt = Number.isFinite(at) ? Math.max(0, at) : 0.75; elapsed = frozenAt; },
+  unfreeze() { frozenAt = null; },
+});
 let last = performance.now();
 let collecting = null;
 let configurationVersion = 0;
@@ -88,11 +93,12 @@ function setCamera() {
   const count = actors.length;
   const rows = Math.ceil(count / Math.ceil(Math.sqrt(count)));
   const spread = Math.max(2.8, (Math.ceil(Math.sqrt(count)) - 1) * 2.7);
-  const distance = spread * 1.6 + 5.5;
+  const distance = count === 1 ? 4.3 : spread * 1.6 + 5.5;
+  const height = count === 1 ? 1.75 : 2.1 + rows;
   const angle = cameraInput.value;
-  if (angle === 'side') camera.position.set(distance, 2.1 + rows, 0);
-  else if (angle === 'back') camera.position.set(0, 2.1 + rows, -distance);
-  else camera.position.set(0, 2.1 + rows, distance);
+  if (angle === 'side') camera.position.set(distance, height, 0);
+  else if (angle === 'back') camera.position.set(0, height, -distance);
+  else camera.position.set(0, height, distance);
   camera.lookAt(0, 0.92, 0);
 }
 function resize() {
@@ -156,8 +162,9 @@ async function measure() {
   return finishSample(sample);
 }
 function updateScene(dt) {
-  elapsed += dt;
-  for (let i = 0; i < actors.length; i++) actors[i].update(playerPose(i), dt, elapsed);
+  if (frozenAt === null) elapsed += dt;
+  else elapsed = frozenAt;
+  for (let i = 0; i < actors.length; i++) actors[i].update(playerPose(i), frozenAt === null ? dt : 0, elapsed);
 }
 function animate(now) {
   const interval = now - last;
