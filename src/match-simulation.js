@@ -547,9 +547,9 @@ export class MatchSimulation {
             if (threats[0] && side && threats[0].z * dir < 12) { x = lerp(x, threats[0].x, 0.3); q = lerp(q, threats[0].z * dir - 2, 0.3); }
           }
           target = { x: clamp(x, -20, 20), z: q * dir };
-          // Search for open attacking lanes without altering the defending
-          // shape or pulling the intended pass receiver away from the ball.
-          if (owns && player.position !== 'CB') {
+          // Search for open lanes during AI possession. Preserve the legacy
+          // user-controlled pass lanes so manual pass targeting stays stable.
+          if (owns && owner?.id !== state.controlledId && player.position !== 'CB') {
             target = chooseSupportPosition({
               player, target,
               opponents: this._outfield(otherTeam(team)),
