@@ -83,7 +83,7 @@
   scrollbar-width: thin; scrollbar-color: #6c919885 transparent;
 }
 .fc-teams {
-  width: 100%; max-width: 1510px; margin: 0 auto;
+  width: 100%; max-width: 1190px; margin: 0 auto;
   display: grid; grid-template-columns: minmax(0, 1fr) 225px;
   column-gap: clamp(16px, 3vw, 40px); align-items: start;
 }
@@ -291,8 +291,8 @@
   .fc-club-picker {height:44px;padding-bottom:4px;}
   .fc-crest {height:38px;width:35px;font-size:12px;}
   .fc-club-select {font-size:15px;}
-  .fc-pitch {height:clamp(270px,43vh,370px);}
-  .fc-editor-root[data-editor-mode="local"] .fc-pitch {height:clamp(258px,40vh,330px);}
+  .fc-pitch {height:clamp(360px,55vh,430px);}
+  .fc-editor-root[data-editor-mode="local"] .fc-pitch {height:clamp(315px,47vh,375px);}
   .fc-bench {min-height:120px;padding:8px 11px 9px;}
   .fc-bench-title {margin-bottom:4px;}
   .fc-reserve .fc-portrait {height:30px;width:25px;}
