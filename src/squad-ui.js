@@ -244,6 +244,8 @@ export function createSquadUI({ container, onApply, onClose }) {
     }
     card.boardHint.textContent = 'Posisi ' + slot + ' dipilih. Pilih cadangan atau pemain inti lain di bawah.';
     renderCandidates(side, clubFor(side));
+    for (const [key, shortcut] of elements.teamTabs || []) shortcut.setAttribute('aria-pressed', String(key === side));
+    if (activeMenu === 'players') renderMenu();
   }
 
   function renderCandidates(side, club) {
@@ -560,6 +562,7 @@ export function createSquadUI({ container, onApply, onClose }) {
         const buttons = element('div', 'squad-tactic-options');
         for (const [value, label] of options) {
           const item = button(label, 'squad-tactic-option', () => {
+            if (!opened || importing || applying) return;
             selection[side + 'Style'] = value;
             renderMenu();
             notify('info', 'Pendekatan ' + (clubFor(side)?.name || side) + ': ' + label.toLowerCase() + '.');
@@ -588,6 +591,7 @@ export function createSquadUI({ container, onApply, onClose }) {
           const player = club?.players.find(item => item.id === selection[side + 'Lineup']?.[slot]);
           if (!player) continue;
           const item = button(slot + ' · ' + player.name, 'squad-role-option', () => {
+            if (!opened || importing || applying) return;
             selection[side + 'CaptainId'] = player.id;
             renderTeam(side);
             renderMenu();
