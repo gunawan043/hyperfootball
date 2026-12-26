@@ -261,6 +261,20 @@ export function createSquadUI({ container, onApply, onClose }) {
       field.append(card);
     }
     node.append(field);
+    // SwiftShader's software hit-test occasionally routes a visible player
+    // marker click to its pitch parent. Recover the real pointer interaction
+    // geometrically, without activating a different slot or double-firing.
+    node.addEventListener('click', event => {
+      if (event.target.closest?.('.fc-player')) return;
+      for (const candidate of node.querySelectorAll('.fc-player')) {
+        const bounds = candidate.getBoundingClientRect();
+        if (event.clientX >= bounds.left && event.clientX <= bounds.right
+          && event.clientY >= bounds.top && event.clientY <= bounds.bottom) {
+          fieldPress(side, candidate.dataset.slot);
+          return;
+        }
+      }
+    });
     return node;
   }
 
