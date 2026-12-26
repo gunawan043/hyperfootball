@@ -223,6 +223,37 @@ export function evaluateHandball({
       z:penalty?(-dir)*(field.length/2-11):player.z})});
 }
 
+/**
+ * Conservative Law 12 opportunity assessment for a ball-carrying attacker.
+ * Count active opponents (excluding the offender) between the victim and goal.
+ * These are explicit observed positions, never random guesses about intent.
+ * A loose ball or missing positional context cannot establish DOGSO / SPA.
+ */
+export function assessFoulOpportunity({victim,offender,defenders,field,
+  attackDirection=1,controlled=false}={}) {
+  const none=Object.freeze({kind:null,reason:'insufficient-opportunity'});
+  if(!controlled||!victim||!offender||!Array.isArray(defenders)||!field
+    ||![victim.x,victim.z,offender.x,offender.z,field.width,field.length].every(finite)
+    ||field.width<=0||field.length<=0)return none;
+  const dir=attackSign(attackDirection);
+  const goal=field.length/2;
+  const forward=victim.z*dir;
+  const remaining=goal-forward;
+  if(forward<=0||remaining<0)return none;
+  const eligible=defenders.filter(p=>p&&p.id!==offender.id&&p.team===offender.team
+    &&p.active!==false&&!p.discipline?.red&&finite(p.x)&&finite(p.z));
+  // Missing defence snapshot must not be treated as an open goal.
+  if(!eligible.length)return none;
+  const ahead=eligible.filter(p=>p.z*dir>forward+.3);
+  const central=Math.abs(victim.x)<=Math.min(12,field.width*.18);
+  if(central&&remaining<=28&&ahead.length<=1)
+    return Object.freeze({kind:'dogso',reason:'clear-goal-scoring-opportunity'});
+  if(remaining<=45&&Math.abs(victim.x)<=Math.min(24,field.width*.4)
+    &&ahead.length<=3)
+    return Object.freeze({kind:'spa',reason:'promising-attack'});
+  return none;
+}
+
 /** A foul only occurs on a *deliberate* tackle attempt in contact distance. */
 export function evaluateTackle({tackler,victim,ball,fromBehind=false,playedBall=false,
   force=0,field,attackDirection}={}) {
