@@ -2,6 +2,23 @@
 
 **Status:** keputusan desain Fase B (B0) — 26 Desember 2026.
 
+## Keputusan produk terbaru — 1 vs 2 pemain manusia (menggantikan mandat B0.3/B0.4b sebelumnya)
+
+**26 Desember 2026 — Perintah pengguna yang berlaku untuk pengembangan berikutnya:**
+
+| Mode permainan | Team Management yang ditampilkan |
+| --- | --- |
+| **Single Player (1 manusia vs CPU)** | **Satu** panel pengaturan untuk tim yang dikendalikan pemain. Tim lawan tetap tersedia di match setup, tetapi editor kedua tidak wajib tampil. |
+| **Local Multiplayer (2 manusia dalam satu layar)** | **Dua** panel pengaturan tim **bersamaan** di satu layar, satu untuk setiap pemain. Keduanya dapat mengubah formasi, susunan, taktik dan bangku masing-masing tanpa saling mengganggu. |
+
+Pada **setiap** panel, pemain inti hanya ada sebagai marker pada diagram lapangan; panel di **kanan** lapangan berisi **pemain cadangan saja**, tidak menyalin daftar inti. Tukar posisi inti lewat dua marker lapangan. Tidak perlu memindahkan daftar pemain ke bawah lapangan.
+
+Mode harus dipilih secara eksplisit; jangan menganggap dua panel tim pada versi sekarang berarti sudah ada dua pemain manusia yang bisa bermain. **Saat keputusan ini dicatat, `main` masih menampilkan dua editor tim untuk mode yang ada; UI mode-aware dan multiplayer lokal belum diimplementasikan.** Pertahankan kode dan pengujian yang berfungsi sambil menambah pemilihan mode, input terpisah dan test deterministik secara bertahap.
+
+**Gate implementasi:** satu pemain → satu editor dan bench; dua pemain lokal → dua editor dan dua bench; data pemain tetap 5v5 per tim, lineup tidak terduplikasi, input pemain tidak saling mengubah tim, pilihan dapat disimpan/dipulihkan tanpa merusak replay. Keyboard/mouse tetap input utama PC; controller opsional.
+
+Bagian B0.3/B0.3.2/B0.4b di bawah adalah **catatan historis implementasi** dan tidak lagi menjadi mandat bahwa kedua tim *harus* ditampilkan pada Single Player.
+
 ## Dasar referensi visual
 
 Pengguna memberikan screenshot layar manajemen PSG pada sebuah game sepak bola mirip PES: sisi kiri memuat diagram lapangan dengan potret pemain dan posisi; sisi kanan memuat susunan inti dan cadangan dengan singkatan posisi serta nilai pemain. Tampak notasi formasi **4-2-2-2**, nama pemain, nomor dan beberapa nilai, serta tindakan `Lineup/Edit Position`. Screenshot adalah **rujukan struktur dan pengalaman**, bukan data skuad PSG terkini, rating resmi, aset wajah, atau lisensi penggunaan elemen antarmuka.
@@ -43,7 +60,7 @@ Saat ini `src/squad-ui.js` sudah memiliki pemilihan dua klub, lima dropdown slot
 5. **E**: arsitektur formasi 11v11 dan variasi seperti 4-2-2-2 setelah fitur match yang mendukung tersedia.
 
 
-## Keputusan desain terkoreksi — B0.3 (26 Desember 2026)
+## Arsip keputusan B0.3 — historis, digantikan mode-aware (26 Desember 2026)
 
 **Kedua tim wajib tampil pada layar manajemen yang sama.** Jangan menyembunyikan salah satunya ketika memilih pengaturan. Pada desktop lebar, kedua tim ditampilkan berdampingan; di masing-masing tim, **diagram formasi berada di kiri dan daftar pemain inti/cadangan di kanan**, bukan di bawah. Ketika layar mengecil, kedua tim masih tersedia dengan scroll; daftar tetap berada di sisi lapangan, bukan berpindah ke bawah. Navigasi Tim Kamu/Lawan hanyalah pintasan fokus.
 
@@ -60,7 +77,7 @@ Menu konsol yang ditampilkan:
 Keputusan ini menggantikan usulan awal untuk hanya menampilkan satu tim pada satu waktu. Referensi EA Sports FC/FIFA/PES digunakan untuk alur interaksi dan hierarki, tetapi Hyperfootball tetap memakai identitas visual orisinal. Penerimaan memerlukan screenshot desktop yang memperlihatkan kedua tim dan dua panel pemain di samping lapangan, serta tes mobile, interaksi, snapshot dan WebGL.
 
 
-## Implementasi revisi kedua — B0.3.2 (26 Desember 2026)
+## Arsip implementasi B0.3.2 — historis, digantikan mode-aware (26 Desember 2026)
 
 - **Prinsip yang diwajibkan:** layar penuh dengan **dua tim secara bersamaan**; setiap tim menempatkan formasi di kiri dan **seluruh inti/cadangan di kanan**. Kedua sisi dapat diedit independen, tidak bergantian satu tim fullscreen. Pada mobile, konten tetap berdampingan di dalam scroll horizontal; tambahkan shortcut roster lebih mudah pada tahap lanjutan.
 - **Pola visual:** mengambil inspirasi dari struktur pengaturan skuad FIFA/EA FC dan PES/eFootball, tetapi memakai lambang dan siluet orisinal, tidak menyalin scan wajah, foto pemain, grafis UI atau rating resmi.
@@ -71,7 +88,7 @@ Keputusan ini menggantikan usulan awal untuk hanya menampilkan satu tim pada sat
 - **Penyempurnaan yang belum selesai:** tampilan wajah pemain berizin/berkualitas, navigasi liga dan negara dari data provider, instruksi individu lanjutan, set-piece, 11v11, pengaturan kontroler penuh, dan deployment Site. Jangan klaim setara produk FIFA/PES pada hal-hal ini.
 
 
-## Koreksi final B0.4b — Pemain inti tidak diduplikasi di kanan (2026-12-26)
+## Arsip B0.4b — bench-only tetap berlaku, aturan dua tim selalu sudah diganti (2026-12-26)
 
 **Aturan desain terbaru (menggantikan uraian B0.3.2):** layar manajemen selalu menampilkan kedua tim. Untuk **setiap** tim, lapangan formasi berada di kiri, dan panel di kanan memuat **pemain cadangan saja**. Kelima pemain inti cukup ditampilkan sebagai marker di lapangan. Jangan mengembalikan daftar pemain inti atau kandidat pertukaran pemain inti ke panel kanan.
 
