@@ -386,7 +386,8 @@ export class FullMatchSimulation {
         this.state.period===1?'away':'home';
       if(Math.abs(x)+FULL_FIELD.ballRadius<FULL_FIELD.goalWidth/2){
         this.state.score[attacking]++;
-        this._stop('goal',other(attacking),{x:0,z:0},'GOAL for '+attacking);
+        this._stop('kickoff',other(attacking),{x:0,z:0},'GOAL for '+attacking);
+        this._event('goal','GOAL for '+attacking,{scoringTeam:attacking});
       }else{
         const touched=this._actor(ball.lastTouched)?.team;
         const defending=other(attacking);
