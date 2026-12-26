@@ -95,8 +95,12 @@ try {
   check(await home.locator('.squad-pitch-player[data-slot="GK"]').getAttribute('aria-label')
     !== null, 'Pitch cards were not refreshed after keeper substitution');
 
+  await home.locator('.squad-board').evaluate(element =>
+    element.scrollIntoView({ block: 'start', behavior: 'instant' }));
   await screenshot('02-formation-desktop.png');
   await page.setViewportSize({ width: 390, height: 844 });
+  await home.locator('.squad-board').evaluate(element =>
+    element.scrollIntoView({ block: 'start', behavior: 'instant' }));
   const mobile = await page.locator('#squad-modal').evaluate(element => {
     const bounds = element.getBoundingClientRect();
     return { left: bounds.left, right: bounds.right, width: bounds.width };
