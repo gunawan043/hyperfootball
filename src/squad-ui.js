@@ -159,7 +159,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     for (const side of ['home', 'away']) {
       const card = teamElements.get(side);
       for (const candidate of card?.reserves.querySelectorAll('.squad-candidate') || []) {
-        candidate.disabled = !selectedSlots[side] || importing || applying;
+        candidate.disabled = (candidate.dataset.starterSlot == null && !selectedSlots[side]) || importing || applying;
       }
     }
   }
