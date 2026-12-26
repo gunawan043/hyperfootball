@@ -381,6 +381,17 @@ export function createMatchSetup(catalog, selection) {
     const validation = validateLineup(club, lineup);
     if (!validation.valid) fail(validation.errors.join(' '));
     teams[side] = { id: club.id, name: club.name, shortName: club.shortName, source: club.source };
+    // Optional pre-match controls; omit defaults to preserve historic snapshots.
+    const style = selection[side + 'Style'];
+    if (style != null && !['balanced', 'defensive', 'attacking'].includes(style))
+      fail('Pendekatan taktik tim tidak valid.');
+    if (style && style !== 'balanced') teams[side].style = style;
+    const captainId = selection[side + 'CaptainId'];
+    if (captainId != null) {
+      if (typeof captainId !== 'string' || !Object.values(lineup).includes(captainId))
+        fail('Kapten harus merupakan pemain inti yang sah.');
+      teams[side].captainPlayerId = captainId;
+    }
     lineups[side] = LINEUP_SLOTS.map(slot => {
       const player = club.players.find(item => item.id === lineup[slot]);
       if (allPlayers.has(player.id)) fail('Pemain yang sama tidak dapat berada pada kedua tim.');
