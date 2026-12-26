@@ -15,7 +15,7 @@
 4. **Ketidakcocokan terhadap brief atlet v2:** source `src/footballer.js` yang ditemukan menampilkan satu profil kepala dan satu bentuk dasar rambut; warna rambut sedikit berubah berdasarkan nomor. Tidak ditemukan implementasi bentuk kepala/rambut `oval-crop`, `angular-swept`, `broad-curls` yang sebelumnya disebut sebagai hasil VISUAL-01. Perlu menemukan commit/kode visual v2 asli atau menetapkan gap ini sebagai pekerjaan integrasi tersendiri. Jangan menerima model ini sebagai sudah memenuhi tiga variasi.
 5. Build/test terbaru **belum bisa dijalankan dalam runtime saat ini**: checkout via `git clone https://github.com/gunawan043/hyperfootball.git` gagal karena `Could not resolve host: github.com`; path workspace `/workspace/scratch` juga tidak ada. GitHub connector menyediakan pemeriksaan file dan commit tetapi tidak menjalankan npm.
 6. Chromium lokal sudah pernah gagal inisialisasi EGL/ANGLE pada percobaan sebelumnya; **tidak ada screenshot aktual, konteks WebGL yang dikonfirmasi, metrik FPS aktual, ataupun bukti before/after baru yang sah** dalam checkpoint ini.
-7. GitHub Actions pada branch ini dipersiapkan agar Node test/build dan WebGL Chromium bisa dijalankan pada runner terpisah. Ketika diperiksa sesudah membuka draft PR, daftar workflow run untuk branch ini masih kosong. Jangan mengklaim tes/build/benchmark berhasil sampai workflow selesai dan artifact diperiksa.
+7. GitHub Actions pada branch ini kini berjalan. Workflow utama `Hyperfootball CI` run [51929883783](https://github.com/gunawan043/hyperfootball/actions/runs/51929883783) selesai **success** pada commit `e0c0634`: langkah `npm ci`, `npm test`, `npm run build` semuanya **success**. Workflow `VISUAL-01 WebGL diagnostic` run [51929903007](https://github.com/gunawan043/hyperfootball/actions/runs/51929903007) sudah meluluskan `npm ci`, `npm test`, dan `npm run build`; instalasi browser / render WebGL masih berjalan saat pengecekan ini. Jangan mengklaim benchmark berhasil sebelum selesai dan artifact diperiksa.
 
 ## Perubahan yang sudah disimpan
 
@@ -39,7 +39,7 @@
 | 1/4/10/22 pemain | Tersedia pada harness; belum ada hasil pengukuran |
 | Screenshot before/after | Belum tersedia |
 | FPS, frame time, draw calls, triangles aktual | Belum tersedia |
-| Tes dan build repository terkini | Belum dijalankan |
+| Tes dan build repository terkini | **Lulus di GitHub Actions** (run 51929883783; ulang pada run visual 51929903007 telah lulus hingga tahap build) |
 | Integrasi/merge | Tidak dilakukan |
 | Deployment | Tidak dilakukan |
 
