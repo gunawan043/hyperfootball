@@ -328,3 +328,17 @@ body:not(.is-match) .match-only { display: none !important; }
 @media(prefers-reduced-motion:reduce) {
   .away-charge-indicator,.away-charge-track > span {transition:none;}
 }
+
+
+/* At 1366x768, adding the human-count selector makes the primary Start CTA
+   overlap the old bottom-left "Atur tim" action. Keep both fully clickable:
+   cluster secondary actions on the opposite side of the welcome screen. */
+@media (min-width: 1001px) and (min-height: 520px) and (max-height: 860px) {
+  .is-match:not(.is-playing) .welcome-bottom {
+    justify-content: flex-end;
+    gap: 12px;
+  }
+  .is-match:not(.is-playing) .welcome-bottom #squad-button {
+    margin-left: auto;
+  }
+}
