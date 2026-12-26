@@ -25,6 +25,8 @@ test('tactical preview only shows genuine non-default per-slot instructions', ()
   assert.equal(describeTacticalPreview('CB', {}, 'attack'), null);
   assert.equal(describeTacticalPreview('CB', null, 'defense'), null);
   assert.equal(describeTacticalPreview('CB', { CB: { attack: 'fake' } }, 'attack'), null);
+  assert.equal(describeTacticalPreview('CB', { CB: { attack: 'toString' } }, 'attack'), null);
+  assert.equal(describeTacticalPreview('CB', { CB: { defense: 'constructor' } }, 'defense'), null);
   assert.throws(() => describeTacticalPreview('CB', {}, 'unknown'), RangeError);
 });
 
