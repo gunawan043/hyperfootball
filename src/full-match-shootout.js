@@ -24,7 +24,7 @@ export class FullPenaltyShootout {
   }
   take({side,aim=0,keeperDive=0,power=.76,accuracy=.70}={}) {
     if(this.state.status!=='shooting')throw new Error('Shootout already completed');
-    if(side!==this.state.next)throw new RangeError('Wrong team's penalty turn');
+    if(side!==this.state.next)throw new RangeError("Wrong team penalty turn");
     if(![aim,keeperDive,power,accuracy].every(valid)
       ||Math.abs(aim)>1||Math.abs(keeperDive)>1
       ||power<0||power>1||accuracy<0||accuracy>1)
