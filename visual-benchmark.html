@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VISUAL-01 · WebGL Acceptance Harness</title>
+<style>
+:root{font:14px system-ui,sans-serif;color:#e8f0f5;background:#111923}
+body{margin:0;display:grid;grid-template-columns:minmax(0,1fr) 290px;min-height:100vh}
+main{min-width:0;position:relative;background:#17232b}
+canvas{display:block;width:100%;height:100vh}
+aside{padding:18px;background:#17212b;border-left:1px solid #354653;overflow:auto}
+h1{font-size:19px;margin:0 0 10px}h2{font-size:15px}
+label{display:block;margin:12px 0}
+select,button{background:#233646;color:white;border:1px solid #577181;border-radius:6px;padding:9px;width:100%}
+button{margin:7px 0;cursor:pointer}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;background:#0f1820;padding:10px;border-radius:6px;max-height:38vh;overflow:auto}
+.small{font-size:12px;color:#c4d1db}
+@media(max-width:750px){body{display:block}canvas{height:65vh}aside{border-left:0}}
+</style>
+</head>
+<body>
+<main><canvas id="stage" aria-label="Model atlet v2 aktual"></canvas></main>
+<aside>
+<h1>VISUAL-01 · WebGL</h1>
+<p class="small">Diagnostik non-produksi menggunakan <code>src/footballer.js</code> aktual. Bukan bukti penerimaan sebelum capture diperiksa.</p>
+<label>Kualitas<select id="quality"><option value="high">Tinggi</option><option value="low">Ringan</option></select></label>
+<label>Jumlah pemain<select id="count"><option>1</option><option>4</option><option selected>10</option><option>22</option></select></label>
+<label>Sudut kamera<select id="camera"><option value="front">Depan</option><option value="side">Samping</option><option value="back">Belakang</option></select></label>
+<label>Pose / animasi<select id="pose"><option value="idle">Diam</option><option value="walk">Jalan</option><option value="sprint">Sprint</option><option value="dribble">Dribel</option><option value="pass">Umpan</option><option value="shot">Tembakan</option><option value="turn">Belok</option><option value="receive">Terima bola</option></select></label>
+<button id="run">Ukur konfigurasi</button>
+<button id="matrix">Ukur 8 konfigurasi</button>
+<button id="snapshot">Simpan screenshot</button>
+<button id="csv">Ekspor CSV</button>
+<div id="status" role="status">Inisialisasi WebGL…</div>
+<pre id="results"></pre>
+<p class="small">Metrik: FPS berdasarkan requestAnimationFrame, waktu frame p50/p95, draw call dan segitiga dari WebGLRenderer.info. Bandingkan pada GPU, browser, DPR, dan resolusi yang sama.</p>
+</aside>
+<script type="module" src="/src/visual-benchmark.js"></script>
+</body>
+</html>
