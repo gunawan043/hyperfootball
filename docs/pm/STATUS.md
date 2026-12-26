@@ -1,5 +1,11 @@
 # PM Status — 2026-12-27
 
+## E2 — aturan kiper, advantage, dan bola mati (27 Desember 2026)
+
+**Sudah digabung ke `main`:** [PR #36](https://github.com/gunawan043/hyperfootball/pull/36) (`55fe53e1`) tentang kiper hand control dan pelanggaran delapan detik; [PR #37](https://github.com/gunawan043/hyperfootball/pull/37) (`fd352588`) tentang advantage sederhana dan recall tendangan bebas; [PR #38](https://github.com/gunawan043/hyperfootball/pull/38) (`0e5a4747`) tentang gol langsung dan sentuhan kedua dari bola mati. CI PR #38: **366/366 unit tests, build dan Chromium/WebGL lulus.** Ketiga PR terintegrasi tanpa mengganti game 5v5, tanpa API resmi, dan tanpa Fase D.
+
+**Belum lengkap:** pelanggaran handball, back-pass ke kiper, offside aktif/deflection penuh, penundaan kartu saat advantage, injury time, prosedur penalti, VAR, keeper dan restart 2026/27 lainnya serta sistem wasit pertandingan penuh. Bagian ini harus diimplementasikan dan diuji sebelum 17 IFAB Laws dinyatakan selesai. Laporan rinci: [PHASE_E.md](../PHASE_E.md).
+
 ## Status integrasi Fase E — 27 Desember 2026
 
 **Merged into `main`:** E2 restart/offside [PR #31](https://github.com/gunawan043/hyperfootball/pull/31) `1728988b`; E3 fixture/karier [PR #32](https://github.com/gunawan043/hyperfootball/pull/32) `50d01c95`; E4 lockstep coordinator offline [PR #33](https://github.com/gunawan043/hyperfootball/pull/33) `5b501aa8`; E3 penyimpanan/migrasi [PR #34](https://github.com/gunawan043/hyperfootball/pull/34) `b5e91f9e`.
