@@ -17,7 +17,7 @@ page.on('pageerror', error => pageErrors.push(error.message));
 const check = (value, message) => { if (!value) throw new Error(message); };
 const screenshot = async name => {
   try {
-    await page.screenshot({ path: new URL(name, out).pathname, timeout: 12000, animations: 'disabled' });
+    await page.screenshot({ path: new URL(name, out).pathname, timeout: 6500, animations: 'disabled' });
     return true;
   } catch (error) {
     console.warn('Optional screenshot unavailable: ' + name + ': ' + error.message);
