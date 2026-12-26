@@ -107,7 +107,13 @@ try {
   await page.locator('.squad-mode-option[data-menu="lineup"]').click();
   await screenshot('02-both-teams-desktop.png');
 
-  check(await home.locator('.squad-pitch-player').count() === 5, 'Home pitch needs five roles');
+  check(await home.locator('.squad-starter-row').count() === 5
+    && await away.locator('.squad-starter-row').count() === 5,
+    'Both side panels must list five starting players, not just reserves');
+  await home.locator('.squad-starter-row[data-starter-slot="ST"]').click();
+  check(await home.locator('.squad-pitch-player[data-slot="ST"]').getAttribute('aria-pressed') === 'true',
+    'Clicking a player in the side roster must select that position on the field');
+    check(await home.locator('.squad-pitch-player').count() === 5, 'Home pitch needs five roles');
   check(await page.locator('.squad-team-away .squad-pitch-player').count() === 5, 'Away pitch needs five roles');
   const originalLm = await page.locator('#squad-home-lm').inputValue();
   const originalRm = await page.locator('#squad-home-rm').inputValue();
