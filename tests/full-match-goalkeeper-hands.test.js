@@ -121,7 +121,8 @@ test('A keeper with possession by feet outside their own area cannot be punished
   assert.equal(sim.state.keeperControl?.hands,false);
   for(let n=0;n<505;n++)sim.step(STEP,{});
   assert.equal(sim.state.phase,'playing');
-  assert.equal(sim.state.restart?.type,'corner',false);
+  assert.notEqual(sim.state.restart?.type,'corner',
+    'a keeper playing with the feet cannot trigger a hand-control sanction');
 });
 
 test('Illegal contact on a goalkeeper holding the ball is a free kick for the keeper team',()=>{
