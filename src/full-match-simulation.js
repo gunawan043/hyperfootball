@@ -3,7 +3,8 @@ import {computeFullMatchClock,normaliseAddedTime} from './full-match-clock.js';
 import { checkOffside, evaluateTackle, applyCard, checkSubstitution,
   keeperInsideOwnPenaltyArea, goalkeeperEightSecondCorner,
   shouldPlayAdvantage, directRestartGoalDecision, goalkeeperHandDecision,
-  evaluateHandball } from './full-match-rules.js';
+  evaluateHandball, opponentTouchOffsideDecision,
+  offsideInterferenceDecision } from './full-match-rules.js';
 
 /**
  * E2 opt-in 11v11 match laboratory, not a replacement for 5v5 MatchSimulation.
@@ -514,6 +515,50 @@ export class FullMatchSimulation {
       this._reviewAdvantagePossession();
     }
   }
+  /**
+   * An observed touch by a defending player on a free ball. Deliberate
+   * CONTROLLED play (even an inaccurate clearance) resets a pending offside
+   * phase, but a deflection or deliberate save preserves it. The visual
+   * model must provide contact classification; no intent is fabricated.
+   */
+  observeDefenderContact(playerId,{kind='deflection'}={}){
+    const player=this._actor(playerId),ball=this.state.ball;
+    if(this.state.phase!=='playing'||ball.owner||!player?.active
+      ||player.discipline.red||distance(player,ball)>1.85)
+      return {observed:false,reason:'no-contact'};
+    const decision=opponentTouchOffsideDecision({
+      pending:this.state.offsidePending,defender:player,kind,
+    });
+    if(!decision.valid)return {observed:false,reason:decision.reason};
+    ball.lastTouched=player.id;
+    this.state.ballDelivery=null;
+    this.state.keeperHandsReleased=null;
+    if(decision.reset){
+      this.state.offsidePending=null;
+      this._passCandidate=null;
+    }
+    this._event('defender-contact',player.name+' '+kind,{playerId:player.id,kind});
+    return {observed:true,reset:decision.reset,reason:decision.reason};
+  }
+  /**
+   * Explicitly observed challenge/obvious action affecting an opponent.
+   * This is separate from touching the ball: the offence can precede touch.
+   */
+  observeOffsideInterference(playerId,{opponentId,kind='challenge',impacted=false}={}){
+    const attacker=this._actor(playerId),opponent=this._actor(opponentId);
+    const decision=offsideInterferenceDecision({
+      pending:this.state.offsidePending,attacker,opponent,
+      ball:this.state.ball,kind,impacted,
+    });
+    if(this.state.phase!=='playing'||!decision.offside)
+      return {offence:false,reason:this.state.phase==='playing'
+        ?decision.reason:'not-playing'};
+    const marker=this.state.offsidePending;
+    this.state.stats[marker.side].offsides++;
+    this._stop('offside',other(marker.side),decision.spot,
+      'Offside interference by '+attacker.name);
+    return {offence:true,reason:decision.reason};
+  }
   _claimBall(){
     if(this.state.ball.owner||this._kickLock>0)return;
     const ball=this.state.ball;
@@ -523,7 +568,8 @@ export class FullMatchSimulation {
     if(this.state.offsidePending?.receiverId===claim.id){
       const marker=this.state.offsidePending;
       this.state.stats[claim.team].offsides++;
-      this._stop('offside',other(claim.team),marker.spot,'Offside: '+claim.name);
+      this._stop('offside',other(claim.team),
+        {x:claim.x,z:claim.z},'Offside: '+claim.name);
       return;
     }
     // A restart taker cannot touch the ball twice before another player.
