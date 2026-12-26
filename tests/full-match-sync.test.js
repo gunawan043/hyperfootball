@@ -50,6 +50,21 @@ test('E4 journal de-duplicates idempotent messages, rejects conflicts and sequen
   assert.equal(journal.ready(),true);
 });
 
+test('E4 packet delivery can be reordered without stalling a valid input timeline',()=>{
+  const journal=new LockstepJournal();
+  assert.equal(journal.submit(packet(1,'away',2,{moveZ:1})).accepted,true);
+  assert.equal(journal.submit(packet(1,'home',2,{moveX:.2})).accepted,true);
+  assert.equal(journal.ready(),false,'frame zero is not here yet');
+  assert.equal(journal.submit(packet(0,'home',1,{moveX:-.5})).accepted,true);
+  assert.equal(journal.submit(packet(0,'away',1,{moveZ:-1})).accepted,true);
+  assert.equal(journal.ready(),true);
+  const first=journal.next(),second=journal.next();
+  assert.equal(first.frame,0);
+  assert.equal(second.frame,1);
+  assert.equal(second.home.moveX,.2);
+  assert.equal(journal.nextFrame,2);
+});
+
 test('E4 fingerprint ignores object key order but detects state divergence',()=>{
   const a={ball:{x:1.23559,z:2},players:[{id:'A',x:1},{id:'B',x:-1}]};
   const b={players:[{x:1,id:'A'},{x:-1,id:'B'}],ball:{z:2,x:1.23559}};
