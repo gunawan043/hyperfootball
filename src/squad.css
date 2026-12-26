@@ -1350,3 +1350,9 @@
 @media (prefers-reduced-motion: reduce) {
   .squad-mode-option, .squad-team-tab, .squad-candidate, .squad-player-marker { transition: none; }
 }
+
+
+/* Keyboard prompts are primary on PC. Only expose PlayStation glyphs when
+   the browser reports a connected standard-layout gamepad. */
+.squad-pad-shortcuts { display: none; }
+.squad-pad-shortcuts.visible { display: inline-flex; flex-wrap: wrap; gap: 8px 14px; }
