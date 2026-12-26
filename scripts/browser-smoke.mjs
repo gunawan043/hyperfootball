@@ -60,12 +60,15 @@ try {
     const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
     const target = document.elementFromPoint(cx, cy);
     return { button: rect.toJSON(), pitch: parent.toJSON(), target: target?.outerHTML?.slice(0, 180),
-      position: getComputedStyle(button).position, pointerEvents: getComputedStyle(button).pointerEvents,
+      hitMarker: button.contains(target), position: getComputedStyle(button).position, pointerEvents: getComputedStyle(button).pointerEvents,
       overflow: getComputedStyle(pitch).overflow };
   });
   console.log('FIELD MARKER HIT TEST: ' + JSON.stringify(markerHit));
-  await screenshot('02-field-before-click.png');
-    await page.locator('.squad-team-home .squad-pitch-player[data-slot="ST"]').click({ timeout: 7000 });
+  check(markerHit.hitMarker, 'Pitch marker is not hit-testable by mouse');
+  // Use genuine pointer input at the verified centre. locator.click can scroll
+  // the nested modal again and move the target under the fixed header.
+  await page.mouse.click(markerHit.button.x + markerHit.button.width / 2,
+    markerHit.button.y + markerHit.button.height / 2);
   check(await page.evaluate(() => document.activeElement?.id) === 'squad-home-st',
     'Pitch player did not focus its replacement selector');
   await page.locator('#squad-home-lm').selectOption(originalRm);
