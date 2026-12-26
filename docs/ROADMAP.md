@@ -9,6 +9,10 @@ Atas arahan pemilik proyek: **Fase D (grafis/model pemain) ditunda sampai kebutu
 - **E3 prototipe:** liga/piala, mini karier dan penyimpanan lokal. Tidak ada data resmi.
 - **E4 riset:** protokol input lockstep dan pemeriksaan desinkronisasi. **Belum ada multiplayer online.**
 
+**Pembaruan 27 Desember 2026 (telah digabung):** [PR #31](https://github.com/gunawan043/hyperfootball/pull/31) memperbaiki restart 11v11 dan pengecualian offside langsung; [PR #32](https://github.com/gunawan043/hyperfootball/pull/32) mengikat laga pada jadwal liga/karier dengan kandang-tandang yang benar; [PR #33](https://github.com/gunawan043/hyperfootball/pull/33) menghubungkan journal dua manusia ke mesin 11v11 secara deterministik (offline, **bukan jaringan**); [PR #34](https://github.com/gunawan043/hyperfootball/pull/34) memperkuat simpan/muat karier dan migrasi liga lama. Keempat PR lolos tes/build/browser branch masing-masing. Rincian acceptance dan backlog tetap di [PHASE_E.md](PHASE_E.md).
+
+**Fokus E berikutnya:** engine 11v11 lebih lengkap (advantage, deflection, tambahan waktu, penjaga gawang dan adu penalti terintegrasi), kalender/kontrak/scouting karier, lalu server jaringan otoritatif jika sumber daya hosting tersedia. Grafis Fase D dan API tetap ditahan.
+
 Hasil D1 benchmark yang sebelumnya sudah terintegrasi tidak dihapus, tetapi pengembangan D2/D3 tetap **ditahan**. Eksperimen 11v11 menggunakan arena 2D terpisah supaya tidak membuat perubahan visual fase D sebelum API siap. **Status akhir tiap tahap bergantung pada CI, browser dan pengujian nyata; seluruh Fase E belum dapat diklaim selesai.**
 
 
