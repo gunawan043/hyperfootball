@@ -58,3 +58,14 @@ Menu konsol yang ditampilkan:
 - **Data:** status provider, impor/ekspor katalog yang telah ada, dan sumber/timestamp.
 
 Keputusan ini menggantikan usulan awal untuk hanya menampilkan satu tim pada satu waktu. Referensi EA Sports FC/FIFA/PES digunakan untuk alur interaksi dan hierarki, tetapi Hyperfootball tetap memakai identitas visual orisinal. Penerimaan memerlukan screenshot desktop yang memperlihatkan kedua tim dan dua panel pemain di samping lapangan, serta tes mobile, interaksi, snapshot dan WebGL.
+
+
+## Implementasi revisi kedua — B0.3.2 (26 Desember 2026)
+
+- **Prinsip yang diwajibkan:** layar penuh dengan **dua tim secara bersamaan**; setiap tim menempatkan formasi di kiri dan **seluruh inti/cadangan di kanan**. Kedua sisi dapat diedit independen, tidak bergantian satu tim fullscreen. Pada mobile, konten tetap berdampingan di dalam scroll horizontal; tambahkan shortcut roster lebih mudah pada tahap lanjutan.
+- **Pola visual:** mengambil inspirasi dari struktur pengaturan skuad FIFA/EA FC dan PES/eFootball, tetapi memakai lambang dan siluet orisinal, tidak menyalin scan wajah, foto pemain, grafis UI atau rating resmi.
+- **Menu yang berfungsi:** pemilihan klub dua direktori pencarian, susunan, tiga formasi 5v5, tiga pendekatan taktik, penunjukan kapten, detail atribut berdasarkan profil sumber, impor/ekspor dan metadata provider.
+- **Formasi playable:** `diamond` 1–2–1, `shield` 2–1–1, `spear` 1–1–2, masing-masing mempertahankan lima slot kontrak simulasi `GK,CB,LM,RM,ST`. Label peran pada tampilan mengikuti bentuk (misalnya LB/RF) dan pemain yang terpasang di luar posisi aslinya diberi indikator. Identitas role engine tetap pada kontrak 5v5 yang sekarang; ini **bukan** mesin aturan/peran 11v11.
+- **Semantik penggantian:** pilih titik lapangan lalu cadangan, atau pilih cadangan terlebih dahulu kemudian tentukan titik lapangan. Validasi posisi kiper dan pemain unik tetap berlaku; seluruh perubahan pada draft hingga diterapkan.
+- **Penerimaan:** CI [51945006113](https://github.com/gunawan043/hyperfootball/actions/runs/51945006113) **260/260** tes dan build lulus; browser [51945006099](https://github.com/gunawan043/hyperfootball/actions/runs/51945006099) Chromium/WebGL2 lulus dengan screenshot awal dua tim, menu formasi dan mobile. Screenshot tambahan opsional yang melewati batas waktu tidak boleh dianggap bukti QA visual; browser asserts utama lulus.
+- **Penyempurnaan yang belum selesai:** tampilan wajah pemain berizin/berkualitas, navigasi liga dan negara dari data provider, instruksi individu lanjutan, set-piece, 11v11, pengaturan kontroler penuh, dan deployment Site. Jangan klaim setara produk FIFA/PES pada hal-hal ini.
