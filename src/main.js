@@ -5,12 +5,14 @@ import './visuals.css';
 import './player-ratings.css';
 import './squad.css';
 import './squad-integration.css';
+import './fc-console.css';
+import './fc-kickoff.css';
 import { FIELD } from './simulation.js';
 import { createGameRenderer } from './renderer.js';
 import { GameSession } from './session.js';
 import { createPlayerProfileUI } from './player-profile-ui.js';
 import { createDemoCatalog, mergeCatalog, createDefaultLineup, createMatchSetup } from './roster.js';
-import { createSquadUI } from './squad-ui.js';
+import { createSquadUI } from './fc-squad-ui.js';
 import { readKeyboardAxes } from './local-keyboard.js';
 
 const $ = id => document.getElementById(id);
@@ -136,8 +138,6 @@ function syncTeamLabels() {
 function openSquad() {
   if (started || selectedMode !== 'match') return;
   closeInspection(false);
-  // The playable match currently controls one human; the two-editor
-  // Team Management layout is only an explicitly marked preview for now.
   squadUI.open({ catalog: rosterCatalog, selection: squadSelection, editorMode: matchPlayerMode });
   openModal('squad');
 }
@@ -988,6 +988,9 @@ function updateTouchToggles() {
 
 $('start-button').addEventListener('click', startGame);
 $('squad-button').addEventListener('click', openSquad);
+$('fc-nav-squad').addEventListener('click', openSquad);
+$('fc-nav-settings').addEventListener('click', () => openModal('settings'));
+$('fc-nav-preview').addEventListener('click', () => $('start-button').focus({ preventScroll: true }));
 $('inspect-player-button').addEventListener('click', openInspection);
 $('inspection-exit').addEventListener('click', () => closeInspection());
 $('inspection-play').addEventListener('click', startGame);
