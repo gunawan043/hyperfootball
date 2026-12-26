@@ -1,4 +1,17 @@
 # Hyperfootball — Roadmap Pengembangan Terpadu
+
+## Prioritas baru — Fase E, Fase D ditunda (26 Desember 2026)
+
+Atas arahan pemilik proyek: **Fase D (grafis/model pemain) ditunda sampai kebutuhan dari data API asli tersedia**; aktivasi API B2 juga ditunda. Fokus aktif sekarang adalah **Fase E**. Modul eksperimental E1–E4 dan tautan browser LAB dijelaskan secara terpisah di [PHASE_E.md](PHASE_E.md).
+
+- **E1 fondasi:** kontrak 11 pemain per tim (formasi 4-3-3, 4-4-2, 4-2-3-1, 4-2-2-2, 3-5-2), lapangan 105×68m, identitas unik.
+- **E2 prototipe:** 22 pemain, fixed-step, offside, pelanggaran, kartu, penalti, pergantian 5/3, dua babak dan uji keyboard lokal. Masih butuh kalibrasi penuh.
+- **E3 prototipe:** liga/piala, mini karier dan penyimpanan lokal. Tidak ada data resmi.
+- **E4 riset:** protokol input lockstep dan pemeriksaan desinkronisasi. **Belum ada multiplayer online.**
+
+Hasil D1 benchmark yang sebelumnya sudah terintegrasi tidak dihapus, tetapi pengembangan D2/D3 tetap **ditahan**. Eksperimen 11v11 menggunakan arena 2D terpisah supaya tidak membuat perubahan visual fase D sebelum API siap. **Status akhir tiap tahap bergantung pada CI, browser dan pengujian nyata; seluruh Fase E belum dapat diklaim selesai.**
+
+
 **Ditetapkan:** 26 Desember 2026  
 **Sumber kebenaran:** `main` di [gunawan043/hyperfootball](https://github.com/gunawan043/hyperfootball).  
 **Model kerja:** satu PM / satu backlog / satu branch rilis. Kontribusi tim hanya diterima setelah review, integrasi, CI, dan verifikasi sesuai fitur.
