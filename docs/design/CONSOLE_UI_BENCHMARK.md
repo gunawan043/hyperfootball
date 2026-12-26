@@ -12,12 +12,12 @@
 Jangan menyalin logo EA, gambar wajah berlisensi, font proprietary, ikon PS5, grafik UI, atau rating resmi. Identitas visual dan aset Hyperfootball harus orisinal. Persamaan yang dituju adalah mutu, keterbacaan, respons dan alur, bukan reproduksi aset berpemilik.
 
 
-**Keputusan produk terbaru (26 Desember 2026):** Aturan terdahulu yang mewajibkan *dua tim selalu* terlihat telah diganti oleh **satu editor untuk Single Player** dan **dua editor berdampingan untuk Local Multiplayer dua pemain manusia**. Kode `main` saat keputusan ini dicatat masih memakai editor dua tim tanpa mode multiplayer lokal. **Jangan menganggap pergantian panel sebagai multiplayer yang sudah berfungsi.**
+**Keputusan produk terbaru (26 Desember 2026):** Aturan terdahulu yang mewajibkan *dua tim selalu* terlihat telah diganti oleh **satu editor untuk Single Player** dan **dua editor berdampingan untuk Local Multiplayer dua pemain manusia**. Saat keputusan ini semula dicatat, kode masih memakai dua editor tanpa mode manusia kedua. **Implementasi sejak PR #24 (`893bfe31`) sudah mendukung dua manusia yang bermain lokal dengan satu keyboard; angka dua panel kini berdasarkan pilihan mode match dan bukan sekadar pratinjau.** Dua gamepad dan online belum didukung.
 
 ## Kontrak UX pengguna — jangan diubah
 
 1. **Single Player / satu pemain manusia:** Team Management hanya perlu **satu editor tim**, untuk tim yang dikendalikan pemain. Lawan AI tetap dipersiapkan untuk pertandingan, tetapi **tidak** harus memiliki panel pengaturan kedua pada layar ini. Pemilihan lawan dapat berada pada alur prapertandingan terpisah.
-2. **Local Multiplayer / dua pemain manusia:** Team Management menampilkan **dua editor tim sekaligus dalam satu layar**, masing-masing untuk Pemain 1 dan Pemain 2. Kedua pemain mengatur tim mereka secara independen. Mode multiplayer lokal adalah **target pengembangan**, belum boleh dilaporkan sebagai fitur playable.
+2. **Local Multiplayer / dua pemain manusia:** Team Management menampilkan **dua editor tim sekaligus dalam satu layar**, masing-masing untuk Pemain 1 dan Pemain 2. Kedua pemain mengatur tim mereka secara independen. Mode multiplayer lokal **sudah playable dengan keyboard bersama** sejak PR #24; dua controller/gamepad fisik tetap dalam backlog.
 3. **Pada setiap editor tim:** diagram formasi di kiri, **hanya pemain cadangan** di kanan. Kelima pemain inti **hanya tampil sebagai marker di lapangan**, tidak digandakan pada panel kanan.
 4. Pemain cadangan dipilih dari panel kanan. Tukar posisi antarpemain inti lewat dua marker di lapangan; validasi penjaga gawang tidak berubah. Pada layar sempit, pertahankan hubungan lapangan-kiri / cadangan-kanan dengan navigasi scroll yang jelas.
 5. **Keyboard + mouse adalah kontrol utama PC.** `1–7` untuk menu, panah untuk fokus pemain, `Enter/Space` memilih, `Esc` kembali. `Q/E` untuk pindah tim berlaku saat ada dua panel. Controller adalah opsi tambahan; petunjuk L1/R1, silang/lingkaran dan D-pad hanya muncul jika gamepad tersambung.
@@ -43,7 +43,7 @@ Jangan menyalin logo EA, gambar wajah berlisensi, font proprietary, ikon PS5, gr
 
 ## Gerbang QA sebelum menyatakan kualitas setara konsol
 
-1. Screenshot nyata **Single Player** dengan satu pitch dan satu panel bench, serta screenshot **Local Multiplayer** dengan dua pitch dan dua panel bench pada desktop **1920×1080 dan 1366×768** dan layar sempit **390×844**. Dua panel pada mode multiplayer hanya dapat diterima setelah mode dua pemain benar-benar diimplementasikan.
+1. Screenshot nyata **Single Player** dengan satu pitch dan satu panel bench, serta screenshot **Local Multiplayer** dengan dua pitch dan dua panel bench pada desktop **1920×1080 dan 1366×768** dan layar sempit **390×844**. Dua panel sekarang memiliki jalur input manusia yang terpisah dan diuji. Kualitas fisik keyboard/gamepad dan screenshot tetap harus diperiksa.
 2. Uji keyboard, mouse, controller opsional dan navigasi mobile dengan assertions fungsional, termasuk pergantian, swap antar marker, fokus, pemilihan klub dan validasi.
 3. Uji pertandingan/replay setelah perubahan formasi dan taktik; tangkap tes browser WebGL2 tanpa page errors.
 4. Catat **FPS, frame time, draw calls, dan segitiga** pada perangkat GPU yang diketahui; bedakan pengukuran perangkat nyata dari SwiftShader/headless.
