@@ -446,7 +446,9 @@ export class FullMatchSimulation {
         'Advantage recalled after losing possession');
   }
   _tackle(player){
-    if(!player)return;
+    // Fair play: a substitute, dismissed player or an athlete at a dead ball
+    // cannot initiate a challenge, even through an internal/API call.
+    if(this.state.phase!=='playing'||!player?.active||player.discipline?.red)return;
     const owner=this._actor(this.state.ball.owner);
     if(!owner||owner.team===player.team)return;
     if(this.state.keeperControl?.keeperId===owner.id&&this.state.keeperControl.hands){
