@@ -74,6 +74,22 @@ export function goalkeeperEightSecondCorner({keeper,period=1,field,seconds,hands
   });
 }
 
+/**
+ * Narrow Law 5/12 advantage heuristic for the current planar 11v11 LAB.
+ * Only non-card, non-penalty contact fouls are considered. The victim must
+ * STILL control the ball in a useful forward attacking position. Anything
+ * reckless, a second yellow, red card or a penalty is whistled immediately.
+ * This is intentionally not a full referee judgement / VAR model.
+ */
+export function shouldPlayAdvantage({decision,victim,ballOwnerId,field,direction=1}={}) {
+  if(!decision?.foul||decision.type!=='direct-free-kick'||decision.card
+    ||!victim||victim.team!==decision.awardedTo||victim.id!==ballOwnerId
+    ||!finite(victim.z)||!field||!finite(field.length))
+    return false;
+  const forward=victim.z*attackSign(direction);
+  return forward>field.length*.15;
+}
+
 /** A foul only occurs on a *deliberate* tackle attempt in contact distance. */
 export function evaluateTackle({tackler,victim,ball,fromBehind=false,playedBall=false,
   force=0,field,attackDirection}={}) {
