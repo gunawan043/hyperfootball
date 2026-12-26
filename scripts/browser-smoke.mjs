@@ -53,6 +53,10 @@ try {
   check(await home.locator('.squad-club-crest').count() === 1
     && await away.locator('.squad-club-crest').count() === 1,
     'Both clubs must show an original crest in the team header');
+  check(await page.locator('.squad-pad-status').innerText() === 'KEYBOARD / MOUSE',
+    'Keyboard and mouse must remain the PC default');
+  check(await page.locator('.squad-pad-shortcuts').isHidden(),
+    'Console-only L1/R1 and symbol shortcuts must be hidden without a controller');
   await screenshot('02-management-open.png');
   check(await page.locator('#squad-team-tab-home').getAttribute('aria-pressed') === 'true',
     'Home shortcut should be initially active');
@@ -89,6 +93,8 @@ try {
   await page.waitForFunction(() => document.querySelector('.squad-pad-status')?.classList.contains('connected'));
   check(await page.locator('.squad-pad-status').innerText() === 'CONTROLLER TERHUBUNG',
     'Gamepad connection indicator missing');
+  check(await page.locator('.squad-pad-shortcuts').isVisible(),
+    'Console-only prompts should appear with a connected controller');
   const padPress = async (index, expectedMenu) => {
     await page.evaluate(i => { window.__testPad.buttons[i].pressed = true; }, index);
     await page.waitForFunction(menu => document.querySelector(
