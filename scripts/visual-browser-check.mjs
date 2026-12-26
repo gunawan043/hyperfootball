@@ -44,6 +44,7 @@ try {
     await page.selectOption('#count', String(athletes));
     await page.selectOption('#pose', 'sprint');
     await page.selectOption('#camera', 'front');
+    await page.evaluate(() => window.__VISUAL01_DIAG__.unfreeze());
     await page.click('#run');
     await page.waitForFunction(() => {
       const buttons = [...document.querySelectorAll('button')];
@@ -57,6 +58,8 @@ try {
       throw new Error('Invalid benchmark: ' + quality + '/' + athletes + ': ' + JSON.stringify(metric));
     }
     measurements.push(metric);
+    await page.evaluate(() => window.__VISUAL01_DIAG__.freeze(0.75));
+    await page.waitForTimeout(150);
     await page.screenshot({ path: new URL('visual-' + quality + '-' + athletes + '-front.png', out).pathname });
     if (athletes === 1) {
       for (const angle of ['side', 'back']) {
@@ -69,6 +72,7 @@ try {
   await page.selectOption('#count', '1');
   await page.selectOption('#quality', 'high');
   await page.selectOption('#camera', 'side');
+  await page.evaluate(() => window.__VISUAL01_DIAG__.freeze(0.75));
   for (const pose of ['idle', 'walk', 'sprint', 'dribble', 'pass', 'shot', 'turn', 'receive']) {
     await page.selectOption('#pose', pose);
     await page.waitForTimeout(200);
