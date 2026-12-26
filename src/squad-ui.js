@@ -69,6 +69,7 @@ export function createSquadUI({ container, onApply, onClose }) {
   let elements = {};
   const teamElements = new Map();
   const selectedSlots = { home: null, away: null };
+  const pendingBench = { home: null, away: null };
   let activeSide = 'home';
   let activeMenu = 'lineup';
   let clubQuery = '';
@@ -89,6 +90,8 @@ export function createSquadUI({ container, onApply, onClose }) {
     applying = false;
     selectedSlots.home = null;
     selectedSlots.away = null;
+    pendingBench.home = null;
+    pendingBench.away = null;
     activeSide = 'home';
     activeMenu = 'lineup';
     clubQuery = '';
@@ -172,7 +175,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     for (const side of ['home', 'away']) {
       const card = teamElements.get(side);
       for (const candidate of card?.reserves.querySelectorAll('.squad-candidate') || []) {
-        candidate.disabled = (candidate.dataset.starterSlot == null && !selectedSlots[side]) || importing || applying;
+        candidate.disabled = importing || applying;
       }
     }
   }
@@ -191,6 +194,8 @@ export function createSquadUI({ container, onApply, onClose }) {
     if (!catalog.clubs.some(club => club.id === id)) return;
     selectedSlots.home = null;
     selectedSlots.away = null;
+    pendingBench.home = null;
+    pendingBench.away = null;
     const other = side === 'home' ? 'away' : 'home';
     const oldId = selection[`${side}ClubId`];
     const oldLineup = selection[`${side}Lineup`];
@@ -234,6 +239,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     const player = club.players.find(item => item.id === playerId);
     const previous = club.players.find(item => item.id === result.displacedId);
     selection[side + 'Lineup'] = result.lineup;
+    pendingBench[side] = null;
     if (selection[side + 'CaptainId']
       && !Object.values(result.lineup).includes(selection[side + 'CaptainId']))
       selection[side + 'CaptainId'] = null;
@@ -255,6 +261,15 @@ export function createSquadUI({ container, onApply, onClose }) {
     if (!opened || !LINEUP_SLOTS.includes(slot) || !clubFor(side)) return;
     activeSide = side;
     selectedSlots[side] = slot;
+    if (pendingBench[side]) {
+      const incoming = pendingBench[side];
+      const result = editLineupPosition(clubFor(side), selection[side + 'Lineup'], slot, incoming);
+      if (result.ok) {
+        changePlayer(side, slot, incoming, 'candidate');
+        return;
+      }
+      notify('error', 'Pemain cadangan tidak sesuai dengan posisi ' + slot + '. Pilih posisi lain.');
+    }
     const card = teamElements.get(side);
     for (const [code, marker] of card.markers) {
       marker.setAttribute('aria-pressed', String(code === slot));
@@ -273,9 +288,10 @@ export function createSquadUI({ container, onApply, onClose }) {
     panel.setAttribute('aria-label', 'Pilihan pemain ' + SIDE_NAMES[side]);
     const heading = element('div', 'squad-candidates-heading');
     heading.append(element('strong', '', slot ? 'GANTI PEMAIN · ' + slot : 'SUSUNAN PEMAIN'));
-    const guidance = element('p', 'squad-candidates-hint', slot
-      ? 'Pilih pengganti untuk ' + slot + '. Kamu juga bisa menukar pemain inti.'
-      : 'Pilih posisi di lapangan untuk mengganti atau menukar pemain.');
+    const guidance = element('p', 'squad-candidates-hint', pendingBench[side]
+      ? 'Cadangan dipilih · klik posisi di lapangan untuk mengganti.'
+      : slot ? 'Pilih cadangan untuk ' + slot + ' atau tukar pemain inti.'
+        : 'Pilih pemain inti atau cadangan, kemudian tentukan posisi.');
     panel.append(heading, guidance);
     if (!club) return;
     // Show the selected footballer at a glance without inventing source data.
@@ -348,9 +364,17 @@ export function createSquadUI({ container, onApply, onClose }) {
       if (!candidates.length) list.append(element('p', 'squad-empty', kind === 'bench'
         ? 'Tidak ada cadangan yang sesuai.' : 'Tidak ada pemain inti yang dapat ditukar.'));
       for (const player of candidates) {
-        const candidate = button('', 'squad-candidate',
-          slot ? () => changePlayer(side, slot, player.id, 'candidate') : null);
-        candidate.disabled = !slot || importing || applying;
+        const candidate = button('', 'squad-candidate', () => {
+          if (importing || applying) return;
+          if (slot) changePlayer(side, slot, player.id, 'candidate');
+          else {
+            pendingBench[side] = player.id;
+            renderCandidates(side, club);
+            notify('info', player.name + ' dipilih. Pilih posisinya pada lapangan untuk mengganti pemain inti.');
+          }
+        });
+        candidate.disabled = importing || applying;
+        candidate.setAttribute('aria-pressed', String(pendingBench[side] === player.id));
         candidate.dataset.playerId = player.id;
         candidate.dataset.kind = kind;
         const actionText = slot ? (kind === 'bench' ? 'MASUK' : 'TUKAR ' + player.fromSlot) : 'PILIH POSISI';
@@ -510,6 +534,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     if (!club) return;
     selection[side + 'Lineup'] = { ...createDefaultLineup(club) };
     selectedSlots[side] = null;
+    pendingBench[side] = null;
     selection[side + 'CaptainId'] = null;
     renderTeams();
     notify('info', 'Susunan awal ' + club.name + ' dikembalikan.');
