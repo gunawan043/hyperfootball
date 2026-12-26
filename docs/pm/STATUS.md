@@ -100,3 +100,16 @@ Never commit `API_FOOTBALL_KEY` or assume missing player ratings are official FI
 **Tests:** [PR-head CI run 51948266941](https://github.com/gunawan043/hyperfootball/actions/runs/51948266941) passed **266/266 Node tests** and production Worker/Vite build; [Playwright Chromium/WebGL2 run 51948266940](https://github.com/gunawan043/hyperfootball/actions/runs/51948266940) passed real JSON import of a synthetic country/league fixture, two independent filters, unknown-country fallback, mobile roster/pitch navigation, gameplay/pause/reset/training and zero browser page errors. Screenshot evidence in [browser artifact 17911618246](https://github.com/gunawan043/hyperfootball/actions/runs/51948266940/artifacts/17911618246) includes `02-competition-filters.png`, `02-management-open.png` and `02-mobile-roster.png`. Screenshots were inspected in this session.
 
 **Limits and next gates:** The demo still has two fictional clubs; real international leagues or teams require a provider-delivered catalog. Existing WebGL match remains **5v5**, with three playable 5v5 formations and limited tactics. **B0.4b remains open** for additional player instructions, set-piece logic and further on-device playtesting. B1 provider compatibility and B2 API-Football deployment need separate review. This merge **does not publish or verify the older public Site**.
+
+
+## Phase B0.4b — bench-only side panels and active 5v5 tactical controls (2026-12-26)
+
+**Merged:** [PR #14](https://github.com/gunawan043/hyperfootball/pull/14) to `main` as commit `a70ca160f1d8d838ef7d9d2ea6bc6520eeb7e632`.
+
+**Direct user correction:** the five starters must be visible **only on their formation pitch**. Each team's panel **to the RIGHT** now lists **substitutes only**, not duplicate starters. Both home/away formations stay simultaneously visible. A reserve can be selected first or a field position first; selecting two outfield markers swaps the starters in the pitch itself. Keeper-only GK eligibility remains enforced. CSS keeps narrow-phone pitch/bench navigation outside the scroll viewport.
+
+**Additional B0.4b gameplay:** per-outfield-slot attack/defense instructions (forward/hold, press/hold) are validated, propagated to the match snapshot and applied to real off-ball steering. Roles can assign outfield corner and kick-in takers, which are validated and used by restart logic. Team changes, substitutions and resets update invalid assignments without inventing official EA/PES data. This remains 5v5, not a claim of comprehensive EA FC/PES game mechanics.
+
+**Verification:** PR-head [CI 51953246008](https://github.com/gunawan043/hyperfootball/actions/runs/51953246008) passed **274/274 tests** and production build; [Chromium/WebGL2 51953245998](https://github.com/gunawan043/hyperfootball/actions/runs/51953245998) passed including the bench-only DOM assertion, keyboard/mouse, set-piece selections, gameplay and mobile navigation. An earlier WebGL candidate failed because the mobile switcher was obscured; corrected in `a696376` before accepting the final green run.
+
+**Open:** full 11v11 football, proper FIFA/PES tactical depth, official player artwork, many real leagues/teams, and publication to the old public Site remain separate milestones. **GitHub integration does not mean Site deployment.**
