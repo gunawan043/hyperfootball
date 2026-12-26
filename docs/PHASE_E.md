@@ -13,6 +13,7 @@ Status fase ini **belum selesai seluruhnya**. Perubahan berikut sudah diuji dan 
 | E2 — aturan dan tendangan gawang | Perbaikan restart terintegrasi | [PR #31](https://github.com/gunawan043/hyperfootball/pull/31), 337/337 tes pada PR, browser/WebGL lulus |
 | E3 — laga liga terhubung ke karier | Integrasi fixture terverifikasi | [PR #32](https://github.com/gunawan043/hyperfootball/pull/32), 337/337 tes pada PR, browser/WebGL lulus |
 | E4 — penghubung lockstep dua manusia | Driver deterministik terintegrasi, **tanpa jaringan** | [PR #33](https://github.com/gunawan043/hyperfootball/pull/33), 342/342 tes pada PR, browser/WebGL lulus |
+| E3 — penguatan simpan/muat karier | Penyimpanan utama dan migrasi backup lama terintegrasi | [PR #34](https://github.com/gunawan043/hyperfootball/pull/34), 341/341 tes pada PR, browser/WebGL lulus |
 
 ### Perbaikan E2 yang dapat diuji
 
@@ -24,7 +25,7 @@ Status fase ini **belum selesai seluruhnya**. Perubahan berikut sudah diuji dan 
 
 - 11v11 LAB mengikat pertandingan ke satu ID fixture. Putaran kedua membalik klub Home/Away sesuai jadwal; transfer karier masuk ke skuad pertandingan berikutnya.
 - Hasil dikirim sekaligus ke ledger liga dan karier setelah memvalidasi fixture, arah pertandingan dan skor. Tidak dapat mencatat satu skor berkali-kali ke laga berbeda; musim baru hanya sesudah semua fixture selesai.
-- Penguatan simpan/muat agar satu ledger menjadi sumber kebenaran, migrasi backup liga lama dan uji reload disiapkan pada [PR #34](https://github.com/gunawan043/hyperfootball/pull/34). **Periksa status merge PR ini sebelum menganggapnya diterima.**
+- Penguatan simpan/muat agar satu ledger menjadi sumber kebenaran, migrasi backup liga lama dan uji reload **sudah terintegrasi** melalui [PR #34](https://github.com/gunawan043/hyperfootball/pull/34). Penyimpanan karier browser tetap lokal, bukan cloud save lintas perangkat.
 
 ### Perbaikan E4 yang dapat diuji
 
