@@ -108,6 +108,83 @@ export function directRestartGoalDecision({type,side,goalFor}={}) {
   return Object.freeze({outcome:'goal',awardedTo:side,reason:'direct-goal-permitted'});
 }
 
+/**
+ * IFAB 2026/27 Law 13: an indirect free kick awarded to attackers inside
+ * the defending goal area is placed at the nearest point on the area line
+ * parallel to the goal line. Preserve the actual offence point elsewhere.
+ */
+export function indirectKickSpot({spot,defendingSide,period=1,field}={}) {
+  if(!spot||!finite(spot.x)||!finite(spot.z)
+    ||!['home','away'].includes(defendingSide)||![1,2].includes(period)
+    ||!field||![field.length,field.goalAreaDepth,field.goalAreaWidth].every(finite))
+    throw new TypeError('Invalid indirect free-kick position');
+  const dir=(defendingSide==='home'?1:-1)*(period===2?-1:1);
+  const goal=-dir*field.length/2;
+  const depth=(spot.z-goal)*dir;
+  const inside=Math.abs(spot.x)<=field.goalAreaWidth/2+1e-8
+    && depth>=-1e-8&&depth<field.goalAreaDepth;
+  return Object.freeze({
+    x:spot.x,
+    z:inside?goal+dir*field.goalAreaDepth:spot.z,
+  });
+}
+
+/**
+ * This is a decision on an observed *attempt to use hands*, not a random
+ * animation collision. Goalkeepers may always trap a back-pass with their
+ * feet. A deliberate kick "to" the keeper is different from an accidental
+ * ball which a team-mate tried to pass to someone else.
+ */
+export function goalkeeperHandDecision({
+  keeper,field,period=1,delivery=null,releasedOwnHands=false,
+}={}) {
+  if(!keeper||keeper.role!=='keeper'||!field)
+    throw new TypeError('An active goalkeeper and pitch are required');
+  const inOwnBox=keeperInsideOwnPenaltyArea({keeper,period,field});
+  const targetKeeper=delivery?.kind==='deliberate-kick'
+    &&delivery?.team===keeper.team&&delivery?.intendedKeeperId===keeper.id;
+  const teammateThrow=delivery?.kind==='throw-in'&&delivery?.team===keeper.team;
+  const illegalReason=!inOwnBox?'outside-own-penalty-area'
+    : releasedOwnHands?'second-hand-touch-after-release'
+      : teammateThrow?'direct-teammate-throw-in'
+        : targetKeeper?'deliberate-teammate-kick':null;
+  if(!illegalReason)return Object.freeze({allowed:true,reason:'lawful-keeper-catch'});
+  const type=inOwnBox?'indirect-free-kick':'direct-free-kick';
+  const spot=inOwnBox
+    ? indirectKickSpot({spot:keeper,defendingSide:keeper.team,period,field})
+    : Object.freeze({x:keeper.x,z:keeper.z});
+  return Object.freeze({allowed:false,reason:illegalReason,
+    type,awardedTo:other(keeper.team),spot});
+}
+
+/**
+ * Law 12 hand/arm offence based on an observed contact. Accidental arm
+ * contact is not an offence unless the player personally scores immediately
+ * after their own touch. A team-mate later scoring does not trigger it.
+ * Reckless/DOGSO cards need separate context; never invent those here.
+ */
+export function evaluateHandball({
+  player,field,period=1,deliberate=false,unnaturalArm=false,
+  immediateScorer=false,
+}={}) {
+  if(!player||!['home','away'].includes(player.team)
+    ||!finite(player.x)||!finite(player.z)||!field)
+    throw new TypeError('Valid contacting player and pitch are required');
+  if(player.role==='keeper'
+    &&keeperInsideOwnPenaltyArea({keeper:player,period,field}))
+    return Object.freeze({foul:false,reason:'keeper-in-own-area'});
+  if(!deliberate&&!unnaturalArm&&!immediateScorer)
+    return Object.freeze({foul:false,reason:'accidental-natural-arm'});
+  const penalty=keeperInsideOwnPenaltyArea({keeper:player,period,field});
+  const dir=(player.team==='home'?1:-1)*(period===2?-1:1);
+  return Object.freeze({foul:true,reason:immediateScorer?'immediate-scorer-handball'
+    :deliberate?'deliberate-handball':'unnatural-arm',
+    awardedTo:other(player.team),card:null,
+    type:penalty?'penalty':'direct-free-kick',
+    spot:Object.freeze({x:penalty?0:player.x,
+      z:penalty?(-dir)*(field.length/2-11):player.z})});
+}
+
 /** A foul only occurs on a *deliberate* tackle attempt in contact distance. */
 export function evaluateTackle({tackler,victim,ball,fromBehind=false,playedBall=false,
   force=0,field,attackDirection}={}) {
