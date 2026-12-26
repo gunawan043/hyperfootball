@@ -61,6 +61,13 @@ async function cached(db, cacheKey, now, ttl, loader) {
   const decode = item => { try { return item?.payload ? JSON.parse(item.payload) : null; } catch { return null; } };
   const oldValue = decode(row);
   if (oldValue && row.expires_at > now) return { value: oldValue, fetchedAt: row.fetched_at, stale: false };
+  // An unreadable cached payload must not block recovery until its original TTL.
+  // Expire only the exact payload we inspected: another Worker may already have
+  // replaced it, and that newer value must never be invalidated by this request.
+  if (row?.payload && !oldValue && row.expires_at > now) {
+    await db.prepare('UPDATE roster_cache SET expires_at = 0 WHERE cache_key = ? AND payload = ? AND expires_at > ?')
+      .bind(cacheKey, row.payload, now).run();
+  }
   await db.prepare('INSERT OR IGNORE INTO roster_cache (cache_key) VALUES (?)').bind(cacheKey).run();
   const lease = now + 20000;
   const claim = await db.prepare('UPDATE roster_cache SET lock_until = ? WHERE cache_key = ? AND lock_until <= ? AND retry_after <= ? AND expires_at <= ?')
@@ -102,7 +109,7 @@ async function defaultClubId(db, now, key, fetcher) {
 
 /** Public read endpoint; the set of upstream clubs is fixed by server config. */
 export async function rosterResponse(env, { fetcher = fetch, now = Date.now() } = {}) {
-  if (typeof env.API_FOOTBALL_KEY !== 'string' || !env.API_FOOTBALL_KEY.trim()) {
+  if (typeof env?.API_FOOTBALL_KEY !== 'string' || !env.API_FOOTBALL_KEY.trim()) {
     return json({ status: 'unconfigured', catalog: null, message: 'Sinkronisasi belum terhubung. Skuad lokal dan impor berkas tetap dapat digunakan.' });
   }
   if (!env.DB?.prepare) return json({ status: 'unavailable', catalog: null, message: 'Penyimpanan skuad belum siap. Skuad lokal tetap tersedia.' }, 503);
