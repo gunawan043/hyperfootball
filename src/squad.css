@@ -1274,3 +1274,14 @@
   .squad-instruction-row { grid-template-columns:1fr; padding:7px; }
   .squad-instruction-select { font-size:.72rem; }
 }
+
+
+/* B0.4b mobile nav fix: stable flex sibling of scroll viewport, never hidden
+   when the user scrolls down to inspect the pitch or substitute bench. */
+@media (max-width:700px) {
+  #squad-content > .squad-mobile-panes {
+    position:relative; top:auto; flex:0 0 auto; z-index:7;
+    margin:0; border-left:0; border-right:0;
+    box-shadow:0 3px 8px #0007;
+  }
+}
