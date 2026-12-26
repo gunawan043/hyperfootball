@@ -341,6 +341,8 @@ export function createSquadUI({ container, onApply, onClose }) {
       const name = element('span', 'squad-pitch-name', spot.name);
       const overall = element('span', 'squad-pitch-overall', `OVR ${spot.overall}`);
       marker.append(avatar, shirt, code, name, overall);
+      if (selection[side + 'CaptainId'] === spot.playerId)
+        marker.append(element('span', 'squad-captain-badge', 'C'));
       pitch.append(marker);
       card.markers.set(spot.slot, marker);
     }
@@ -804,7 +806,18 @@ export function createSquadUI({ container, onApply, onClose }) {
       showSide(activeSide === 'home' ? 'away' : 'home', true);
     });
     nav.append(label, tabs, element('span', 'squad-nav-format', 'DUA TIM · 5V5  /  FORMATION 1–2–1'));
-    header.append(titleBar, nav);
+    const modeBar = element('nav', 'squad-mode-bar');
+    modeBar.setAttribute('aria-label', 'Menu pengaturan tim');
+    const modeButtons = new Map();
+    for (const [id, text] of MENU_ITEMS) {
+      const action = button(text, 'squad-mode-option', () => setMenu(id));
+      action.dataset.menu = id;
+      action.setAttribute('aria-controls', 'squad-menu-context');
+      action.setAttribute('aria-pressed', String(id === activeMenu));
+      modeBar.append(action);
+      modeButtons.set(id, action);
+    }
+    header.append(titleBar, nav, modeBar);
     const scroll = element('div', 'squad-scroll');
     const source = element('section', 'squad-source-status');
     source.setAttribute('aria-label', 'Status sumber skuad');
@@ -834,8 +847,10 @@ export function createSquadUI({ container, onApply, onClose }) {
     message.setAttribute('aria-live', 'polite');
     const utilities = element('details', 'squad-utilities');
     utilities.append(element('summary', '', 'DATA SKUAD · SUMBER & IMPOR'), source, toolbar);
-    scroll.append(message);
-
+    const menuContext = element('section', 'squad-menu-context');
+    menuContext.id = 'squad-menu-context';
+    menuContext.setAttribute('aria-label', 'Pengaturan tim yang dipilih');
+    scroll.append(message, menuContext);
     const columns = element('div', 'squad-columns');
     for (const side of ['home', 'away']) {
       const card = element('section', `squad-team squad-team-${side}`);
@@ -878,7 +893,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     actions.append(cancel, apply);
     footer.append(summary, actions);
     container.replaceChildren(header, scroll, footer);
-    elements = { message, validation: validationBox, apply, summary, export: exportButton, import: importButton, remote: source, remoteTitle: sourceTitle, remoteMessage: sourceMessage, refresh, teamTabs };
+    elements = { message, validation: validationBox, apply, summary, export: exportButton, import: importButton, remote: source, remoteTitle: sourceTitle, remoteMessage: sourceMessage, refresh, teamTabs, modeButtons, menuContext, utilities };
     renderTeams();
     updateRemote();
   }
