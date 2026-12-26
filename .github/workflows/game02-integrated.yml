@@ -1,0 +1,21 @@
+name: GAME-02 integrated regression
+on:
+  push:
+    branches: [team/gameplay-ai-game02-integration]
+  pull_request:
+    paths:
+      - 'src/tactical-ai.js'
+      - 'src/match-simulation.js'
+      - 'tests/tactical-integration.test.js'
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
