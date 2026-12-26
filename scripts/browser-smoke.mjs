@@ -39,7 +39,26 @@ try {
   check(webgl, 'Game canvas did not provide a real WebGL2 context');
   await screenshot('01-menu.png');
 
-  await page.locator('#start-button').click();
+  // B0.1: field-based lineup editor must display actual five-a-side slots
+  // and remain wired to the proven selectable XI and its validation.
+  await page.locator('#squad-button').click();
+  await page.waitForFunction(() => !document.querySelector('#squad-modal')?.classList.contains('hidden'));
+  check(await page.locator('.squad-team-home .squad-pitch-player').count() === 5, 'Home board does not show five players');
+  check(await page.locator('.squad-team-away .squad-pitch-player').count() === 5, 'Away board does not show five players');
+  const originalLm = await page.locator('#squad-home-lm').inputValue();
+  const originalRm = await page.locator('#squad-home-rm').inputValue();
+  check(originalLm !== originalRm, 'Fixture must have distinct LM and RM players');
+  await page.locator('.squad-team-home .squad-pitch-player[data-slot="ST"]').click();
+  check(await page.evaluate(() => document.activeElement?.id) === 'squad-home-st',
+    'Pitch player did not focus its replacement selector');
+  await page.locator('#squad-home-lm').selectOption(originalRm);
+  check(await page.locator('#squad-home-rm').inputValue() === originalLm, 'UI did not swap existing field positions');
+  check((await page.locator('.squad-team-home .squad-pitch-player[data-slot="LM"]').getAttribute('aria-label')).includes('OVR '),
+    'Pitch preview did not refresh player details');
+  await screenshot('02-formation.png');
+  await page.locator('.squad-apply').click();
+  await page.waitForFunction(() => document.querySelector('#squad-modal')?.classList.contains('hidden'));
+    await page.locator('#start-button').click();
   await page.waitForFunction(() => document.body.classList.contains('is-playing'));
   check(await page.locator('#welcome').evaluate(element => element.classList.contains('hidden')), 'Start did not hide the menu');
   const clockStart = await page.locator('#match-clock').innerText();
