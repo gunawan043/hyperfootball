@@ -65,6 +65,17 @@ try {
   check(await page.locator('.squad-pad-shortcuts').isHidden(),
     'Console-only L1/R1 and symbol shortcuts must be hidden without a controller');
   await screenshot('02-management-open.png');
+  // The FIFA/PES-inspired tactical lens is read-only and shared by BOTH
+  // pitches; it never creates starter rows in either substitutes panel.
+  check(await page.locator('.squad-phase-toolbar').count() === 1,
+    'Both teams must share a clear attacking/defensive preview switcher');
+  check(await page.locator('.squad-phase-option[data-phase="attack"]').getAttribute('aria-pressed') === 'true',
+    'Attacking lens must be the default');
+  check(await home.locator('.squad-pitch-player[data-preview-phase="attack"]').count() === 5
+    && await away.locator('.squad-pitch-player[data-preview-phase="attack"]').count() === 5,
+    'Both visible formations must show the same tactical phase');
+  check(await home.locator('.squad-phase-instruction').count() === 0,
+    'Default balanced instructions must not fabricate player behaviors');
   check(await page.locator('#squad-team-tab-home').getAttribute('aria-pressed') === 'true',
     'Home shortcut should be initially active');
   const homeBounds = await home.boundingBox();
@@ -254,6 +265,25 @@ try {
   check(await page.locator('.squad-instruction-select[data-side="home"][data-slot="CB"][data-phase="attack"]').inputValue() === 'forward',
     'Position-specific attacking instruction did not persist');
 
+  check(await home.locator('.squad-pitch-player[data-slot="CB"] .squad-phase-instruction').innerText() === 'MAJU',
+    'The active attacking lens must reflect the configured real AI instruction');
+  check(await away.locator('.squad-phase-instruction').count() === 0,
+    'Opponent should not get fabricated attacking instructions');
+  await page.locator('.squad-phase-option[data-phase="defense"]').click();
+  check(await home.locator('.squad-pitch-player[data-slot="CB"] .squad-phase-instruction').innerText() === 'JAGA',
+    'The defensive lens must show the home CB hold-shape instruction');
+  check(await away.locator('.squad-pitch-player[data-slot="RM"] .squad-phase-instruction').innerText() === 'TEKAN',
+    'The opponent defensive lens must show the RM pressing instruction');
+  check(await home.locator('.squad-pitch-player[data-slot="GK"] .squad-phase-instruction').count() === 0,
+    'No outfield instruction may be invented for keeper AI');
+  check(await home.locator('.squad-pitch-player[data-preview-phase="defense"]').count() === 5
+    && await away.locator('.squad-pitch-player[data-preview-phase="defense"]').count() === 5,
+    'Defense lens must switch both teams simultaneously');
+  await page.keyboard.press('v');
+  check(await page.locator('.squad-phase-option[data-phase="attack"]').getAttribute('aria-pressed') === 'true'
+    && await home.locator('.squad-pitch-player[data-slot="CB"] .squad-phase-instruction').innerText() === 'MAJU',
+    'V keyboard shortcut must toggle attacking preview without editing the lineup');
+
   await page.locator('.squad-mode-option[data-menu="roles"]').click();
   await page.locator('.squad-role-team').first().locator('.squad-role-option').nth(1).click();
   check(await home.locator('.squad-captain-badge').count() === 1,
@@ -275,6 +305,15 @@ try {
     'Data menu must open the existing import/export controls');
   await page.locator('.squad-mode-option[data-menu="lineup"]').click();
   await screenshot('02-both-teams-desktop.png');
+  await page.setViewportSize({ width:1920, height:1080 });
+  const widescreenBounds = {
+    home: await home.boundingBox(), away: await away.boundingBox(),
+  };
+  check(widescreenBounds.home && widescreenBounds.away
+    && widescreenBounds.away.x >= widescreenBounds.home.x + widescreenBounds.home.width - 2,
+    'At 1920x1080 both teams must remain visibly side by side');
+  await screenshot('02-management-1920x1080.png');
+  await page.setViewportSize({ width:1366, height:768 });
 
   check(await home.locator('.squad-starter-row').count() === 0
     && await away.locator('.squad-starter-row').count() === 0,

@@ -4,6 +4,7 @@ import {
 } from './roster.js';
 import { formationBoard } from './formation-board.js';
 import { gamepadEdges, nextManagementMenu } from './management-gamepad.js';
+import { PREVIEW_PHASES, describeTacticalPreview } from './tactical-preview.js';
 import { clubFacets, discoverClubs, describeClubCategory } from './club-discovery.js';
 import { resolveFormation, FORMATION_IDS, isFormation } from './formation-presets.js';
 import { eligibleForPosition, editLineupPosition } from './formation-lineup.js';
@@ -75,6 +76,7 @@ export function createSquadUI({ container, onApply, onClose }) {
   const pendingBench = { home: null, away: null };
   let activeSide = 'home';
   let activeMenu = 'lineup';
+  let previewPhase = 'attack';
   let padFrame = null;
   let lastPadButtons = [];
   let padStatus = false;
@@ -104,6 +106,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     pendingBench.away = null;
     activeSide = 'home';
     activeMenu = 'lineup';
+    previewPhase = 'attack';
     clubQueries.home = '';
     clubQueries.away = '';
     for (const side of ['home', 'away']) {
@@ -393,6 +396,45 @@ export function createSquadUI({ container, onApply, onClose }) {
     panel.append(group);
   }
 
+  // This view changes explanatory badges only. It never changes the
+  // formation, AI instructions, player IDs, or snapshot used by the match.
+  function updateBoardPreview(side) {
+    const card = teamElements.get(side);
+    for (const [slot, marker] of card?.markers || []) {
+      const info = describeTacticalPreview(slot, selection?.[side + 'Instructions'], previewPhase);
+      let badge = marker.querySelector('.squad-phase-instruction');
+      if (info) {
+        if (!badge) {
+          badge = element('span', 'squad-phase-instruction');
+          badge.setAttribute('aria-hidden', 'true');
+          marker.append(badge);
+        }
+        badge.textContent = info.label;
+        badge.dataset.tone = info.tone;
+      } else badge?.remove();
+      marker.dataset.previewPhase = previewPhase;
+      marker.setAttribute('aria-label', marker.dataset.baseLabel
+        + (info ? ' ' + info.detail : ' Tidak ada instruksi khusus untuk fase ini.'));
+    }
+  }
+
+  function updatePhasePreview() {
+    for (const side of ['home', 'away']) updateBoardPreview(side);
+    for (const [phase, button] of elements.phaseButtons || []) {
+      button.setAttribute('aria-pressed', String(phase === previewPhase));
+    }
+    if (elements.phaseNote) elements.phaseNote.textContent =
+      previewPhase === 'attack'
+        ? 'Fase menyerang: sorotan MAJU/JAGA hanya muncul jika slot mempunyai instruksi menyerang.'
+        : 'Fase bertahan: sorotan TEKAN/JAGA hanya muncul jika slot mempunyai instruksi bertahan.';
+  }
+
+  function setPreviewPhase(phase) {
+    if (!opened || !PREVIEW_PHASES.includes(phase)) return;
+    previewPhase = phase;
+    updatePhasePreview();
+  }
+
   function renderBoard(side, club) {
     const card = teamElements.get(side);
     const board = card.board;
@@ -425,6 +467,7 @@ export function createSquadUI({ container, onApply, onClose }) {
       marker.dataset.slot = spot.slot;
       marker.dataset.positionFit = spot.outOfPosition ? 'adapted' : 'natural';
       marker.setAttribute('aria-label', `${spot.role} (${spot.slot}): ${spot.name}, nomor ${spot.number}, OVR ${spot.overall}${spot.outOfPosition ? ', posisi tidak alami' : ''}. Pilih untuk mengganti.`);
+      marker.dataset.baseLabel = marker.getAttribute('aria-label');
       marker.title = `Ganti ${spot.slot} · ${spot.name}`;
       const avatar = element('span', 'squad-pitch-avatar');
       avatar.classList.add(look(spot.playerId));
@@ -453,6 +496,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     const heading = element('div', 'squad-board-heading');
     heading.append(element('strong', '', 'FORMASI ' + preset.name), element('span', '', '5V5 · ' + preset.subtitle));
     board.append(heading, pitch, note);
+    updateBoardPreview(side);
   }
 
   function renderTeam(side) {
@@ -822,6 +866,7 @@ export function createSquadUI({ container, onApply, onClose }) {
               if (rule.attack === 'balanced' && rule.defense === 'balanced') delete instructions[slot];
               else instructions[slot] = rule;
               selection[side + 'Instructions'] = normalizeInstructions(instructions);
+              updatePhasePreview();
               notify('info', 'Instruksi posisi ' + slot + ' diperbarui dan akan berlaku setelah susunan diterapkan.');
             });
             row.append(control);
@@ -1213,6 +1258,23 @@ export function createSquadUI({ container, onApply, onClose }) {
     menuContext.id = 'squad-menu-context';
     menuContext.setAttribute('aria-label', 'Pengaturan tim yang dipilih');
     scroll.append(message, menuContext);
+    const phaseToolbar = element('section', 'squad-phase-toolbar');
+    phaseToolbar.setAttribute('aria-label', 'Pratinjau instruksi taktik kedua tim');
+    phaseToolbar.append(element('strong', 'squad-phase-label', 'FASE TAKTIK · 5V5'));
+    const phaseControls = element('div', 'squad-phase-controls');
+    const phaseButtons = new Map();
+    for (const [phase, label] of [['attack', 'SAAT MENYERANG'], ['defense', 'SAAT BERTAHAN']]) {
+      const switcher = button(label, 'squad-phase-option', () => setPreviewPhase(phase));
+      switcher.dataset.phase = phase;
+      switcher.setAttribute('aria-pressed', String(previewPhase === phase));
+      switcher.setAttribute('aria-label', label + ' untuk kedua tim');
+      phaseControls.append(switcher);
+      phaseButtons.set(phase, switcher);
+    }
+    const phaseNote = element('p', 'squad-phase-note',
+      'Marker adalah posisi dasar formasi, bukan prediksi lokasi pemain dalam pertandingan.');
+    phaseToolbar.append(phaseControls, phaseNote);
+    scroll.append(phaseToolbar);
     const columns = element('div', 'squad-columns');
     for (const side of ['home', 'away']) {
       const card = element('section', `squad-team squad-team-${side}`);
@@ -1294,6 +1356,7 @@ export function createSquadUI({ container, onApply, onClose }) {
       element('span', '', 'Q / E · GANTI TIM'),
       element('span', '', '1–7 · MENU'),
       element('span', '', 'PANAH · NAVIGASI'),
+      element('span', '', 'V · FASE TAKTIK'),
       element('span', '', 'ENTER · PILIH'),
       element('span', '', 'ESC · KEMBALI'));
     const actions = element('div', 'squad-footer-actions');
@@ -1306,7 +1369,11 @@ export function createSquadUI({ container, onApply, onClose }) {
       if (!opened || event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.target?.closest?.('input,select,textarea,[contenteditable="true"]')) return;
       const key = event.key.toLowerCase();
-      if (key === 'escape') {
+      if (key === 'v') {
+        event.preventDefault();
+        event.stopPropagation();
+        setPreviewPhase(previewPhase === 'attack' ? 'defense' : 'attack');
+      } else if (key === 'escape') {
         event.preventDefault();
         event.stopPropagation();
         if (activeMenu !== 'lineup') setMenu('lineup');
@@ -1330,8 +1397,9 @@ export function createSquadUI({ container, onApply, onClose }) {
         event.stopPropagation();
       }
     };
-    elements = { message, validation: validationBox, apply, summary, export: exportButton, import: importButton, remote: source, remoteTitle: sourceTitle, remoteMessage: sourceMessage, refresh, teamTabs, modeButtons, menuContext, utilities, padHint, padShortcuts };
+    elements = { message, validation: validationBox, apply, summary, export: exportButton, import: importButton, remote: source, remoteTitle: sourceTitle, remoteMessage: sourceMessage, refresh, teamTabs, modeButtons, menuContext, utilities, padHint, padShortcuts, phaseButtons, phaseNote };
     renderTeams();
+    updatePhasePreview();
     updateRemote();
   }
 
