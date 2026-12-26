@@ -4,6 +4,7 @@ import { attachPlayerProfile, createPlayerProfile } from './player-profiles.js';
 import { chooseAiPass } from './ai-pass-selection.js';
 import { chooseSupportPosition } from './ai-support-position.js';
 import { planTeamTactics } from './tactical-ai.js';
+import { isFormation, resolveFormation, formationTarget } from './formation-presets.js';
 
 /**
  * Deterministic, continuous five-a-side football. Metres and seconds are used
@@ -142,6 +143,11 @@ function snapshotMatchSetup(input) {
       if (!['balanced', 'defensive', 'attacking'].includes(team.style))
         throw new TypeError('Pendekatan taktik pertandingan tidak valid.');
       if (team.style !== 'balanced') setup.teams[side].style = team.style;
+    }
+    if (team.formation != null) {
+      if (!isFormation(team.formation))
+        throw new TypeError('Formasi pertandingan 5v5 tidak valid.');
+      if (team.formation !== 'diamond') setup.teams[side].formation = team.formation;
     }
     if (team.captainPlayerId != null) {
       const captainId = setupText(team.captainPlayerId, 'ID kapten');
@@ -322,9 +328,9 @@ export class MatchSimulation {
     for (const player of this.state.players) {
       const dir = direction(player.team);
       const lateral = player.team === 'home' ? 1 : -1;
-      const places = { GK: [0, -33.7], CB: [0, -18], LM: [-11 * lateral, -6], RM: [11 * lateral, -6], ST: [0, -8] };
-      const [x, q] = places[player.position];
-      player.x = x; player.z = q * dir;
+      const shape = resolveFormation(this._setup?.teams?.[player.team]?.formation);
+      const [lane, q] = shape.kickoff[player.position];
+      player.x = lane * lateral; player.z = q * dir;
       player.vx = 0; player.vz = 0;
       player.heading = dir < 0 ? Math.PI : 0;
       player.action = 'idle'; player.actionTimer = 0;
@@ -586,6 +592,11 @@ export class MatchSimulation {
           && order?.mode !== 'press' && order?.mode !== 'cover-press') {
           target = { x: target.x, z: clamp(target.z + direction(team) * posture,
             -HALF_LENGTH + 2, HALF_LENGTH - 2) };
+        }
+        if (!intendedReceiver && !reservedReceiver && player.id !== owner?.id
+          && order?.mode !== 'press' && order?.mode !== 'cover-press') {
+          target = formationTarget(player.position, team, this._setup?.teams?.[team]?.formation,
+            target, direction(team));
         }
         this._seek(player, target, speed, dt);
         const pressing = order?.mode === 'press' || order?.mode === 'cover-press';
