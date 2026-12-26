@@ -87,6 +87,19 @@ try {
     'Formation menu does not describe the playable layout');
   check(await page.locator('.squad-context-action').count() === 2,
     'Formation menu must allow independent reset of both teams');
+  check(await page.locator('.squad-formation-preset').count() === 6,
+    'Both clubs must have three actually playable 5v5 formations');
+  await page.locator('.squad-formation-preset[data-side="home"][data-formation="shield"]').click();
+  check(await home.locator('.squad-pitch').getAttribute('data-formation') === 'shield'
+    && await home.locator('.squad-pitch-player[data-slot="LM"] .squad-pitch-position').innerText() === 'LB',
+    'Two-back shape was not previewed on home pitch');
+  await page.locator('.squad-formation-preset[data-side="away"][data-formation="spear"]').click();
+  check(await away.locator('.squad-pitch').getAttribute('data-formation') === 'spear'
+    && await away.locator('.squad-pitch-player[data-slot="RM"] .squad-pitch-position').innerText() === 'RF',
+    'Two-forward shape was not previewed on away pitch');
+  await screenshot('02-formation-presets.png');
+  await page.locator('.squad-formation-preset[data-side="home"][data-formation="diamond"]').click();
+  await page.locator('.squad-formation-preset[data-side="away"][data-formation="diamond"]').click();
 
   await page.locator('.squad-mode-option[data-menu="tactics"]').click();
   await page.locator('.squad-tactic-option[data-side="home"][data-style="attacking"]').click();
@@ -112,6 +125,22 @@ try {
     'Both side panels must list five starting players, not just reserves');
   check(await home.locator('.squad-candidate[data-kind="bench"]').count() >= 4,
     'Bench should display non-selected players before a slot is chosen');
+  const benchFits = await home.locator('.squad-candidate[data-kind="bench"]').last().evaluate(node => {
+    const panel = node.closest('.squad-candidates').getBoundingClientRect();
+    const last = node.getBoundingClientRect();
+    return last.bottom <= panel.bottom + 2 && last.top >= panel.top - 2;
+  });
+  check(benchFits, 'At standard desktop size the default bench must be visible alongside the pitch');
+  // Reverse selection flow: reserve first, then choose its on-field position.
+  const awayReserve = away.locator('.squad-candidate[data-kind="bench"]').last();
+  const reserveId = await awayReserve.getAttribute('data-player-id');
+  await awayReserve.click();
+  check(await away.locator('.squad-candidate[data-kind="bench"][data-player-id="' + reserveId + '"]')
+    .getAttribute('aria-pressed') === 'true', 'Reserve-first selection was not highlighted');
+  await away.locator('.squad-pitch-player[data-slot="ST"]').focus();
+  await away.locator('.squad-pitch-player[data-slot="ST"]').press('Enter');
+  check(await page.locator('#squad-away-st').inputValue() === reserveId,
+    'Reserve-first substitution did not update the opponent XI');
   await home.locator('.squad-starter-row[data-starter-slot="ST"]').click();
   check(await home.locator('.squad-pitch-player[data-slot="ST"]').getAttribute('aria-pressed') === 'true',
     'Clicking a player in the side roster must select that position on the field');
