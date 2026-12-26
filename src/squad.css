@@ -1103,3 +1103,69 @@
   text-shadow:none; font-size:.68rem; font-weight:900;
 }
 .squad-position-caution:hover { background:#dd9b3d; }
+
+
+/* Both teams can be selected independently without hiding the other pitch. */
+.squad-club-directories {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;
+}
+.squad-directory-team {
+  min-width:0; padding:9px; background:#122529;
+  border:1px solid #809d9673; border-radius:2px;
+}
+.squad-directory-title {
+  display:flex; align-items:center; justify-content:space-between;
+  gap:9px; color:#e6f2e9;
+}
+.squad-directory-title strong { font-size:.7rem; letter-spacing:.1em; }
+.squad-directory-title span { font-size:.69rem; color:#acc5b6; }
+.squad-directory-team .squad-club-search { margin:7px 0 6px; padding:7px 10px; }
+.squad-directory-team .squad-club-directory {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  max-height:154px; overflow-y:auto; gap:5px;
+}
+.squad-directory-team .squad-club-choice {
+  display:flex; align-items:center; gap:7px; padding:5px;
+  min-width:0; min-height:49px; border-radius:2px;
+}
+.squad-directory-team .squad-club-choice[aria-pressed="true"] {
+  border-color:#e1fca3; background:#284c3d;
+}
+.squad-directory-crest {
+  flex:0 0 26px; display:grid; place-items:center;
+  width:26px; height:30px; font-size:.67rem; font-weight:850; color:#efffff;
+  clip-path:polygon(12% 0,88% 0,100% 15%,92% 75%,50% 100%,8% 75%,0 15%);
+  background:linear-gradient(145deg,#4b8db8,#1b4158);
+}
+.squad-directory-team[data-side="away"] .squad-directory-crest {
+  background:linear-gradient(145deg,#c86d7f,#5e3349);
+}
+.squad-directory-club { display:flex; flex-direction:column; gap:2px; min-width:0; flex:1; }
+.squad-directory-team .squad-club-choice .squad-directory-club strong {
+  font-size:.71rem; color:#f3fbf5; white-space:nowrap; text-overflow:ellipsis; overflow:hidden;
+}
+.squad-directory-team .squad-club-choice .squad-directory-club span {
+  font-size:.56rem; color:#96bcae; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+}
+.squad-directory-team .squad-club-choice .squad-directory-badge {
+  font-size:.51rem; font-weight:850; color:#dcefc5; letter-spacing:.04em;
+}
+.squad-formation-team { padding:6px; }
+.squad-formation-team > strong { margin-bottom:4px; }
+.squad-formation-options { margin-bottom:6px; }
+.squad-formation-preset { flex-direction:row; gap:7px; min-height:57px; padding:5px; }
+.squad-formation-preset strong { font-size:.84rem; }
+.squad-formation-preset > span:last-child { display:none; }
+.squad-mini-pitch { flex:0 0 33px; width:33px; height:47px; }
+.squad-mini-dot { width:6px; height:6px; }
+.squad-menu-context:has(.squad-formation-grid) .squad-context-note {
+  margin:0 0 6px; font-size:.68rem;
+}
+@media (max-width:880px) {
+  .squad-club-directories { grid-template-columns:1fr; }
+  .squad-directory-team .squad-club-directory { max-height:115px; }
+}
+@media (max-width:700px) {
+  .squad-formation-preset { justify-content:center; }
+  .squad-mini-pitch { height:40px; }
+}
