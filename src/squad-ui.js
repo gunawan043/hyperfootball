@@ -202,7 +202,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     elements.summary.textContent = problems.length ? 'Lengkapi susunan sebelum melanjutkan.'
       : editorMode === EDITOR_MODES.SINGLE
         ? '1 pemain vs CPU · masing-masing tim memiliki 5 atlet.'
-        : '2 editor terlihat · pertandingan masih 1 pemain vs CPU.';
+        : '2 pemain manusia · setiap tim mempunyai 5 atlet.';
     elements.export.disabled = !clubFor('home') || !clubFor('away') || importing || applying;
     elements.import.disabled = importing || applying;
     for (const side of ['home', 'away']) {
@@ -1006,27 +1006,6 @@ export function createSquadUI({ container, onApply, onClose }) {
   // Both teams remain visible together. The quick navigation only identifies
   // which team's menus to operate on, never hides the other formation.
 
-  // Previewing a second HUMAN workspace never activates two-human gameplay.
-  // The match continues to run with a single human and an AI opponent.
-  function setEditorMode(nextMode) {
-    if (!opened) return;
-    editorMode = normalizeEditorMode(nextMode);
-    if (editorMode === EDITOR_MODES.SINGLE) {
-      activeSide = 'home';
-      selectedSlots.away = null;
-      pendingBench.away = null;
-    }
-    container.dataset.editorMode = editorMode;
-    elements.columns.dataset.editorMode = editorMode;
-    for (const [mode, action] of elements.editorModeButtons) {
-      action.setAttribute('aria-pressed', String(mode === editorMode));
-    }
-    elements.opponentBar.hidden = editorMode !== EDITOR_MODES.SINGLE;
-    elements.sideShortcut.hidden = editorMode === EDITOR_MODES.SINGLE;
-    elements.previewWarning.hidden = editorMode === EDITOR_MODES.SINGLE;
-    renderTeams();
-  }
-
   function renderOpponentSelector() {
     if (!elements.opponentSelect) return;
     const picker = elements.opponentSelect;
@@ -1266,12 +1245,12 @@ export function createSquadUI({ container, onApply, onClose }) {
       teamTabs.set(side, tab);
     }
     tabs.addEventListener('keydown', event => {
-      if (editorMode !== EDITOR_MODES.LOCAL_PREVIEW
+      if (editorMode !== EDITOR_MODES.LOCAL
         || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
       event.preventDefault();
       showSide(activeSide === 'home' ? 'away' : 'home', true);
     });
-    nav.append(label, tabs, element('span', 'squad-nav-format', '5V5 · 1 PEMAIN VS CPU'));
+    nav.append(label, tabs, element('span', 'squad-nav-format', editorMode === EDITOR_MODES.LOCAL ? '5V5 · 2 PEMAIN LOKAL' : '5V5 · 1 PEMAIN VS CPU'));
     const modeBar = element('nav', 'squad-mode-bar');
     modeBar.setAttribute('aria-label', 'Menu pengaturan tim');
     const modeButtons = new Map();
@@ -1318,24 +1297,14 @@ export function createSquadUI({ container, onApply, onClose }) {
     menuContext.setAttribute('aria-label', 'Pengaturan tim yang dipilih');
     scroll.append(message);
     const editorModeToolbar = element('section', 'squad-editor-mode-toolbar');
-    editorModeToolbar.setAttribute('aria-label', 'Jumlah editor tim pada layar');
-    const editorModeTitle = element('strong', 'squad-editor-mode-title', 'PENGATURAN PEMAIN');
-    const editorModeButtons = new Map();
-    const editorModeChoices = element('div', 'squad-editor-mode-choices');
-    for (const [mode, text] of [
-      [EDITOR_MODES.SINGLE, '1 PEMAIN'],
-      [EDITOR_MODES.LOCAL_PREVIEW, '2 PEMAIN · PRATINJAU'],
-    ]) {
-      const action = button(text, 'squad-editor-mode-option', () => setEditorMode(mode));
-      action.dataset.editorMode = mode;
-      action.setAttribute('aria-pressed', String(mode === editorMode));
-      editorModeChoices.append(action);
-      editorModeButtons.set(mode, action);
-    }
-    const previewWarning = element('p', 'squad-editor-preview-warning',
-      'Pratinjau dua pengaturan tim. Ini BELUM multiplayer playable: pertandingan tetap 1 pemain melawan CPU.');
-    previewWarning.hidden = editorMode === EDITOR_MODES.SINGLE;
-    editorModeToolbar.append(editorModeTitle, editorModeChoices, previewWarning);
+    editorModeToolbar.setAttribute('aria-label', 'Mode pertandingan manusia yang aktif');
+    const editorModeTitle = element('strong', 'squad-editor-mode-title',
+      editorMode === EDITOR_MODES.LOCAL ? '2 PEMAIN · MULTIPLAYER LOKAL' : '1 PEMAIN · VS CPU');
+    const modeHint = element('span', 'squad-editor-mode-hint',
+      editorMode === EDITOR_MODES.LOCAL
+        ? 'Pemain 1 mengatur tim Home · Pemain 2 mengatur tim Away.'
+        : 'Satu tim dikelola Pemain 1. Tim lawan dikendalikan komputer.');
+    editorModeToolbar.append(editorModeTitle, modeHint);
     scroll.append(editorModeToolbar);
 
     const opponentBar = element('section', 'squad-solo-opponent');
@@ -1479,7 +1448,7 @@ export function createSquadUI({ container, onApply, onClose }) {
         if (activeMenu !== 'lineup') setMenu('lineup');
         else requestClose();
       } else if (key === 'q' || key === 'e') {
-        if (editorMode === EDITOR_MODES.LOCAL_PREVIEW) {
+        if (editorMode === EDITOR_MODES.LOCAL) {
           event.preventDefault(); event.stopPropagation();
           showSide(key === 'q' ? 'home' : 'away', false);
         }
@@ -1499,7 +1468,7 @@ export function createSquadUI({ container, onApply, onClose }) {
         event.stopPropagation();
       }
     };
-    elements = { message, validation: validationBox, apply, summary, export: exportButton, import: importButton, remote: source, remoteTitle: sourceTitle, remoteMessage: sourceMessage, refresh, teamTabs, modeButtons, menuContext, utilities, padHint, padShortcuts, phaseButtons, phaseNote, columns, editorModeButtons, previewWarning, opponentBar, opponentName, opponentSelect, sideShortcut };
+    elements = { message, validation: validationBox, apply, summary, export: exportButton, import: importButton, remote: source, remoteTitle: sourceTitle, remoteMessage: sourceMessage, refresh, teamTabs, modeButtons, menuContext, utilities, padHint, padShortcuts, phaseButtons, phaseNote, columns, opponentBar, opponentName, opponentSelect, sideShortcut };
     renderTeams();
     updatePhasePreview();
     updateRemote();
