@@ -206,6 +206,7 @@ export class FullMatchSimulation {
     this.state.restart={type,side,spot:{x:spot.x,z:spot.z}};
     this.state.ball.owner=null;
     this.state.ball.vx=this.state.ball.vz=0;
+    this.state.ball.y=FULL_FIELD.ballRadius;
     this.state.offsidePending=null;
     this.state.restartOrigin=null;
     this.state.keeperControl=null;
@@ -320,6 +321,7 @@ export class FullMatchSimulation {
     const dx=receiver.x-player.x+receiver.vx*.22,dz=receiver.z-player.z+receiver.vz*.22;
     const mag=Math.max(1,Math.hypot(dx,dz));
     this.state.ball.owner=null;
+    this.state.ball.y=FULL_FIELD.ballRadius;
     this.state.ball.vx=dx/mag*clamp(mag*1.5,12,27);
     this.state.ball.vz=dz/mag*clamp(mag*1.5,12,27);
     this.state.ball.lastTouched=player.id;
@@ -336,6 +338,7 @@ export class FullMatchSimulation {
     const dz=goalZ-player.z;
     const mag=Math.hypot(dx,dz)||1;
     this.state.ball.owner=null;
+    this.state.ball.y=FULL_FIELD.ballRadius;
     this.state.ball.vx=dx/mag*27;
     this.state.ball.vz=dz/mag*27;
     this.state.ball.lastTouched=player.id;
@@ -412,6 +415,7 @@ export class FullMatchSimulation {
     }
     this.state.ball.owner=claim.id;
     this.state.ball.vx=this.state.ball.vz=0;
+    this.state.ball.y=FULL_FIELD.ballRadius;
     this.state.ball.lastTouched=claim.id;
     this.state.possessionTeam=claim.team;
     this.state.offsidePending=null;
