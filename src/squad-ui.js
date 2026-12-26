@@ -30,6 +30,17 @@ const button = (text, className, action) => {
 };
 const rating = player => Number.isFinite(player?.profile?.overall) ? String(player.profile.overall) : '—';
 const shirtNumber = player => Number.isInteger(player?.number) ? String(player.number).padStart(2, '0') : '—';
+// Stable original portrait variation; no real footballer likeness is implied.
+const look = id => {
+  let hash = 9;
+  for (const char of String(id || 'unknown')) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) | 0;
+  return 'squad-look-' + ((hash >>> 0) % 5);
+};
+const teamOverall = (club, lineup) => {
+  const values = Object.values(lineup || {}).map(id => club?.players.find(p => p.id === id)?.profile?.overall);
+  return values.length === 5 && values.every(Number.isFinite)
+    ? String(Math.round(values.reduce((sum, value) => sum + value, 0) / values.length)) : '—';
+};
 const eligible = eligibleForPosition;
 const dateLabel = value => {
   if (!value) return null;
@@ -274,6 +285,7 @@ export function createSquadUI({ container, onApply, onClose }) {
       if (selected) {
         const focus = element('div', 'squad-focus-card');
         const portrait = element('span', 'squad-focus-avatar');
+        portrait.classList.add(look(selected.id));
         portrait.setAttribute('aria-hidden', 'true');
         portrait.append(element('span', 'squad-avatar-head'), element('span', 'squad-avatar-kit'));
         const identity = element('div', 'squad-focus-identity');
@@ -316,6 +328,9 @@ export function createSquadUI({ container, onApply, onClose }) {
       action.setAttribute('aria-label', code + ', ' + starter.name + ', nomor '
         + shirtNumber(starter) + ', OVR ' + rating(starter) + '. Pilih posisi.');
       action.append(element('span', 'squad-candidate-number', shirtNumber(starter)));
+      const face = element('span', 'squad-mini-face ' + look(starter.id));
+      face.setAttribute('aria-hidden', 'true');
+      action.append(face);
       const identity = element('span', 'squad-candidate-identity');
       identity.append(element('strong', '', starter.name),
         element('span', '', code + ' · OVR ' + rating(starter)));
@@ -345,7 +360,9 @@ export function createSquadUI({ container, onApply, onClose }) {
         const identity = element('span', 'squad-candidate-identity');
         identity.append(element('strong', '', player.name),
           element('span', '', player.position + ' · OVR ' + player.overall));
-        candidate.append(shirt, identity, element('span', 'squad-candidate-action', actionText));
+        const face = element('span', 'squad-mini-face ' + look(player.id));
+        face.setAttribute('aria-hidden', 'true');
+        candidate.append(shirt, face, identity, element('span', 'squad-candidate-action', actionText));
         list.append(candidate);
       }
       section.append(list);
@@ -388,12 +405,13 @@ export function createSquadUI({ container, onApply, onClose }) {
       marker.setAttribute('aria-label', `${spot.role} (${spot.slot}): ${spot.name}, nomor ${spot.number}, OVR ${spot.overall}. Pilih untuk mengganti.`);
       marker.title = `Ganti ${spot.slot} · ${spot.name}`;
       const avatar = element('span', 'squad-pitch-avatar');
+      avatar.classList.add(look(spot.playerId));
       avatar.setAttribute('aria-hidden', 'true');
       avatar.append(element('span', 'squad-avatar-head'), element('span', 'squad-avatar-kit'));
       const shirt = element('span', 'squad-pitch-shirt', spot.number);
       const code = element('span', 'squad-pitch-position', spot.role);
       const name = element('span', 'squad-pitch-name', spot.name);
-      const overall = element('span', 'squad-pitch-overall', `OVR ${spot.overall}`);
+      const overall = element('span', 'squad-pitch-overall', spot.overall);
       marker.append(avatar, shirt, code, name, overall);
       if (selection[side + 'CaptainId'] === spot.playerId)
         marker.append(element('span', 'squad-captain-badge', 'C'));
@@ -418,6 +436,9 @@ export function createSquadUI({ container, onApply, onClose }) {
       return option;
     }));
     card.clubSelect.value = club?.id || '';
+    card.clubName.textContent = club?.shortName || club?.name || 'Pilih klub';
+    card.crest.textContent = (club?.shortName || club?.name || 'H').split(/\s+/).map(word => word[0]).join('').slice(0, 2).toUpperCase();
+    card.power.querySelector('strong').textContent = teamOverall(club, selection[side + 'Lineup']);
     card.slotList.replaceChildren();
     card.slots.clear();
     if (!club) {
@@ -943,11 +964,18 @@ export function createSquadUI({ container, onApply, onClose }) {
       card.setAttribute('role', 'region');
       card.setAttribute('aria-labelledby', 'squad-team-tab-' + side);
       const teamHeader = element('div', 'squad-team-heading');
+      const crest = element('span', 'squad-club-crest', side === 'home' ? 'H' : 'A');
+      crest.setAttribute('aria-hidden', 'true');
+      const brandCopy = element('div', 'squad-team-brand-copy');
       const label = element('label', 'squad-club-label', SIDE_NAMES[side]);
+      const clubName = element('strong', 'squad-club-name');
       const clubSelect = element('select', 'squad-select squad-club-select');
       clubSelect.id = `squad-${side}-club`;
       label.htmlFor = clubSelect.id;
-      teamHeader.append(label, element('span', 'squad-team-colour', side === 'home' ? 'Biru' : 'Merah'));
+      brandCopy.append(label, clubName);
+      const power = element('div', 'squad-team-power');
+      power.append(element('span', '', 'OVR XI'), element('strong', '', '—'));
+      teamHeader.append(crest, brandCopy, power);
       clubSelect.addEventListener('change', event => changeClub(side, event.target.value));
       const identity = element('p', 'squad-team-identity');
       const board = element('div', 'squad-board');
@@ -964,7 +992,7 @@ export function createSquadUI({ container, onApply, onClose }) {
       manual.append(slotList);
       card.append(teamHeader, clubSelect, identity, board, reserves, manual, ratingNote, provenance);
       columns.append(card);
-      teamElements.set(side, { card, clubSelect, identity, board, slotList, reserves, ratingNote, source: sourceLabel, freshness, slots: new Map(), markers: new Map(), boardHint: null });
+      teamElements.set(side, { card, clubSelect, crest, clubName, power, identity, board, slotList, reserves, ratingNote, source: sourceLabel, freshness, slots: new Map(), markers: new Map(), boardHint: null });
     }
     const validationBox = element('div', 'squad-validation hidden');
     validationBox.setAttribute('aria-live', 'polite');
