@@ -715,3 +715,102 @@
   .squad-nav-format { display: none; }
   .squad-manual[open] .squad-slot-list { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+
+
+/* Console-inspired functional management navigation: original interface. */
+.squad-mode-bar {
+  display: flex; align-items: stretch; gap: 4px;
+  min-height: 43px; padding: 0 22px;
+  background: #0f1b21; border-top: 1px solid #b8cdb91e;
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin;
+}
+.squad-mode-option {
+  flex: 0 0 auto; min-height: 43px; border: 0; border-bottom: 3px solid transparent;
+  background: transparent; color: #9cb6b2; padding: 0 12px;
+  font: inherit; font-size: .69rem; font-weight: 800; letter-spacing: .08em;
+  cursor: pointer;
+}
+.squad-mode-option[aria-pressed="true"] {
+  border-bottom-color: #d2ef7d; color: #f4fff4; background: #7bafa521;
+}
+.squad-mode-option:hover { color: #f5fff5; background: #7bafa514; }
+.squad-menu-context {
+  border: 1px solid #66887e66; border-radius: 4px;
+  background: linear-gradient(145deg,#1a2d32,#111f26);
+  padding: 13px 16px 15px; margin: 0 0 13px;
+  color: #e3eeea;
+}
+.squad-menu-context[hidden] { display: none !important; }
+.squad-context-heading {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin-bottom: 8px;
+}
+.squad-context-heading strong { letter-spacing: .13em; font-size: .74rem; }
+.squad-context-dismiss {
+  background: transparent; border: 1px solid #849b9350;
+  color: #b5c9c0; padding: 5px 9px; border-radius: 2px;
+  cursor: pointer; font-size: .69rem; font-weight: 700;
+}
+.squad-context-note { color: #a9bdb4; font-size: .78rem; line-height: 1.5; margin: 4px 0 12px; }
+.squad-context-actions,
+.squad-context-sides { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+.squad-context-side, .squad-context-action {
+  padding: 9px 12px; background: #263d3b; color: #ddf0e3;
+  border: 1px solid #829f8b75; border-radius: 2px;
+  font: inherit; font-size: .76rem; font-weight: 800; cursor: pointer;
+}
+.squad-context-side[aria-pressed="true"] {
+  background: #316f54; border-color: #94f1b4; color: #fff;
+}
+.squad-club-search {
+  display: block; width: min(480px,100%); padding: 10px 13px;
+  margin: 12px 0 8px; border: 1px solid #9cc2ae90;
+  background: #101d23; color: white; font: inherit; font-size: .86rem;
+  border-radius: 2px;
+}
+.squad-club-directory { display: grid; grid-template-columns: repeat(auto-fit,minmax(205px,1fr)); gap: 7px; max-height: 215px; overflow-y:auto; }
+.squad-club-choice {
+  display: grid; grid-template-columns: minmax(0,1fr) auto;
+  gap: 5px; padding: 9px 10px;
+  background: #1c3133; border: 1px solid #74978b54;
+  color: #edf7f0; text-align: left; font: inherit; cursor: pointer;
+}
+.squad-club-choice:hover, .squad-club-choice:focus-visible { background: #235243; border-color: #a5eaba; }
+.squad-club-choice strong { font-size: .82rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.squad-club-choice span:nth-child(2) { color: #c2e9ad; font-size:.62rem; font-weight:800; }
+.squad-club-choice span:last-child { grid-column: 1 / -1; color: #94b6a5; font-size: .66rem; }
+.squad-tactic-team, .squad-role-team, .squad-profile-team {
+  min-width: min(360px, 100%); flex: 1 1 350px;
+  background: #13252a; border: 1px solid #718b8566;
+  padding: 11px 13px; border-radius: 2px;
+}
+.squad-tactic-team > strong, .squad-role-team > strong, .squad-profile-team > strong {
+  display: block; margin-bottom: 8px; color: #dbe9dd; font-size: .72rem; letter-spacing: .09em;
+}
+.squad-tactic-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.squad-tactic-option, .squad-role-option, .squad-profile-slot {
+  padding: 8px 10px; background: #253a3c; color: #cad6cf;
+  border: 1px solid #8fac9870; border-radius: 2px;
+  font: inherit; font-size: .74rem; cursor: pointer;
+}
+.squad-tactic-option[aria-pressed="true"], .squad-role-option[aria-pressed="true"], .squad-profile-slot[aria-pressed="true"] {
+  background: #2b704b; border-color: #80ecab; color: #fff;
+}
+.squad-role-team { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.squad-role-option { text-align: left; padding: 6px 9px; }
+.squad-profile-slots { display: flex; flex-wrap: wrap; gap: 5px; }
+.squad-profile-name { margin: 8px 0 5px; font-size: 1.1rem; }
+.squad-profile-attributes { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px 13px; }
+.squad-profile-attribute { display: flex; justify-content: space-between; gap: 10px; font-size: .7rem; color: #b4cdc1; border-bottom: 1px solid #e4f2e414; padding: 4px 0; }
+.squad-profile-attribute strong { color: #eaffee; font-size: .79rem; }
+.squad-captain-badge {
+  position: absolute; right: 0; bottom: 4px; border-radius: 2px; padding: 1px 4px;
+  background: #f2d959; color: #1e2923; font-size: .59rem; font-weight: 900;
+}
+@media (max-width: 700px) {
+  .squad-mode-bar { padding: 0 7px; gap: 0; }
+  .squad-mode-option { padding: 0 8px; font-size: .64rem; }
+  .squad-menu-context { padding: 10px; }
+  .squad-tactic-team, .squad-role-team, .squad-profile-team { min-width: 100%; }
+  .squad-profile-attributes { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
