@@ -681,6 +681,46 @@ try {
     && !document.body.classList.contains('is-match'), null, { timeout: 10000 });
   await screenshot('05-training.png');
 
+  // E2 isolated 11v11 laboratory: 5v5 remains the normal Kick Off route.
+  await page.goto('http://127.0.0.1:4173/full-match-lab.html', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__E11_DIAG__?.roster()?.active === 22);
+  const initialEleven = await page.evaluate(() => window.__E11_DIAG__.roster());
+  check(initialEleven.active === 22 && initialEleven.bench === 12,
+    'E2 browser laboratory must render 22 on-field athletes plus 12 reserves');
+  await page.locator('#home-formation').selectOption('4-2-2-2');
+  check(await page.evaluate(() => window.__E11_DIAG__.snapshot().teams.home.formation) === '4-2-2-2',
+    'Eleven-a-side formation must change without affecting the five-a-side menu');
+  await page.locator('#two-player').check();
+  await page.locator('#start').click();
+  const eBefore = await page.evaluate(() => {
+    const s = window.__E11_DIAG__.snapshot();
+    return { phase:s.phase,home:s.players.find(p => p.id === s.controlledId).x,
+      away:s.players.find(p => p.id === s.awayControlledId).x };
+  });
+  check(eBefore.phase === 'playing', 'Local two-human 11v11 must enter playing phase');
+  await page.keyboard.down('a');
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(350);
+  await page.keyboard.up('a');
+  await page.keyboard.up('ArrowRight');
+  await page.waitForTimeout(150);
+  const eAfter = await page.evaluate(() => {
+    const s = window.__E11_DIAG__.snapshot();
+    return {home:s.players.find(p => p.id === s.controlledId).x,
+      away:s.players.find(p => p.id === s.awayControlledId).x };
+  });
+  check(eAfter.home < eBefore.home && eAfter.away > eBefore.away,
+    'Player One and Player Two must move separate eleven-a-side footballers');
+  check(await page.locator('#substitute').isDisabled(),
+    'Eleven-a-side substitutions may not occur while ball is in play');
+  await screenshot('06-eleven-a-side-lab.png');
+  await page.locator('#reset').click();
+  check(await page.locator('#substitute').isEnabled(),
+    'Eleven-a-side stoppage should allow a legal substitution');
+  await page.locator('#substitute').click();
+  check(await page.evaluate(() => window.__E11_DIAG__.roster().active) === 22,
+    'A legal E2 substitution must preserve exactly 11 starters per team');
+
   check(pageErrors.length === 0, 'Browser exception(s): ' + pageErrors.join(' | '));
   await writeFile(new URL('result.json', out), JSON.stringify({
     passed: true, webgl, matchClockStart: clockStart, pageErrors, userAgent: await page.evaluate(() => navigator.userAgent),

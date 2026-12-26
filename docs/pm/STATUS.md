@@ -1,5 +1,10 @@
 # PM Status — 2026-12-26
 
+## Prioritas saat ini — 26 Desember 2026
+
+**Perubahan mandat:** Fase B/API live ditunda; Fase D (grafis) ditunda sampai API siap. Fase E aktif dengan modul 11v11 terpisah dari 5v5, PR #30 (`feat/phase-e-full-football-core`). Fase E **belum seluruhnya selesai**: E1–E3 masih prototipe, E4 sebatas lockstep/deteksi desync tanpa jaringan. Bukti implementasi, tes, browser, keterbatasan dan acceptance gate: [PHASE_E.md](../PHASE_E.md).
+
+
 ## Current integration verified — playable 2-human local match (26 December 2026)
 
 **Main commit:** [`893bfe31`](https://github.com/gunawan043/hyperfootball/commit/893bfe314f93372a531850b4806f99b83ca02d44), squash merge of [PR #24](https://github.com/gunawan043/hyperfootball/pull/24). Latest browser-level acceptance passed on PR head `341e8889`.
