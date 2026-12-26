@@ -2,6 +2,7 @@ import { resetPlayerMotion, setMotionIntent, advancePlayerMotion, registerBallCo
 import { attribute } from './player-ratings.js';
 import { attachPlayerProfile, createPlayerProfile } from './player-profiles.js';
 import { chooseAiPass } from './ai-pass-selection.js';
+import { chooseSupportPosition } from './ai-support-position.js';
 
 /**
  * Deterministic, continuous five-a-side football. Metres and seconds are used
@@ -546,6 +547,15 @@ export class MatchSimulation {
             if (threats[0] && side && threats[0].z * dir < 12) { x = lerp(x, threats[0].x, 0.3); q = lerp(q, threats[0].z * dir - 2, 0.3); }
           }
           target = { x: clamp(x, -20, 20), z: q * dir };
+          // Search for open attacking lanes without altering the defending
+          // shape or pulling the intended pass receiver away from the ball.
+          if (owns && player.position !== 'CB') {
+            target = chooseSupportPosition({
+              player, target,
+              opponents: this._outfield(otherTeam(team)),
+              teammates: teamPlayers,
+            }) ?? target;
+          }
         }
         this._seek(player, target, speed, dt);
         player.stamina = Math.min(1, player.stamina + dt * 0.035 * ratingScale(player, 'stamina', 0.004));
