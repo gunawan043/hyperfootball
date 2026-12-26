@@ -53,3 +53,43 @@ Jangan menyalin logo EA, gambar wajah berlisensi, font proprietary, ikon PS5, gr
 2. Perbaiki kepadatan informasi, representasi pemain/orisinal, keterbacaan nama/OVR dan ritme perpindahan tab.
 3. Tambahkan presentasi taktik yang membedakan saat menguasai dan tidak menguasai bola **hanya untuk keadaan yang didukung simulasi 5v5**.
 4. Ukur performa 3D pada perangkat target, lalu putuskan optimasi LOD/material/rendering lebih lanjut berdasarkan data.
+
+
+## Audit referensi mendalam (26 Desember 2026)
+
+### EA SPORTS FC 26 (PS5) — pola yang relevan
+
+Sumber primer: [EA FC 26 Gameplay Deep Dive, 22 Juli 2025](https://www.ea.com/games/ea-sports-fc/fc-26/news/pitch-notes-fc26-gameplay-deep-dive).
+Untuk evaluasi komposisi, lihat *Team Management* di [OnPSX](https://www.onpsx.de/news/ea-sports-fc-26-ultimate-team-deep-dive/) dan [Operation Sports](https://www.operationsports.com/ea-fc-26-how-to-customize-tactics-and-player-instructions/).
+
+- **Navigasi hierarkis:** header merek/Team Management, tab Squad/Tactics/Assignments, fokus jelas, footer bantuan input yang sesuai perangkat.
+- **Diagram formasi:** titik pemain dan posisi relatif, wajah atau placeholder, label nama dan OVR, indikator posisi non-alami. Nilai pemain bersumber dari data EA dan **tidak** boleh dipindahkan ke Hyperfootball sebagai nilai resmi.
+- **Bangku cadangan:** rangkuman pemain cadangan mudah dipindai dan dipilih. FC 26 menaruh sebagian roster di bawah diagram pada screenshot; **Hyperfootball menaruh hanya cadangan di kanan tiap pitch dan dua tim bersama**, mengikuti mandat pengguna, bukan menyalin layout 1:1.
+- **With / Without Ball:** perbedaan fase kepemilikan bola menjadi konteks pembacaan formasi dan instruksi. Pada Hyperfootball, fase ditampilkan melalui instruksi per posisi yang memang diproses `applyPlayerInstruction`, tanpa berpura-pura mensimulasikan koordinat masa depan setiap pemain.
+- **Tactical Breakdown:** FC 26 memperlihatkan enam sumbu Attack, Defence, Build-Up, Width, Length, Endurance. Hyperfootball boleh memakai ringkasan serupa kelak hanya ketika setiap nilai dihitung dari state, bukan dibuat untuk dekorasi.
+- **Kualitas respons:** FC 26 menyatakan dua preset gameplay (Competitive dan Authentic) untuk konteks permainan berbeda. Ini benchmark rasa respons, bukan fitur yang langsung dicentang selesai dalam mesin 5v5.
+
+### eFootball 2026 v6.0.0 (PS5/PC) — pola yang relevan
+
+Sumber primer: [Konami Season Update 8 Desember 2026](https://www.konami.com/efootball/en-us/topic/news/5643) dan [eFootball Official Overview](https://www.konami.com/efootball/en-us/page/overview).
+
+- **Game Plan → Tactics:** penempatan pemain serta instruksi dan pengaturan peran dilakukan lewat diagram, bukan melalui daftar dropdown sebagai editor primer.
+- **Fluid Formation:** pembaruan 2026 menyediakan formasi menyerang dan bertahan; implementasi penuh membutuhkan state dan pergeseran pemain yang sungguh diproses engine, bukan dua diagram tanpa efek.
+- **Playstyle Overload:** tambahan pada 2026 membuat daftar gaya permainan menjadi lebih luas daripada daftar 2025. Jangan menyalin label/gameplay tanpa menghubungkan AI tim dan memverifikasi perilakunya.
+- **Gaya pemain menyerang vs bertahan:** metadata per pemain dapat berbeda. Hyperfootball baru mendukung instruksi posisi tertentu, belum semua taktik individu/eFootball.
+- **Data dan status pemain:** preferensi posisi/sumber/penilaian harus dipisahkan dari identitas klub. Aset dan kartu orisinal, tidak menggunakan foto/profil gameplay eFootball tanpa izin.
+
+### Matriks penerimaan bertahap
+
+| Pola | Status saat ini | Langkah teknis untuk diterima |
+| --- | --- | --- |
+| Dua tim dan bench-only kanan | Integrated | Tetap uji screenshot wide/mobile dan interaksi swap |
+| Keyboard/mouse utama + controller opsional | Integrated | Tes native browser, fokus dan label sesuai perangkat |
+| Formasi 5v5 playable | Integrated | Tiga preset memengaruhi kickoff/AI dan replay |
+| Dengan/tanpa bola (pratinjau instruksi) | In progress | Dua fase membaca `selection[side + 'Instructions']` dan badge dari aturan mesin yang sudah tersedia, tidak memutasi lineup |
+| Fluid Formation menyerang/bertahan aktual | Belum | Taktik per-fase disimpan dan digunakan mesin secara deterministik untuk 5v5, kemudian diuji |
+| Player roles & perbandingan detail konsol | Parsial | Hanya tampilkan atribut bersumber dan instruksi yang sungguh berfungsi |
+| Formasi 11v11, offside, kartu | Belum | Mesin, AI, aturan, visual, replay dan performa lulus sebelum diaktifkan |
+| Foto wajah, logo klub asli, rating FC/PES | Tidak tersedia sebagai aset berizin | Jalur lisensi sah atau gunakan aset orisinal |
+
+**Larangan klaim:** jangan menyebut Hyperfootball sudah 11v11, memiliki FC IQ/eFootball lengkap, setara grafis PS5, atau sudah memakai real-life faces dan official OVR tanpa bukti. Tirukan mutu, mekanik, alur, dan keterbacaan dengan implementasi orisinal. Kode, model, tekstur, audio, antarmuka, dan lambang pihak lain **tidak boleh disalin mentah-mentah**.
