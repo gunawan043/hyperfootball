@@ -67,7 +67,7 @@ export function evaluateTackle({tackler,victim,ball,fromBehind=false,playedBall=
 export function applyCard(current={},decision) {
   const before={yellow:Number.isInteger(current.yellow)?current.yellow:0,
     red:Boolean(current.red)};
-  if(!decision||!['yellow','red',null,undefined].includes(decision))
+  if(!['yellow','red',null,undefined].includes(decision))
     throw new TypeError('Unknown card decision');
   if(before.red||!decision) return Object.freeze({...before,sentOff:before.red});
   const yellow=before.yellow+(decision==='yellow'?1:0);
