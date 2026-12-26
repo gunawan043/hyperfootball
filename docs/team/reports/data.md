@@ -56,3 +56,11 @@ This is **module-level verification only**. No full-game tests/build because the
 Verified player profiles and provenance: nationality enrichment where source permits, per-field source/timestamps, transfer conflict resolution across asynchronous team snapshots, audit trail and API quota/rate-limit monitoring, plus data-quality alerts.
 
 No credential value is included in this report.
+
+## Repo synchronization note (later on 2026-12-26)
+
+While this branch was being staged, PM imported the canonical application into `main` (including `src/roster.js`, `src/player-ratings.js`, `worker/roster-service.js`, `drizzle/0000_roster_cache.sql`, gameplay tests, and build scripts). This makes the initial observation above **historical**, not the current state of `main`.
+
+The new baseline already has a server-only API-Football endpoint, D1 cache locking, provider error handling, `parseRosterImport`, profile/OVR support, and match snapshot handling. These are a **different, more suitable canonical implementation** than the standalone Node JSON adapter in this branch. Do NOT replace existing `worker/roster-service.js` or `src/roster.js` with the staged reference implementation.
+
+Next: reconcile DATA-02 requirements against that canonical implementation, migrate only missing behaviors/tests (not wholesale overwrite), run full `npm test` and `npm run build`, and update this report with tested integration evidence. This branch remains a reviewable source/contract reference, not proof of game integration.
