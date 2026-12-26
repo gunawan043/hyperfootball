@@ -1316,7 +1316,7 @@ export function createSquadUI({ container, onApply, onClose }) {
     const menuContext = element('section', 'squad-menu-context');
     menuContext.id = 'squad-menu-context';
     menuContext.setAttribute('aria-label', 'Pengaturan tim yang dipilih');
-    scroll.append(message, menuContext);
+    scroll.append(message);
     const editorModeToolbar = element('section', 'squad-editor-mode-toolbar');
     editorModeToolbar.setAttribute('aria-label', 'Jumlah editor tim pada layar');
     const editorModeTitle = element('strong', 'squad-editor-mode-title', 'PENGATURAN PEMAIN');
@@ -1459,7 +1459,11 @@ export function createSquadUI({ container, onApply, onClose }) {
     const apply = button('TERAPKAN SUSUNAN', 'squad-apply', applySelection);
     actions.append(cancel, apply);
     footer.append(shortcuts, summary, actions);
-    container.replaceChildren(header, mobilePanes, scroll, footer);
+    // The context drawer sits above the pitches instead of pushing both
+    // formations off screen when Roles, Tactics or Clubs is opened.
+    const editorViewport = element('div', 'squad-editor-viewport');
+    editorViewport.append(scroll, menuContext);
+    container.replaceChildren(header, mobilePanes, editorViewport, footer);
     container.dataset.editorMode = editorMode;
     container.onkeydown = event => {
       if (!opened || event.altKey || event.ctrlKey || event.metaKey) return;
