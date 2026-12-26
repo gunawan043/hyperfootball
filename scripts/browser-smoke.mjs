@@ -48,7 +48,20 @@ try {
   const originalLm = await page.locator('#squad-home-lm').inputValue();
   const originalRm = await page.locator('#squad-home-rm').inputValue();
   check(originalLm !== originalRm, 'Fixture must have distinct LM and RM players');
-  await page.locator('.squad-team-home .squad-pitch-player[data-slot="ST"]').click();
+  const markerHit = await page.evaluate(() => {
+    const button = document.querySelector('.squad-team-home .squad-pitch-player[data-slot="ST"]');
+    const pitch = button.closest('.squad-pitch');
+    const rect = button.getBoundingClientRect();
+    const parent = pitch.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+    const target = document.elementFromPoint(cx, cy);
+    return { button: rect.toJSON(), pitch: parent.toJSON(), target: target?.outerHTML?.slice(0, 180),
+      position: getComputedStyle(button).position, pointerEvents: getComputedStyle(button).pointerEvents,
+      overflow: getComputedStyle(pitch).overflow };
+  });
+  console.log('FIELD MARKER HIT TEST: ' + JSON.stringify(markerHit));
+  await screenshot('02-field-before-click.png');
+    await page.locator('.squad-team-home .squad-pitch-player[data-slot="ST"]').click({ timeout: 7000 });
   check(await page.evaluate(() => document.activeElement?.id) === 'squad-home-st',
     'Pitch player did not focus its replacement selector');
   await page.locator('#squad-home-lm').selectOption(originalRm);
