@@ -76,3 +76,16 @@ Never commit `API_FOOTBALL_KEY` or assume missing player ratings are official FI
 **Limits:** This is a major management-screen milestone, **not** feature parity with FIFA/EA FC/PES: no 11v11 engine, licensed face scans, full formation editor, full instructions/set pieces, or accurate API-Football live squad verification. **No Site deployment was performed**; the public Site's current revision is not verified against this merge.
 
 **Next:** prioritize B0.4 additional genuine 5v5 tactical formations (not visual-only mock choices), mobile access to the right-hand roster, deeper player instructions and club browsing, then DATA-02 provider integration and release deployment verification.
+
+
+## Phase B0.3.2 — second FIFA/PES-inspired management iteration (2026-12-26)
+
+**Merged:** PR [#12](https://github.com/gunawan043/hyperfootball/pull/12) at `01becd8173fc7da0c7eeb0009c6f7a4ae74b7bfa`.
+
+**User-directed corrections implemented:** keep home and away visible simultaneously in one fullscreen editor; a pitch LEFT and a compact list of all starting players and substitutes RIGHT for **each** team. The original club crests, distinct CSS-only player portraits, source-grounded average OVR of the starting five (or `—` if any unavailable), positional fit indicators and console-like keyboard shortcuts supplement the existing seven action menus. Club search now has two independent panels, not a single shared query. Selection may begin from the bench or field. Mobile still needs horizontal scrolling to see the adjacent roster.
+
+**Playable formations:** `1–2–1` (diamond), `2–1–1` (shield) and `1–1–2` (spear). Independent choices are validated, serialized into team match setup with backwards-compatible defaults, used to place both teams at kickoff and nudge ordinary off-ball positioning; the special manual pass/receiver corridor remains protected. Original engine still has exactly five players per team: GK/CB/LM/RM/ST.
+
+**Verification:** [PR-head CI 51945006113](https://github.com/gunawan043/hyperfootball/actions/runs/51945006113) passed **260/260 Node tests** plus Worker/Vite production build. [Browser 51945006099](https://github.com/gunawan043/hyperfootball/actions/runs/51945006099) passed actual Chromium/WebGL2 two-team UI, independent club search, keyboard navigation, three formations, reserve-first substitutions, screen geometry, goalkeeper checks, mobile, match controls, pause/reset and training; `pageErrors: []`. Screenshots `02-management-open.png`, `02-formation-presets.png`, and `02-formation-mobile.png` available from [browser artifact](https://github.com/gunawan043/hyperfootball/actions/runs/51945006099/artifacts/17911345566). Some other optional screenshots timed out; their absence is documented, not masked. Post-merge main CI may create separate workflows.
+
+**Open gaps:** no genuine 11v11 formations (4-2-2-2), complete EA FC/PES tactical instructions, licensed player faces/logos, comprehensive real league selection, real API-Football credentials, or confirmed public Site deployment. Continue with B0.4 data-grounded club/league navigation and mobile pane affordances, then B1/B2 integration/release gating. **The old public Site was not deployed from this session.**
