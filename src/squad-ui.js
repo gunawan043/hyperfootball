@@ -1025,12 +1025,42 @@ export function createSquadUI({ container, onApply, onClose }) {
 
     const footer = element('footer', 'squad-footer');
     const summary = element('p', 'squad-footer-summary');
+    const shortcuts = element('div', 'squad-controller-help');
+    shortcuts.append(
+      element('span', '', 'Q / E · GANTI TIM'),
+      element('span', '', '1–7 · MENU'),
+      element('span', '', 'ENTER · PILIH'),
+      element('span', '', 'ESC · KEMBALI'));
     const actions = element('div', 'squad-footer-actions');
-    const cancel = button('Batal', 'squad-cancel', requestClose);
-    const apply = button('Gunakan susunan', 'squad-apply', applySelection);
+    const cancel = button('KEMBALI', 'squad-cancel', requestClose);
+    const apply = button('TERAPKAN SUSUNAN', 'squad-apply', applySelection);
     actions.append(cancel, apply);
-    footer.append(summary, actions);
+    footer.append(shortcuts, summary, actions);
     container.replaceChildren(header, scroll, footer);
+    container.onkeydown = event => {
+      if (!opened || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.target?.closest?.('input,select,textarea,[contenteditable="true"]')) return;
+      const key = event.key.toLowerCase();
+      if (key === 'escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (activeMenu !== 'lineup') setMenu('lineup');
+        else requestClose();
+      } else if (key === 'q' || key === 'e') {
+        event.preventDefault(); event.stopPropagation();
+        showSide(key === 'q' ? 'home' : 'away', false);
+      } else if (/^[1-7]$/.test(key)) {
+        event.preventDefault(); event.stopPropagation();
+        setMenu(MENU_ITEMS[Number(key) - 1][0]);
+        elements.modeButtons?.get(activeMenu)?.focus({ preventScroll:true });
+      } else if ((key === 'arrowleft' || key === 'arrowright') && event.target.closest('.squad-mode-bar')) {
+        event.preventDefault();
+        const index = MENU_ITEMS.findIndex(item => item[0] === activeMenu);
+        const next = (index + (key === 'arrowright' ? 1 : -1) + MENU_ITEMS.length) % MENU_ITEMS.length;
+        setMenu(MENU_ITEMS[next][0]);
+        elements.modeButtons?.get(activeMenu)?.focus({ preventScroll:true });
+      }
+    };
     elements = { message, validation: validationBox, apply, summary, export: exportButton, import: importButton, remote: source, remoteTitle: sourceTitle, remoteMessage: sourceMessage, refresh, teamTabs, modeButtons, menuContext, utilities };
     renderTeams();
     updateRemote();
