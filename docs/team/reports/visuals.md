@@ -14,7 +14,7 @@
 3. `src/player-motion.js` mencatat target world-space telapak, plant state, contact events, kecepatan dan perubahan arah; solusi kaki mengikuti landmark yang direkam. `tests/player-visuals.test.js` dan `tests/render-scene.test.js` memuat uji CPU terhadap siklus aset, IK/tumpuan, tier kualitas dan kamera. Tes tersebut bukan bukti render GPU.
 4. **Ketidakcocokan terhadap brief atlet v2:** source `src/footballer.js` yang ditemukan menampilkan satu profil kepala dan satu bentuk dasar rambut; warna rambut sedikit berubah berdasarkan nomor. Tidak ditemukan implementasi bentuk kepala/rambut `oval-crop`, `angular-swept`, `broad-curls` yang sebelumnya disebut sebagai hasil VISUAL-01. Perlu menemukan commit/kode visual v2 asli atau menetapkan gap ini sebagai pekerjaan integrasi tersendiri. Jangan menerima model ini sebagai sudah memenuhi tiga variasi.
 5. Build/test terbaru **belum bisa dijalankan dalam runtime saat ini**: checkout via `git clone https://github.com/gunawan043/hyperfootball.git` gagal karena `Could not resolve host: github.com`; path workspace `/workspace/scratch` juga tidak ada. GitHub connector menyediakan pemeriksaan file dan commit tetapi tidak menjalankan npm.
-6. Chromium lokal sudah pernah gagal inisialisasi EGL/ANGLE pada percobaan sebelumnya; **tidak ada screenshot aktual, konteks WebGL yang dikonfirmasi, metrik FPS aktual, ataupun bukti before/after baru yang sah** dalam checkpoint ini.
+6. **WebGL 2 berhasil diverifikasi melalui GitHub Actions** run [51929837603](https://github.com/gunawan043/hyperfootball/actions/runs/51929837603) pada commit `5c64cd6` (versi awal harness). Artifact [visual-01-webgl-evidence](https://github.com/gunawan043/hyperfootball/actions/runs/51929837603/artifacts) menyimpan `gpu.json`, metrik JSON/CSV dan screenshot model **aktual** pada 8 konfigurasi serta 8 pose. Device renderer: `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)`, WebGL 2, HeadlessChrome 145, viewport CSS 1150×900, DPR 1. Ini software rasterization, bukan GPU perangkat pengguna. Tangkapan menampilkan atlet berjersey, bersepatu, menyentuh lapangan dan 22 model dalam satu scene; anatomi kepala/rambut tetap sederhana, belum dapat dinyatakan kualitas fotorealistis. Screenshot sprint awal tidak diambil pada fase yang sama antara kualitas; commit lanjutan `dccd56e`/`a0758f1` mengatur pose beku yang identik dan kamera inspeksi lebih dekat. Bukti baru dari patch tersebut masih perlu diverifikasi.
 7. GitHub Actions pada branch ini kini berjalan. Workflow utama `Hyperfootball CI` run [51929883783](https://github.com/gunawan043/hyperfootball/actions/runs/51929883783) selesai **success** pada commit `e0c0634`: langkah `npm ci`, `npm test`, `npm run build` semuanya **success**. Log mencatat **222 tes, 222 lulus, 0 gagal** dan `Worker validated: 4 game assets and server-only squad endpoint`. Workflow `VISUAL-01 WebGL diagnostic` run [51929903007](https://github.com/gunawan043/hyperfootball/actions/runs/51929903007) sudah meluluskan `npm ci`, `npm test`, dan `npm run build`; instalasi browser / render WebGL masih berjalan saat pengecekan ini. Jangan mengklaim benchmark berhasil sebelum selesai dan artifact diperiksa.
 
 ## Perubahan yang sudah disimpan
@@ -32,16 +32,33 @@
 |---|---|
 | Pemetaan source dan kontrak model | Ditinjau melalui GitHub connector |
 | Kontrak landmark kaki dan pose | Ada dalam implementasi; verifikasi visual menunggu |
-| Proporsi tubuh / wajah / rambut | Belum dinilai pada WebGL |
+| Proporsi tubuh / wajah / rambut | Render WebGL terlihat; karakter masih sederhana, penerimaan estetika ditahan |
 | Tiga varian kepala & rambut atlet v2 | Tidak ditemukan pada source `main` yang diperiksa |
-| Animasi jalan, sprint, dribel, umpan, tembakan, belok | Tersedia mode diagnostik; belum diverifikasi WebGL |
-| Preset Tinggi / Ringan | Tersedia pada harness; belum diverifikasi GPU |
-| 1/4/10/22 pemain | Tersedia pada harness; belum ada hasil pengukuran |
-| Screenshot before/after | Belum tersedia |
-| FPS, frame time, draw calls, triangles aktual | Belum tersedia |
+| Animasi jalan, sprint, dribel, umpan, tembakan, belok | Screenshot delapan pose telah dihasilkan pada WebGL software; perlu peninjauan artistik dan momen kontak |
+| Preset Tinggi / Ringan | Render dan screenshot WebGL software sudah dihasilkan |
+| 1/4/10/22 pemain | Delapan konfigurasi berhasil dirender di SwiftShader |
+| Screenshot before/after | Screenshot Ringan/Tinggi tersedia, tetapi perbandingan awal tidak menggunakan fase pose identik; revisi harness untuk rekaman matched-pose sudah dikomit |
+| FPS, frame time, draw calls, triangles aktual | Terukur pada SwiftShader; lihat tabel; bukan performa GPU target |
 | Tes dan build repository terkini | **Lulus di GitHub Actions** (run 51929883783; ulang pada run visual 51929903007 telah lulus hingga tahap build) |
 | Integrasi/merge | Tidak dilakukan |
 | Deployment | Tidak dilakukan |
+
+## Pengukuran WebGL aktual — baseline harness pertama
+
+**Perangkat:** Chrome 145 headless, ANGLE Vulkan SwiftShader software, WebGL 2, viewport 1150×900 DPR 1. FPS mengukur jumlah frame requestAnimationFrame dalam jendela sampel 3 detik; p50/p95 adalah interval antarframe di browser. Data ini **bukan waktu GPU murni, tidak boleh digeneralisasi ke GPU desktop, dan bukan FPS pertandingan 5v5/11v11**. Ini menguji 1–22 model pada panggung diagnostik tanpa stadion penuh.
+
+| Kualitas | Pemain | FPS | p50 ms | p95 ms | Draw calls | Segitiga |
+|---|---:|---:|---:|---:|---:|---:|
+| Ringan | 1 | 18.0 | 50.0 | 133.3 | 41 | 6,274 |
+| Ringan | 4 | 20.7 | 50.0 | 50.1 | 161 | 25,090 |
+| Ringan | 10 | 16.7 | 66.6 | 66.8 | 403 | 62,770 |
+| Ringan | 22 | 10.3 | 100.0 | 166.6 | 885 | 138,082 |
+| Tinggi | 1 | 17.7 | 66.6 | 66.7 | 82 | 12,886 |
+| Tinggi | 4 | 9.7 | 100.0 | 116.7 | 325 | 51,538 |
+| Tinggi | 10 | 6.0 | 150.1 | 299.9 | 819 | 129,010 |
+| Tinggi | 22 | 4.7 | 249.9 | 516.7 | 1,799 | 283,786 |
+
+**Temuan:** Beban draw call besar pada 22 atlet, terutama kualitas Tinggi. Screenshot memperlihatkan perbedaan jumlah detail serta shadow, tetapi proporsi masih bersifat prototipe prosedural. Kurangi draw calls/mesh, gunakan LOD terukur, dan benchmark perangkat sasaran sebelum target 60 FPS dianggap tercapai. Jangan mengubah rig atau animasi semata-mata demi mengoptimasi screenshot.
 
 ## Cara verifikasi PM
 
