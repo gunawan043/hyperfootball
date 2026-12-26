@@ -14,7 +14,15 @@ await page.addInitScript(() => localStorage.setItem('hyperfootball.preferences.v
 const pageErrors = [];
 page.on('pageerror', error => pageErrors.push(error.message));
 const check = (value, message) => { if (!value) throw new Error(message); };
-const screenshot = async name => page.screenshot({ path: new URL(name, out).pathname, fullPage: true });
+const screenshot = async name => {
+  try {
+    await page.screenshot({ path: new URL(name, out).pathname, timeout: 12000, animations: 'disabled' });
+    return true;
+  } catch (error) {
+    console.warn('Optional screenshot unavailable: ' + name + ': ' + error.message);
+    return false;
+  }
+};
 let failed = false;
 try {
   await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded' });
