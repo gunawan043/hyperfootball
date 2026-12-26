@@ -80,8 +80,10 @@ try {
     hit: document.elementFromPoint(412, 270)?.closest('button')?.dataset.slot || null,
   }));
   console.log('FORMATION CLICK DIAGNOSTIC: ' + JSON.stringify(pitchClick));
-  check(pitchClick.hits === 1 && pitchClick.focused === 'squad-home-st',
-    'Pitch player did not activate its replacement selector');
+  // Pointerdown intentionally prevents a follow-up click because moving
+  // focus during pointerdown would otherwise scroll this nested modal.
+  check(pitchClick.focused === 'squad-home-st',
+    'Pitch player did not focus its replacement selector');
   await page.locator('#squad-home-lm').selectOption(originalRm);
   check(await page.locator('#squad-home-rm').inputValue() === originalLm, 'UI did not swap existing field positions');
   check((await page.locator('.squad-team-home .squad-pitch-player[data-slot="LM"]').getAttribute('aria-label')).includes('OVR '),
