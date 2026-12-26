@@ -3,6 +3,7 @@ import {
   createDefaultLineup, validateLineup, createMatchSetup,
 } from './roster.js';
 import { formationBoard } from './formation-board.js';
+import { clubFacets, discoverClubs, describeClubCategory } from './club-discovery.js';
 import { resolveFormation, FORMATION_IDS, isFormation } from './formation-presets.js';
 import { eligibleForPosition, lineupChoices, editLineupPosition } from './formation-lineup.js';
 
@@ -73,6 +74,7 @@ export function createSquadUI({ container, onApply, onClose }) {
   let activeSide = 'home';
   let activeMenu = 'lineup';
   const clubQueries = { home: '', away: '' };
+  const clubFilters = { home: {country:'',league:''}, away: {country:'',league:''} };
 
   function clubFor(side) {
     return catalog?.clubs?.find(club => club.id === selection?.[`${side}ClubId`]) || null;
@@ -96,6 +98,10 @@ export function createSquadUI({ container, onApply, onClose }) {
     activeMenu = 'lineup';
     clubQueries.home = '';
     clubQueries.away = '';
+    for (const side of ['home', 'away']) {
+      clubFilters[side].country = '';
+      clubFilters[side].league = '';
+    }
   }
 
   function requestClose() {
@@ -568,7 +574,7 @@ export function createSquadUI({ container, onApply, onClose }) {
 
     if (activeMenu === 'clubs') {
       panel.append(element('p', 'squad-context-note',
-        'Pilih klub untuk kedua sisi secara terpisah. Katalog hanya menampilkan klub yang benar-benar tersedia dari demo atau sumber tersambung.'));
+        'Cari klub dan saring berdasarkan negara atau liga yang benar-benar tercantum pada data. Katalog yang belum memiliki informasi kompetisi tetap dapat dipilih lewat pencarian nama.'));
       const directories = element('div', 'squad-club-directories');
       for (const side of ['home', 'away']) {
         const section = element('section', 'squad-directory-team');
@@ -578,15 +584,57 @@ export function createSquadUI({ container, onApply, onClose }) {
           element('span', '', (clubFor(side)?.name || 'Belum dipilih').toUpperCase()));
         const search = element('input', 'squad-club-search');
         search.type = 'search';
-        search.placeholder = 'Cari klub…';
+        search.placeholder = 'Cari klub, negara atau liga…';
         search.setAttribute('aria-label', 'Cari klub untuk ' + SIDE_NAMES[side]);
         search.value = clubQueries[side];
+
+        const filters = element('div', 'squad-club-filters');
+        const countryPicker = element('select', 'squad-country-filter');
+        countryPicker.dataset.side = side;
+        countryPicker.setAttribute('aria-label', 'Saring negara untuk ' + SIDE_NAMES[side]);
+        const leaguePicker = element('select', 'squad-league-filter');
+        leaguePicker.dataset.side = side;
+        leaguePicker.setAttribute('aria-label', 'Saring liga untuk ' + SIDE_NAMES[side]);
+        const reset = button('HAPUS FILTER', 'squad-filter-reset', () => {
+          clubQueries[side] = '';
+          clubFilters[side].country = '';
+          clubFilters[side].league = '';
+          search.value = '';
+          refresh();
+        });
+        const status = element('p', 'squad-club-result-count');
+        status.setAttribute('role', 'status');
         const results = element('div', 'squad-club-directory');
+        filters.append(countryPicker, leaguePicker, reset);
+
+        const setOptions = (select, values, label, emptyLabel, current) => {
+          select.replaceChildren();
+          const all = element('option', '', values.length ? label : emptyLabel);
+          all.value = '';
+          select.append(all);
+          for (const name of values) {
+            const option = element('option', '', name);
+            option.value = name;
+            select.append(option);
+          }
+          select.value = values.includes(current) ? current : '';
+          select.disabled = values.length === 0;
+        };
+
         const refresh = () => {
+          const state = clubFilters[side];
+          const facets = clubFacets(catalog, {country:state.country});
+          if (state.country && !facets.countries.includes(state.country)) state.country = '';
+          const validLeagues = clubFacets(catalog, {country:state.country}).leagues;
+          if (state.league && !validLeagues.includes(state.league)) state.league = '';
+          setOptions(countryPicker, facets.countries, 'SEMUA NEGARA', 'NEGARA BELUM TERSEDIA', state.country);
+          setOptions(leaguePicker, validLeagues, 'SEMUA LIGA', 'LIGA BELUM TERSEDIA', state.league);
+          reset.disabled = !clubQueries[side] && !state.country && !state.league;
+          const matches = discoverClubs(catalog, {
+            query: clubQueries[side], country: state.country, league: state.league,
+          });
+          status.textContent = matches.length + ' dari ' + catalog.clubs.length + ' klub tersedia';
           results.replaceChildren();
-          const query = clubQueries[side].trim().toLocaleLowerCase('id-ID');
-          const matches = (catalog?.clubs || []).filter(club =>
-            (club.name + ' ' + club.shortName).toLocaleLowerCase('id-ID').includes(query));
           for (const club of matches) {
             const item = button('', 'squad-club-choice', () => changeClub(side, club.id));
             item.dataset.clubId = club.id;
@@ -597,16 +645,27 @@ export function createSquadUI({ container, onApply, onClose }) {
             crest.setAttribute('aria-hidden','true');
             const info = element('span', 'squad-directory-club');
             info.append(element('strong', '', club.name),
-              element('span', '', club.source?.label || 'Sumber belum diketahui'));
+              element('span', '', describeClubCategory(club)),
+              element('span', 'squad-directory-source', club.source?.label || 'Sumber belum diketahui'));
             const badge = element('span', 'squad-directory-badge',
               club.identityKind === 'fictional' ? 'DEMO' : 'SKUAD');
             item.append(crest, info, badge);
             results.append(item);
           }
-          if (!matches.length) results.append(element('p', 'squad-context-note', 'Klub tidak ditemukan.'));
+          if (!matches.length) results.append(element('p', 'squad-context-note',
+            'Tidak ada klub yang sesuai. Ubah filter atau hapus pencarian.'));
         };
-        search.addEventListener('input', () => { clubQueries[side] = search.value; refresh(); });
-        section.append(title, search, results);
+        search.addEventListener('input', () => {clubQueries[side] = search.value;refresh();});
+        countryPicker.addEventListener('change', () => {
+          clubFilters[side].country = countryPicker.value;
+          clubFilters[side].league = '';
+          refresh();
+        });
+        leaguePicker.addEventListener('change', () => {
+          clubFilters[side].league = leaguePicker.value;
+          refresh();
+        });
+        section.append(title, search, filters, status, results);
         directories.append(section);
         refresh();
       }
@@ -1041,9 +1100,34 @@ export function createSquadUI({ container, onApply, onClose }) {
       columns.append(card);
       teamElements.set(side, { card, clubSelect, crest, clubName, power, identity, board, slotList, reserves, ratingNote, source: sourceLabel, freshness, slots: new Map(), markers: new Map(), boardHint: null });
     }
+    // Mobile uses an explicit pane jump instead of requiring a hard-to-discover
+    // sideways gesture. The two team cards remain mounted simultaneously and
+    // each keeps its roster to the RIGHT of its formation pitch.
+    const mobilePanes = element('nav', 'squad-mobile-panes');
+    mobilePanes.setAttribute('aria-label', 'Navigasi lapangan dan daftar pemain pada layar kecil');
+    const pitchPane = button('◀ LAPANGAN', 'squad-mobile-pane', () => {
+      columns.scrollLeft = 0;
+      syncMobilePane();
+    });
+    const playersPane = button('DAFTAR PEMAIN ▶', 'squad-mobile-pane', () => {
+      columns.scrollLeft = Math.max(0, columns.scrollWidth - columns.clientWidth);
+      syncMobilePane();
+    });
+    pitchPane.dataset.view = 'pitch';
+    playersPane.dataset.view = 'roster';
+    const mobileHint = element('span', 'squad-mobile-pane-hint', 'Setiap tim: lapangan + daftar pemain');
+    mobilePanes.append(pitchPane, playersPane, mobileHint);
+    const syncMobilePane = () => {
+      const limit = Math.max(0, columns.scrollWidth - columns.clientWidth);
+      const rosterVisible = limit > 2 && columns.scrollLeft > limit * .5;
+      pitchPane.setAttribute('aria-pressed', String(!rosterVisible));
+      playersPane.setAttribute('aria-pressed', String(rosterVisible));
+    };
+    columns.addEventListener('scroll', syncMobilePane, {passive:true});
+    syncMobilePane();
     const validationBox = element('div', 'squad-validation hidden');
     validationBox.setAttribute('aria-live', 'polite');
-    scroll.append(columns, validationBox, utilities);
+    scroll.append(mobilePanes, columns, validationBox, utilities);
 
     const footer = element('footer', 'squad-footer');
     const summary = element('p', 'squad-footer-summary');

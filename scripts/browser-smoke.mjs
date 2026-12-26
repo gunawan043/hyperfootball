@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import { createDemoCatalog } from '../src/roster.js';
 import { mkdir, writeFile } from 'node:fs/promises';
 
 const out = new URL('../browser-artifacts/', import.meta.url);
@@ -105,7 +106,59 @@ try {
     'Home club search did not filter its list');
   check(await page.locator('.squad-directory-team[data-side="away"] .squad-club-choice').count() >= 2,
     'Searching home clubs must not unexpectedly filter opponent choices');
+  // Existing demo squads have no official country/league metadata. Do not
+  // assign fictitious competition labels by inference.
+  check(await page.locator('.squad-country-filter[data-side="home"]').isDisabled()
+    && await page.locator('.squad-league-filter[data-side="away"]').isDisabled(),
+    'Unknown competition data must not become invented filter choices');
   await screenshot('02-club-picker.png');
+
+  // Import a catalog with explicitly supplied competition labels; verify
+  // country/league metadata survives validation and the two sides filter
+  // independently. This fixture has fictional teams and fictional leagues.
+  const fixture = structuredClone(createDemoCatalog());
+  fixture.clubs[0].country = 'Indonesia';
+  fixture.clubs[0].league = 'Liga Uji Nusantara';
+  fixture.clubs[1].country = 'Saudi Arabia';
+  fixture.clubs[1].league = 'Liga Uji Arabia';
+  await page.locator('#squad-modal input[type="file"]').setInputFiles({
+    name:'fictional-club-categories.json', mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify(fixture)),
+  });
+  await page.waitForFunction(() => document.querySelector(
+    '.squad-country-filter[data-side="home"]')?.options?.length === 3,
+    null, {timeout:12000});
+  check(await page.locator('.squad-club-choice').count() >= 2,
+    'Club picker disappeared after importing category metadata');
+  const homeCountry = page.locator('.squad-country-filter[data-side="home"]');
+  const awayCountry = page.locator('.squad-country-filter[data-side="away"]');
+  await page.locator('.squad-directory-team[data-side="home"] .squad-club-search').fill('');
+  await homeCountry.selectOption('Indonesia');
+  check(await page.locator('.squad-directory-team[data-side="home"] .squad-club-choice').count() === 1,
+    'Home country filter did not restrict club choices');
+  check(await awayCountry.inputValue() === '',
+    'Selecting a home country must not modify away club filters');
+  await page.locator('.squad-league-filter[data-side="home"]').selectOption('Liga Uji Nusantara');
+  check(await page.locator('.squad-directory-team[data-side="home"] .squad-club-choice').count() === 1,
+    'Home league filtering returned an incorrect club');
+  await page.locator('.squad-directory-team[data-side="away"] .squad-club-search').fill('Arabia');
+  check(await page.locator('.squad-directory-team[data-side="away"] .squad-club-choice').count() === 1,
+    'Away search did not recognize explicit league metadata');
+  await awayCountry.selectOption('Saudi Arabia');
+  check(await page.locator('.squad-league-filter[data-side="away"] option').count() === 2,
+    'Away league options should be derived from selected country');
+  await homeCountry.selectOption('Saudi Arabia');
+  check(await page.locator('.squad-league-filter[data-side="home"]').inputValue() === '',
+    'Changing country must reset a stale league filter');
+  check(await page.locator('.squad-directory-team[data-side="home"] .squad-club-choice').count() === 1,
+    'New country selection did not update home results');
+  await page.locator('.squad-directory-team[data-side="home"] .squad-filter-reset').click();
+  await page.locator('.squad-directory-team[data-side="away"] .squad-filter-reset').click();
+  check(await page.locator('.squad-directory-team[data-side="home"] .squad-club-choice').count() === 2
+    && await page.locator('.squad-directory-team[data-side="away"] .squad-club-choice').count() === 2,
+    'Resetting filters must restore both independent club catalogs');
+
+  await screenshot('02-competition-filters.png');
   await page.locator('.squad-mode-option[data-menu="formation"]').click();
   check((await page.locator('.squad-menu-context').innerText()).includes('1–2–1'),
     'Formation menu does not describe the playable layout');
@@ -241,6 +294,21 @@ try {
   check(Boolean(mobilePitch && mobileBench) && mobileBench.x > mobilePitch.x + mobilePitch.width - 2,
     'Mobile roster must remain BESIDE the formation in a horizontally scrollable team panel');
   check(await away.isVisible(), 'Mobile must retain the opponent team, not hide it');
+  const mobileColumns = page.locator('.squad-columns');
+  check(await page.locator('.squad-mobile-pane').count() === 2
+    && await page.locator('.squad-mobile-panes').isVisible(),
+    'Mobile must provide clear pitch and adjacent-roster navigation');
+  const maxPan = await mobileColumns.evaluate(node => node.scrollWidth - node.clientWidth);
+  check(maxPan > 20, 'Both team formations should be horizontally navigable on narrow phones');
+  await page.locator('.squad-mobile-pane[data-view="roster"]').click();
+  check(await mobileColumns.evaluate(node => node.scrollLeft > 20),
+    'Roster jump did not reveal the beside-pitch player list');
+  check(await page.locator('.squad-mobile-pane[data-view="roster"]').getAttribute('aria-pressed') === 'true',
+    'Mobile navigation did not announce active roster view');
+  await screenshot('02-mobile-roster.png');
+  await page.locator('.squad-mobile-pane[data-view="pitch"]').click();
+  check(await mobileColumns.evaluate(node => node.scrollLeft < 2),
+    'Pitch button did not return the field into view');
   await screenshot('02-formation-mobile.png');
   await page.setViewportSize({ width: 1366, height: 768 });
 

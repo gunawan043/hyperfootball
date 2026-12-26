@@ -163,8 +163,13 @@ function normalizeClub(value, fallbackSource, now) {
       ...identity, name: text(player.name, 'Nama pemain'), number: shirtNumber(player.number),
     };
   });
+  // Competition metadata is optional and must be provided by the catalog or
+  // upstream source. Never infer a league from a famous club name.
+  const country = value.country == null ? null : text(value.country, 'Negara klub', 70);
+  const league = value.league == null ? null : text(value.league, 'Kompetisi klub', 90);
   return {
     id, name, shortName: text(value.shortName ?? name, 'Nama singkat klub', 40), identityKind: kind,
+    ...(country ? { country } : {}), ...(league ? { league } : {}),
     source: sourceMetadata(value.source, fallbackSource, now), players,
   };
 }
@@ -232,6 +237,10 @@ function apiFootballCatalog(value, now) {
       return {
         id: `api-football:team:${numericProviderId(entry.team.id, 'ID klub')}`,
         name, shortName: name.slice(0, 40), identityKind: 'real', source,
+        // /players/squads generally has no league data. Keep only explicit
+        // provider metadata; do not guess a club's country or competition.
+        ...(entry.team.country != null ? { country: entry.team.country } : {}),
+        ...(entry.league?.name != null ? { league: entry.league.name } : {}),
         players: entry.players.map(player => {
           if (!record(player)) fail('Pemain API-Football tidak valid.');
           const group = typeof player.position === 'string' ? player.position.trim().toLowerCase() : 'unknown';
