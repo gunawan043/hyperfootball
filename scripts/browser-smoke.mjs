@@ -15,11 +15,24 @@ await page.addInitScript(() => localStorage.setItem('hyperfootball.preferences.v
 const pageErrors = [];
 page.on('pageerror', error => pageErrors.push(error.message));
 const check = (value, message) => { if (!value) throw new Error(message); };
-const screenshot = async name => {
+const screenshot = async (name, { timeout = 6500, fallbackSelector = null } = {}) => {
+  const path = new URL(name, out).pathname;
   try {
-    await page.screenshot({ path: new URL(name, out).pathname, timeout: 6500, animations: 'disabled' });
+    await page.screenshot({ path, timeout, animations: 'disabled' });
     return true;
   } catch (error) {
+    // On SwiftShader, a full-page screenshot can miss its deadline even with
+    // a fully functional modal. Crop the actual editor as a second attempt.
+    if (fallbackSelector) {
+      try {
+        await page.locator(fallbackSelector).screenshot({
+          path, timeout: 18000, animations: 'disabled',
+        });
+        return true;
+      } catch (fallbackError) {
+        console.warn('Editor screenshot fallback unavailable: ' + name + ': ' + fallbackError.message);
+      }
+    }
     console.warn('Optional screenshot unavailable: ' + name + ': ' + error.message);
     return false;
   }
@@ -55,8 +68,45 @@ try {
   const away = page.locator('.squad-team-away');
   check(await page.locator('#squad-title').innerText() === 'TEAM MANAGEMENT',
     'Console Team Management title not rendered');
-  check(await home.isVisible() && await away.isVisible(),
-    'Both teams must be visible at the same time');
+  // Single Player is the playable default: one visible human team's pitch
+  // and right-hand bench, plus a small CPU opponent selector (not an editor).
+  check(await home.isVisible() && !await away.isVisible(),
+    'One human must see exactly one editable Team Management workspace');
+  check(await page.locator('#squad-content').getAttribute('data-editor-mode') === 'single'
+    && await page.locator('.squad-team:visible').count() === 1,
+    'Default game mode must remain one human against CPU');
+  check(await page.locator('#squad-team-tab-away').isHidden()
+    && await page.locator('.squad-solo-opponent').isVisible(),
+    'CPU team should be selectable without a second tactical editor');
+  check(await page.locator('.squad-opponent-select').inputValue() !== '',
+    'Single Player CPU opponent must remain selected');
+  const soloField = await home.locator('.squad-pitch').boundingBox();
+  const soloBench = await home.locator('.squad-candidates').boundingBox();
+  check(Boolean(soloField && soloBench) && soloBench.x > soloField.x + soloField.width - 2,
+    'Single Player reserves must appear beside, not below, the only pitch');
+  await page.locator('.squad-mode-option[data-menu="tactics"]').click();
+  check(await page.locator('.squad-tactic-team').count() === 1
+    && await page.locator('.squad-instruction-select').count() === 8,
+    'CPU tactical controls must not appear in Single Player');
+  await page.locator('.squad-mode-option[data-menu="clubs"]').click();
+  check(await page.locator('.squad-directory-team').count() === 1,
+    'Single Player club directory must edit only the human team');
+  await page.locator('.squad-mode-option[data-menu="lineup"]').click();
+  check(await screenshot('02-solo-editor-1366x768.png', {
+    timeout: 14000, fallbackSelector: '#squad-modal',
+  }), 'Solo Team Management screenshot must be captured for layout review');
+
+  // Future local multiplayer layout: preview two independent team workspaces
+  // without advertising unsupported two-human gameplay.
+  await page.locator('.squad-editor-mode-option[data-editor-mode="local-preview"]').click();
+  check(await home.isVisible() && await away.isVisible()
+    && await page.locator('.squad-editor-preview-warning').isVisible(),
+    'Explicit two-player preview must show two editors plus a gameplay warning');
+  check(await page.locator('.squad-solo-opponent').isHidden()
+    && await page.locator('#squad-team-tab-away').isVisible(),
+    'Two-editor preview must hide the solo CPU chooser and expose player 2');
+  check((await page.locator('.squad-editor-preview-warning').innerText()).includes('BELUM multiplayer'),
+    'Two-player preview must not pretend multiplayer gameplay is released');
   check(await home.locator('.squad-club-crest').count() === 1
     && await away.locator('.squad-club-crest').count() === 1,
     'Both clubs must show an original crest in the team header');
