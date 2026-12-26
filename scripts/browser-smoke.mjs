@@ -51,6 +51,19 @@ try {
     return Boolean(canvas?.getContext('webgl2'));
   });
   check(webgl, 'Game canvas did not provide a real WebGL2 context');
+  // Do not regress the welcome actions when the optional second-human
+  // selector adds vertical content above the Start button.
+  const verifyMenuActions = async mode => {
+    const start = await page.locator('#start-button').boundingBox();
+    const squad = await page.locator('#squad-button').boundingBox();
+    check(Boolean(start && squad), mode + ': welcome actions must be visible');
+    const overlapX = start.x < squad.x + squad.width && squad.x < start.x + start.width;
+    const overlapY = start.y < squad.y + squad.height && squad.y < start.y + start.height;
+    check(!(overlapX && overlapY), mode + ': Team Management button overlaps the Start button');
+    check(start.y >= 0 && start.y + start.height <= 768,
+      mode + ': Start action must fit within desktop viewport');
+  };
+  await verifyMenuActions('single');
   await screenshot('01-menu.png');
 
   // B0.2: select positions from the pitch, substitute from the bench and
@@ -114,6 +127,8 @@ try {
   check(await page.locator('#local-controls-note').isVisible()
     && await page.locator('#away-mode-label').innerText() === 'PEMAIN 2',
     'Welcome must show the two-player keyboard contract and second human team');
+  await verifyMenuActions('local');
+  await screenshot('01-local-menu.png');
   await page.locator('#squad-button').click();
   await page.waitForFunction(() => !document.querySelector('#squad-modal')?.classList.contains('hidden'));
   check(await page.locator('#squad-content').getAttribute('data-editor-mode') === 'local',
