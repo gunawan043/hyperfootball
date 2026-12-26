@@ -285,12 +285,13 @@ export function createSquadUI({ container, onApply, onClose }) {
     const panel = card.reserves;
     panel.replaceChildren();
     const slot = selectedSlots[side];
+    const roleFor = code => resolveFormation(selection[side + 'Formation']).spots.find(p => p.slot === code)?.role || code;
     panel.setAttribute('aria-label', 'Pilihan pemain ' + SIDE_NAMES[side]);
     const heading = element('div', 'squad-candidates-heading');
-    heading.append(element('strong', '', slot ? 'GANTI PEMAIN · ' + slot : 'SUSUNAN PEMAIN'));
+    heading.append(element('strong', '', slot ? 'GANTI PEMAIN · ' + roleFor(slot) : 'SUSUNAN PEMAIN'));
     const guidance = element('p', 'squad-candidates-hint', pendingBench[side]
       ? 'Cadangan dipilih · klik posisi di lapangan untuk mengganti.'
-      : slot ? 'Pilih cadangan untuk ' + slot + ' atau tukar pemain inti.'
+      : slot ? 'Pilih cadangan untuk ' + roleFor(slot) + ' atau tukar pemain inti.'
         : 'Pilih pemain inti atau cadangan, kemudian tentukan posisi.');
     panel.append(heading, guidance);
     if (!club) return;
@@ -341,7 +342,7 @@ export function createSquadUI({ container, onApply, onClose }) {
       action.dataset.starterSlot = code;
       action.disabled = importing || applying;
       action.setAttribute('aria-pressed', String(slot === code));
-      action.setAttribute('aria-label', code + ', ' + starter.name + ', nomor '
+      action.setAttribute('aria-label', roleFor(code) + ', ' + starter.name + ', nomor '
         + shirtNumber(starter) + ', OVR ' + rating(starter) + '. Pilih posisi.');
       action.append(element('span', 'squad-candidate-number', shirtNumber(starter)));
       const face = element('span', 'squad-mini-face ' + look(starter.id));
@@ -349,7 +350,7 @@ export function createSquadUI({ container, onApply, onClose }) {
       action.append(face);
       const identity = element('span', 'squad-candidate-identity');
       identity.append(element('strong', '', starter.name),
-        element('span', '', code + ' · OVR ' + rating(starter)));
+        element('span', '', roleFor(code) + ' · OVR ' + rating(starter)));
       action.append(identity,
         element('span', 'squad-candidate-action', selection[side + 'CaptainId'] === starter.id ? 'KAPTEN' : 'INTI'));
       starterList.append(action);
@@ -426,7 +427,8 @@ export function createSquadUI({ container, onApply, onClose }) {
       marker.style.setProperty('--pitch-x', `${spot.x}%`);
       marker.style.setProperty('--pitch-y', `${spot.y}%`);
       marker.dataset.slot = spot.slot;
-      marker.setAttribute('aria-label', `${spot.role} (${spot.slot}): ${spot.name}, nomor ${spot.number}, OVR ${spot.overall}. Pilih untuk mengganti.`);
+      marker.dataset.positionFit = spot.outOfPosition ? 'adapted' : 'natural';
+      marker.setAttribute('aria-label', `${spot.role} (${spot.slot}): ${spot.name}, nomor ${spot.number}, OVR ${spot.overall}${spot.outOfPosition ? ', posisi tidak alami' : ''}. Pilih untuk mengganti.`);
       marker.title = `Ganti ${spot.slot} · ${spot.name}`;
       const avatar = element('span', 'squad-pitch-avatar');
       avatar.classList.add(look(spot.playerId));
@@ -437,6 +439,12 @@ export function createSquadUI({ container, onApply, onClose }) {
       const name = element('span', 'squad-pitch-name', spot.name);
       const overall = element('span', 'squad-pitch-overall', spot.overall);
       marker.append(avatar, shirt, code, name, overall);
+      if (spot.outOfPosition) {
+        const caution = element('span', 'squad-position-caution', '!');
+        caution.title = 'Peran berbeda dari posisi alami pemain';
+        caution.setAttribute('aria-hidden', 'true');
+        marker.append(caution);
+      }
       if (selection[side + 'CaptainId'] === spot.playerId)
         marker.append(element('span', 'squad-captain-badge', 'C'));
       pitch.append(marker);
