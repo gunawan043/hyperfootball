@@ -110,18 +110,17 @@ try {
   check(await home.locator('.squad-starter-row').count() === 5
     && await away.locator('.squad-starter-row').count() === 5,
     'Both side panels must list five starting players, not just reserves');
+  check(await home.locator('.squad-candidate[data-kind="bench"]').count() >= 4,
+    'Bench should display non-selected players before a slot is chosen');
   await home.locator('.squad-starter-row[data-starter-slot="ST"]').click();
   check(await home.locator('.squad-pitch-player[data-slot="ST"]').getAttribute('aria-pressed') === 'true',
     'Clicking a player in the side roster must select that position on the field');
-    check(await home.locator('.squad-pitch-player').count() === 5, 'Home pitch needs five roles');
+  check(await home.locator('.squad-pitch-player').count() === 5, 'Home pitch needs five roles');
   check(await page.locator('.squad-team-away .squad-pitch-player').count() === 5, 'Away pitch needs five roles');
   const originalLm = await page.locator('#squad-home-lm').inputValue();
   const originalRm = await page.locator('#squad-home-rm').inputValue();
   const originalGk = await page.locator('#squad-home-gk').inputValue();
   check(originalLm !== originalRm, 'LM/RM should have distinct identities');
-  check(await home.locator('.squad-candidate[data-kind="bench"]').count() >= 4,
-    'Bench should display non-selected players before a slot is chosen');
-
   const stMarker = home.locator('.squad-pitch-player[data-slot="ST"]');
   await stMarker.focus();
   await stMarker.press('Enter');
