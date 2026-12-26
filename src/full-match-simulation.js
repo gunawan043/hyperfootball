@@ -60,6 +60,9 @@ export class FullMatchSimulation {
     this._kickLock=0;
     this._aiClock=0;
     this._passCandidate=null;
+    // Goal kicks are taken by a goalkeeper while the human selects an
+    // outfielder. Release them deterministically; otherwise play deadlocks.
+    this._goalKickRelease=0;
     this._openWindow={home:false,away:false};
     this.reset();
   }
@@ -79,6 +82,7 @@ export class FullMatchSimulation {
   reset(){
     this._accumulator=0;this._edges={home:{},away:{}};
     this._kickLock=0;this._aiClock=0;this._passCandidate=null;
+    this._goalKickRelease=0;
     this._openWindow={home:false,away:false};
     this.state={
       mode:'full-match',schemaVersion:2,field:FULL_FIELD,
@@ -91,7 +95,7 @@ export class FullMatchSimulation {
       players:[],ball:{x:0,z:0,y:FULL_FIELD.ballRadius,vx:0,vz:0,vy:0,owner:null,lastTouched:null},
       score:{home:0,away:0},possessionTeam:'home',controlledId:null,
       ...(this.localMultiplayer?{awayControlledId:null,playerMode:'local'}:{}),
-      restart:null,offsidePending:null,
+      restart:null,offsidePending:null,restartOrigin:null,
       substitutions:{home:0,away:0},windows:{home:0,away:0},
       stats:{home:{passes:0,shots:0,fouls:0,yellows:0,reds:0,offsides:0},
         away:{passes:0,shots:0,fouls:0,yellows:0,reds:0,offsides:0}},
@@ -131,6 +135,8 @@ export class FullMatchSimulation {
     this.state.possessionTeam=side;
     this.state.restart=null;
     this.state.offsidePending=null;
+    this.state.restartOrigin=null;
+    this._goalKickRelease=0;
     this._kickLock=.28;
     const homeAttacker=this._outfield('home').find(p=>p.slot==='ST')||this._outfield('home').at(-1);
     const awayAttacker=this._outfield('away').find(p=>p.slot==='ST')||this._outfield('away').at(-1);
@@ -171,7 +177,13 @@ export class FullMatchSimulation {
     this.state.ball={x:spot.x,z:spot.z,y:FULL_FIELD.ballRadius,
       vx:0,vz:0,vy:0,owner:taker.id,lastTouched:taker.id};
     this.state.restart=null;this.state.offsidePending=null;
+    // Law 11 exempts ONLY the ball received directly from these three
+    // restarts. Consuming the origin at the first kick prevents a permanent
+    // exemption on subsequent open-play passes.
+    this.state.restartOrigin=['goal-kick','corner','throw-in'].includes(restart.type)
+      ? restart.type : null;
     this.state.phase='playing';this.state.possessionTeam=side;
+    this._goalKickRelease=restart.type==='goal-kick' ? .55 : 0;
     this._kickLock=.22;
     this._openWindow={home:false,away:false};
     if(taker.role!=='keeper')this._setSelected(side,taker.id);
@@ -184,6 +196,8 @@ export class FullMatchSimulation {
     this.state.ball.owner=null;
     this.state.ball.vx=this.state.ball.vz=0;
     this.state.offsidePending=null;
+    this.state.restartOrigin=null;
+    this._goalKickRelease=0;
     this._passCandidate=null;
     this._openWindow={home:false,away:false};
     this._event(type,text,{side});
@@ -229,6 +243,12 @@ export class FullMatchSimulation {
         if(p.id===selected)continue;
         const direction=dirFor(side,this.state.period);
         if(p.role==='keeper'){
+          if(this._goalKickRelease>0&&this.state.ball.owner===p.id){
+            // A keeper about to take a goal kick must not walk with the ball
+            // before it is kicked into play.
+            p.vx=0;p.vz=0;p.action='idle';p.animationSpeed=0;
+            continue;
+          }
           const ownGoal=-FULL_FIELD.length/2*direction;
           this._move(p,clamp((this.state.ball.x*.21-p.x)*2.2,-3.2,3.2),
             clamp((ownGoal+6-p.z)*2,-3,3),dt,3.7);
@@ -270,9 +290,12 @@ export class FullMatchSimulation {
       })[0];
     if(!receiver)return false;
     const opponents=this._team(other(player.team));
+    const restart=this.state.restartOrigin || 'open-play';
     const offside=checkOffside({passer:player,receiver,ball:this.state.ball,defenders:opponents,
-      direction, restart:'open-play'});
+      direction,restart});
     this.state.offsidePending=offside.offside?{receiverId:receiver.id,side:player.team,spot:offside.spot}:null;
+    this.state.restartOrigin=null;
+    this._goalKickRelease=0;
     this._passCandidate={from:player.id,to:receiver.id,side:player.team};
     const dx=receiver.x-player.x+receiver.vx*.22,dz=receiver.z-player.z+receiver.vz*.22;
     const mag=Math.max(1,Math.hypot(dx,dz));
@@ -297,6 +320,7 @@ export class FullMatchSimulation {
     this.state.ball.vz=dz/mag*27;
     this.state.ball.lastTouched=player.id;
     this.state.offsidePending=null;this._passCandidate=null;
+    this.state.restartOrigin=null;this._goalKickRelease=0;
     this._kickLock=.25;this._aiClock=0;
     this.state.stats[player.team].shots++;
     this._event('shot',player.name+' shoots!');
@@ -337,6 +361,8 @@ export class FullMatchSimulation {
       this.state.ball.lastTouched=player.id;
       this.state.possessionTeam=player.team;
       this.state.offsidePending=null;
+      this.state.restartOrigin=null;
+      this._goalKickRelease=0;
       this._kickLock=.13;
       this._event('tackle',player.name+' wins possession');
     }
@@ -358,6 +384,8 @@ export class FullMatchSimulation {
     this.state.ball.lastTouched=claim.id;
     this.state.possessionTeam=claim.team;
     this.state.offsidePending=null;
+    this.state.restartOrigin=null;
+    this._goalKickRelease=0;
     this._passCandidate=null;
     // Human possession follows the selected receiver, not an AI controller.
     if(claim.role!=='keeper'&&(claim.team==='home'||this.localMultiplayer))
@@ -421,6 +449,19 @@ export class FullMatchSimulation {
     if(state.phase==='playing'&&this.localMultiplayer&&away.tacklePressed)
       this._tackle(this._selected('away'));
     if(state.phase!=='playing')return;
+    if(this._goalKickRelease>0) {
+      this._goalKickRelease=Math.max(0,this._goalKickRelease-dt);
+      if(this._goalKickRelease<=EPS) {
+        const taker=this._actor(state.ball.owner);
+        if(taker?.active&&taker.role==='keeper') {
+          const options=this._outfield(taker.team).slice().sort((a,b)=>
+            distance(a,taker)-distance(b,taker)||a.id.localeCompare(b.id));
+          // Goal kick is a real pass with the Law 11 exemption, regardless
+          // of whether this team belongs to a local human or CPU.
+          this._pass(taker,options[0]?.id);
+        }
+      }
+    }
     if(home.passPressed)this._pass(this._selected('home'),home.targetId);
     if(home.shootPressed)this._shoot(this._selected('home'),home.moveX);
     if(this.localMultiplayer){
