@@ -37,6 +37,44 @@ export function checkOffside({passer,receiver,ball,defenders,direction=1,
 }
 
 /**
+ * IFAB Law 11: a defending player's controlled, deliberate play resets
+ * an existing offside position. An accidental deflection, rebound or a
+ * deliberate save does NOT. The class of contact must be observed by the
+ * engine/animation system; a mere proximity check cannot infer intent.
+ */
+export function opponentTouchOffsideDecision({pending,defender,kind}={}) {
+  if(!pending)return Object.freeze({valid:false,reset:false,reason:'no-pending-offside'});
+  if(!defender||!['home','away'].includes(defender.team)||defender.team===pending.side)
+    return Object.freeze({valid:false,reset:false,reason:'not-an-opponent'});
+  if(!['deliberate-play','deflection','deliberate-save'].includes(kind))
+    throw new TypeError('Unknown offside opponent contact kind');
+  const reset=kind==='deliberate-play';
+  return Object.freeze({valid:true,reset,
+    reason:reset?'defender-deliberate-play':kind});
+}
+
+/**
+ * A mere offside position or movement towards the ball is never enough.
+ * Explicitly observed interference needs the player flagged at the
+ * team-mate's touch, a nearby opponent, and actual impact on that opponent.
+ */
+export function offsideInterferenceDecision({
+  pending,attacker,opponent,ball,kind,impacted=false,
+}={}) {
+  if(!pending||!attacker||!opponent||!ball
+    ||pending.receiverId!==attacker.id||attacker.team!==pending.side
+    ||opponent.team===attacker.team||!['challenge','obvious-action'].includes(kind)
+    ||![attacker.x,attacker.z,opponent.x,opponent.z,ball.x,ball.z].every(finite))
+    return Object.freeze({offside:false,reason:'no-valid-active-involvement'});
+  if(!impacted)
+    return Object.freeze({offside:false,reason:'no-impact-on-opponent'});
+  if(dist(attacker,opponent)>2.1||dist(attacker,ball)>3)
+    return Object.freeze({offside:false,reason:'not-close-to-challenge'});
+  return Object.freeze({offside:true,reason:kind,
+    spot:Object.freeze({x:attacker.x,z:attacker.z})});
+}
+
+/**
  * 2026/27 IFAB Law 12: goalkeeper hand control is only legal inside the
  * goalkeeper's own penalty area. This function uses the actual side and
  * second-half attack direction; it never infers a hand touch from foot play.
