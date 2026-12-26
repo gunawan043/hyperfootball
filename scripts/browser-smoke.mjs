@@ -48,7 +48,11 @@ try {
   const originalLm = await page.locator('#squad-home-lm').inputValue();
   const originalRm = await page.locator('#squad-home-rm').inputValue();
   check(originalLm !== originalRm, 'Fixture must have distinct LM and RM players');
-  const markerHit = await page.evaluate(() => {
+  // The dialog has fixed header/footer with a scrolling middle section.
+  // Align the board inside the middle viewport before hitting its top row.
+  await page.locator('.squad-team-home .squad-board').evaluate(element =>
+    element.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    const markerHit = await page.evaluate(() => {
     const button = document.querySelector('.squad-team-home .squad-pitch-player[data-slot="ST"]');
     const pitch = button.closest('.squad-pitch');
     const rect = button.getBoundingClientRect();
