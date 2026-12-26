@@ -79,6 +79,35 @@ test('an unconfigured provider or missing database does not make upstream calls'
   assert.equal((await unavailable.json()).status, 'unavailable');
 });
 
+
+test('corrupted unexpired D1 squad cache refreshes immediately without losing stable identities', async t => {
+  const { DB, sqlite } = database(t);
+  const env = { DB, API_FOOTBALL_KEY: TEST_KEY, FOOTBALL_TEAM_IDS: '40' };
+  let calls = 0;
+  const mock = provider(() => json(squad(40, ++calls === 1 ? 'Original Club' : 'Recovered Club')));
+  const first = await (await rosterResponse(env, { fetcher: mock.fetcher, now: T0 })).json();
+  assert.equal(first.status, 'ready');
+  const id = first.catalog.clubs[0].players[0].id;
+  sqlite.prepare('UPDATE roster_cache SET payload = ? WHERE cache_key = ?')
+    .run('{malformed-json', 'squad:40');
+  const now = T0 + 1000;
+  const recovered = await (await rosterResponse(env, { fetcher: mock.fetcher, now })).json();
+  assert.equal(recovered.status, 'ready');
+  assert.equal(recovered.catalog.clubs[0].name, 'Recovered Club');
+  assert.equal(recovered.catalog.clubs[0].players[0].id, id);
+  assert.equal(mock.calls.length, 2, 'refresh should not wait for the week-long TTL');
+  const row = sqlite.prepare('SELECT payload, fetched_at, expires_at FROM roster_cache WHERE cache_key = ?').get('squad:40');
+  assert.equal(JSON.parse(row.payload).name, 'Recovered Club');
+  assert.equal(row.fetched_at, now);
+  assert.equal(row.expires_at, now + ROSTER_TTL_MS);
+});
+
+test('missing worker env preserves the unconfigured response contract', async () => {
+  const response = await rosterResponse(undefined, { fetcher: () => assert.fail('provider must not be called') });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).status, 'unconfigured');
+});
+
 test('server club IDs are bounded positive integers and invalid configuration never reaches the provider', async t => {
   assert.equal(configuredTeamIds(undefined), null);
   assert.equal(configuredTeamIds('  '), null);
