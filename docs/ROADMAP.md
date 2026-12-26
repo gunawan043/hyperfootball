@@ -3,6 +3,16 @@
 **Sumber kebenaran:** `main` di [gunawan043/hyperfootball](https://github.com/gunawan043/hyperfootball).  
 **Model kerja:** satu PM / satu backlog / satu branch rilis. Kontribusi tim hanya diterima setelah review, integrasi, CI, dan verifikasi sesuai fitur.
 
+## Keputusan UI berdasarkan mode (terbaru, 26 Desember 2026)
+
+- **Single Player / 1 pemain manusia vs CPU:** Team Management menampilkan **satu editor tim** milik pemain. Tim CPU tetap dipilih/disiapkan untuk laga tanpa perlu editor kedua pada layar.
+- **Local Multiplayer / 2 pemain manusia:** Team Management menampilkan **dua editor tim sekaligus** di satu layar, masing-masing untuk pemain yang bersangkutan. Dua pengaturan independen, bukan satu editor bergantian.
+- Untuk setiap editor, **inti hanya marker lapangan dan cadangan saja di panel kanan**, tidak menduplikasi inti. Keyboard/mouse tetap input utama PC; controller opsional.
+- **Status saat ini:** mode single-player yang menampilkan satu editor dan multiplayer lokal yang playable **belum terimplementasi**. Dual-editor eksisting adalah baseline UI, bukan bukti multiplayer; ubah layout berdasarkan mode secara bertahap.
+- **Kriteria penerimaan:** pilihan mode eksplisit, 1 manusia → 1 editor, 2 manusia → 2 editor, input/pengaturan terisolasi per pemain, keyboard tidak hilang, pergantian/role/replay tetap aman, browser dan test deterministik lulus. Jaga keduanya tetap konsisten dengan simulasi pertandingan 5v5 (5 atlet per tim `!=` 5 manusia).
+
+Referensi keputusan utama: [CONSOLE_UI_BENCHMARK.md](design/CONSOLE_UI_BENCHMARK.md) dan [CLUB_FORMATION_UX.md](design/CLUB_FORMATION_UX.md). Riwayat B0.3/B0.4b di bawah menjelaskan implementasi **saat itu**, bukan mandat layout single-player terbaru.
+
 ## 0. Kondisi aktual (baseline yang diverifikasi)
 
 - Game 3D **5v5** sudah memiliki latihan, pertandingan, fisika bola hibrida, kontrol, replay, AI, atribut orisinal 1–99, susunan skuad, serta Worker/D1 untuk API-Football. Identitas klub nyata **tidak** otomatis berarti rating atau wajah asli tersedia.
