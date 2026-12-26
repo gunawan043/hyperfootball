@@ -535,6 +535,12 @@ export class MatchSimulation {
         }
         let target = order?.target ?? { x: player.x, z: player.z };
         let speed = baseSpeed;
+        // During an outgoing manual pass, reserve the receiving corridor for
+        // the designated target. Uninvolved teammates must not cut across it
+        // and accidentally collect the ball before the intended receiver.
+        const reservedReceiver = !owner && this._kickInfo?.type === 'pass'
+          && this._player(this._kickInfo.from)?.team === team;
+        if (reservedReceiver && !intendedReceiver) target = { x: player.x, z: player.z };
         if (intendedReceiver) {
           // A released GAME-01 pass always takes precedence over a support run.
           const lead = clamp(distance(player, ball) / 22, 0.02, 0.28);
