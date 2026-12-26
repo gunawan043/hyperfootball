@@ -546,6 +546,7 @@ export function createSquadUI({ container, onApply, onClose }) {
           padStatus = true;
           elements.padHint?.classList.add('connected');
           if (elements.padHint) elements.padHint.textContent = 'CONTROLLER TERHUBUNG';
+          elements.padShortcuts?.classList.add('visible');
         }
         for (const action of actions) {
           if (action === 'nextMenu' || action === 'previousMenu') {
@@ -581,7 +582,8 @@ export function createSquadUI({ container, onApply, onClose }) {
         lastPadButtons = [];
         padStatus = false;
         elements.padHint?.classList.remove('connected');
-        if (elements.padHint) elements.padHint.textContent = 'CONTROLLER / KEYBOARD';
+        if (elements.padHint) elements.padHint.textContent = 'KEYBOARD / MOUSE';
+        elements.padShortcuts?.classList.remove('visible');
       }
     } catch {
       // The browser may deny the Gamepad API; keyboard and pointer still work.
@@ -1254,12 +1256,15 @@ export function createSquadUI({ container, onApply, onClose }) {
     const footer = element('footer', 'squad-footer');
     const summary = element('p', 'squad-footer-summary');
     const shortcuts = element('div', 'squad-controller-help');
-    const padHint = element('strong', 'squad-pad-status', 'CONTROLLER / KEYBOARD');
-    shortcuts.append(
-      padHint,
+    const padHint = element('strong', 'squad-pad-status', 'KEYBOARD / MOUSE');
+    const padShortcuts = element('span', 'squad-pad-shortcuts');
+    padShortcuts.append(
       element('span', '', 'L1 / R1 · MENU'),
       element('span', '', '✕ · PILIH  ○ · KEMBALI'),
-      element('span', '', 'D-PAD · PEMAIN / TIM'),
+      element('span', '', 'D-PAD · PEMAIN / TIM'));
+    shortcuts.append(
+      padHint,
+      padShortcuts,
       element('span', '', 'Q / E · GANTI TIM'),
       element('span', '', '1–7 · MENU'),
       element('span', '', 'ENTER · PILIH'),
@@ -1294,7 +1299,7 @@ export function createSquadUI({ container, onApply, onClose }) {
         elements.modeButtons?.get(activeMenu)?.focus({ preventScroll:true });
       }
     };
-    elements = { message, validation: validationBox, apply, summary, export: exportButton, import: importButton, remote: source, remoteTitle: sourceTitle, remoteMessage: sourceMessage, refresh, teamTabs, modeButtons, menuContext, utilities, padHint };
+    elements = { message, validation: validationBox, apply, summary, export: exportButton, import: importButton, remote: source, remoteTitle: sourceTitle, remoteMessage: sourceMessage, refresh, teamTabs, modeButtons, menuContext, utilities, padHint, padShortcuts };
     renderTeams();
     updateRemote();
   }
