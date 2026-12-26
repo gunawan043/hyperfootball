@@ -124,6 +124,10 @@ export function createSquadUI({ container, onApply, onClose }) {
         }
       }
       next[`${side}Lineup`] = lineup;
+      if (next[side + 'CaptainId'] && !Object.values(lineup).includes(next[side + 'CaptainId']))
+        next[side + 'CaptainId'] = null;
+      if (!['balanced', 'defensive', 'attacking'].includes(next[side + 'Style']))
+        next[side + 'Style'] = 'balanced';
     }
     selection = next;
     return repaired;
@@ -177,15 +181,23 @@ export function createSquadUI({ container, onApply, onClose }) {
     const other = side === 'home' ? 'away' : 'home';
     const oldId = selection[`${side}ClubId`];
     const oldLineup = selection[`${side}Lineup`];
+    const oldCaptain = selection[side + 'CaptainId'] || null;
+    const oldStyle = selection[side + 'Style'] || 'balanced';
     if (selection[`${other}ClubId`] === id && oldId !== id) {
       selection[`${side}ClubId`] = id;
       selection[`${side}Lineup`] = { ...selection[`${other}Lineup`] };
       selection[`${other}ClubId`] = oldId;
       selection[`${other}Lineup`] = { ...oldLineup };
+      selection[side + 'CaptainId'] = selection[other + 'CaptainId'] || null;
+      selection[other + 'CaptainId'] = oldCaptain;
+      selection[side + 'Style'] = selection[other + 'Style'] || 'balanced';
+      selection[other + 'Style'] = oldStyle;
       notify('info', 'Kedua tim bertukar sisi. Tim kamu bermain dengan warna biru.');
     } else {
       selection[`${side}ClubId`] = id;
       selection[`${side}Lineup`] = { ...createDefaultLineup(clubFor(side)) };
+      selection[side + 'CaptainId'] = null;
+      selection[side + 'Style'] = 'balanced';
       notify('info', 'Susunan awal disiapkan. Kamu dapat mengganti pemain pada tiap posisi.');
     }
     renderTeams();
@@ -205,7 +217,11 @@ export function createSquadUI({ container, onApply, onClose }) {
     const player = club.players.find(item => item.id === playerId);
     const previous = club.players.find(item => item.id === result.displacedId);
     selection[side + 'Lineup'] = result.lineup;
+    if (selection[side + 'CaptainId']
+      && !Object.values(result.lineup).includes(selection[side + 'CaptainId']))
+      selection[side + 'CaptainId'] = null;
     renderTeam(side);
+    if (activeMenu === 'roles' || activeMenu === 'players') renderMenu();
     updateValidation();
     if (result.action === 'swap') {
       notify('info', player.name + ' bertukar posisi dengan ' + previous.name + ' (' + result.fromSlot + ' ↔ ' + slot + ').');
