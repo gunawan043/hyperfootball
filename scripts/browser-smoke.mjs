@@ -89,19 +89,23 @@ try {
   await page.waitForFunction(() => document.querySelector('.squad-pad-status')?.classList.contains('connected'));
   check(await page.locator('.squad-pad-status').innerText() === 'CONTROLLER TERHUBUNG',
     'Gamepad connection indicator missing');
-  const padPress = async index => {
+  const padPress = async (index, expectedMenu) => {
     await page.evaluate(i => { window.__testPad.buttons[i].pressed = true; }, index);
-    await page.waitForTimeout(100);
+    await page.waitForFunction(menu => document.querySelector(
+      '.squad-mode-option[data-menu="' + menu + '"]')?.getAttribute('aria-pressed') === 'true',
+      expectedMenu, { timeout: 8000 });
     await page.evaluate(i => { window.__testPad.buttons[i].pressed = false; }, index);
-    await page.waitForTimeout(100);
+    // Software WebGL can run below 10 FPS. Wait for multiple actual browser
+    // animation frames so the application sees the release before next press.
+    await page.evaluate(() => new Promise(resolve => {
+      let remaining = 3;
+      const step = () => --remaining ? requestAnimationFrame(step) : resolve();
+      requestAnimationFrame(step);
+    }));
   };
-  await padPress(5); // R1: formation -> tactics
-  check(await page.locator('.squad-mode-option[data-menu="tactics"]').getAttribute('aria-pressed') === 'true',
-    'R1 should select next management tab');
-  await padPress(4); // L1: tactics -> formation
-  check(await page.locator('.squad-mode-option[data-menu="formation"]').getAttribute('aria-pressed') === 'true',
-    'L1 should select previous management tab');
-  await padPress(1); // Circle: back to lineup, without closing modal
+  await padPress(5, 'tactics'); // R1: formation -> tactics
+  await padPress(4, 'formation'); // L1: tactics -> formation
+  await padPress(1, 'lineup'); // Circle: back to lineup, without closing modal
   check(await page.locator('.squad-mode-option[data-menu="lineup"]').getAttribute('aria-pressed') === 'true'
     && await page.locator('#squad-modal').isVisible(),
     'Circle should return to lineup first');
