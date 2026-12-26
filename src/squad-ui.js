@@ -767,12 +767,13 @@ export function createSquadUI({ container, onApply, onClose }) {
 
     if (activeMenu === 'roles') {
       panel.append(element('p', 'squad-context-note',
-        'Tentukan kapten dari lima pemain inti setiap tim. Penetapan tersimpan dalam susunan pertandingan; peran bola mati belum diaktifkan dalam format 5v5.'));
+        'Tentukan kapten dan eksekutor sepak pojok serta tendangan ke dalam untuk masing-masing tim. Pilihan eksekutor digunakan saat bola mati terjadi dalam pertandingan.'));
       const controls = element('div', 'squad-context-sides');
       for (const side of ['home', 'away']) {
         const club = clubFor(side);
-        const group = element('div', 'squad-role-team');
+        const group = element('section', 'squad-role-team');
         group.append(element('strong', '', (club?.name || SIDE_NAMES[side]).toUpperCase()));
+        group.append(element('span', 'squad-tactical-caption', 'KAPTEN'));
         for (const slot of LINEUP_SLOTS) {
           const player = club?.players.find(item => item.id === selection[side + 'Lineup']?.[slot]);
           if (!player) continue;
@@ -786,6 +787,37 @@ export function createSquadUI({ container, onApply, onClose }) {
           item.setAttribute('aria-pressed', String(selection[side + 'CaptainId'] === player.id));
           group.append(item);
         }
+        const setPieces = element('div', 'squad-setpiece-roles');
+        for (const [key, label] of [
+          ['CornerTakerId', 'SEPAK POJOK'], ['KickinTakerId', 'TENDANGAN KE DALAM'],
+        ]) {
+          const field = element('label', 'squad-setpiece-field');
+          const title = element('span', '', label);
+          const chooser = element('select', 'squad-setpiece-select');
+          chooser.dataset.side = side;
+          chooser.dataset.kind = key;
+          chooser.setAttribute('aria-label', label + ' ' + SIDE_NAMES[side]);
+          const automatic = element('option', '', 'OTOMATIS · TERDEKAT');
+          automatic.value = '';
+          chooser.append(automatic);
+          for (const slot of INSTRUCTION_SLOTS) {
+            const player = club?.players.find(item => item.id === selection[side + 'Lineup']?.[slot]);
+            if (!player) continue;
+            const option = element('option', '', slot + ' · ' + player.name);
+            option.value = player.id;
+            chooser.append(option);
+          }
+          chooser.value = selection[side + key] || '';
+          chooser.disabled = importing || applying;
+          chooser.addEventListener('change', () => {
+            if (!opened || importing || applying) return;
+            selection[side + key] = chooser.value || null;
+            notify('info', label + ': ' + (chooser.selectedOptions[0]?.textContent || 'otomatis') + '.');
+          });
+          field.append(title, chooser);
+          setPieces.append(field);
+        }
+        group.append(setPieces);
         controls.append(group);
       }
       panel.append(controls);
