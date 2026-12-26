@@ -121,3 +121,13 @@ test('E3 career refuses invalid swaps, oversized budgets and next season without
   assert.throws(()=>loadCareer(JSON.stringify(corrupted)),/budgets/);
   assert.throws(()=>createCareer({clubs:teams,managerClubId:'invalid'}),RangeError);
 });
+
+
+test('E3 career cannot transfer the last registered goalkeeper away',()=>{
+  const clubs=careerClubs();
+  clubs[1].players=clubs[1].players.filter(p=>p.primaryPosition!=='GK'||p.slot==='GK');
+  const career=createCareer({clubs,managerClubId:clubs[0].id});
+  const keeper=clubs[1].players.find(p=>p.primaryPosition==='GK');
+  assert.throws(()=>careerTransfer(career,{playerId:keeper.id,
+    fromClubId:clubs[1].id,toClubId:clubs[0].id,fee:100}),/goalkeeper/);
+});
