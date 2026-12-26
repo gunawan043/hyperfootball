@@ -317,7 +317,9 @@ export function createGameRenderer(canvas, labelContainer, state, preferences) {
     let footShadowCount = 0;
     for (const player of current.players) {
       const { actor, contact, soles } = actors.get(player.id);
-      const preparation = player.id === current.controlledId && current.ball.owner === player.id ? current.charge : 0;
+      const preparation = current.ball.owner !== player.id ? 0
+        : player.id === current.controlledId ? current.charge
+          : player.id === current.awayControlledId ? current.awayCharge || 0 : 0;
       const preparationFoot = (current.ball.x - player.x) * Math.cos(player.heading) - (current.ball.z - player.z) * Math.sin(player.heading) < -0.025 ? -1 : 1;
       actor.update(preparation > 0 ? { ...player, shotPreparation: preparation, shotPreparationFoot: preparationFoot } : player, current.phase === 'paused' ? 0 : dt, menu ? visualTime : current.elapsed);
       contact.position.set(player.x, 0.018, player.z);
@@ -484,7 +486,8 @@ export function createGameRenderer(canvas, labelContainer, state, preferences) {
       if (visible) {
         label.style.left = `${(projected.x * 0.5 + 0.5) * width}px`;
         label.style.top = `${(-projected.y * 0.5 + 0.5) * height - 19}px`;
-        label.classList.toggle('secondary', player.id !== current.controlledId);
+        label.classList.toggle('secondary', player.id !== current.controlledId && player.id !== current.awayControlledId);
+        label.classList.toggle('local-player-two', player.id === current.awayControlledId);
       }
     }
     stadium.update(menu ? visualTime : current.elapsed, current.phase === 'paused' ? 0 : dt, current.ball);
