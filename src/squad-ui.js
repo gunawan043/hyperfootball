@@ -146,6 +146,12 @@ export function createSquadUI({ container, onApply, onClose }) {
     elements.summary.textContent = problems.length ? 'Lengkapi susunan sebelum melanjutkan.' : 'Dua tim siap. Masing-masing 1 kiper dan 4 pemain lapangan.';
     elements.export.disabled = !clubFor('home') || !clubFor('away') || importing || applying;
     elements.import.disabled = importing || applying;
+    for (const side of ['home', 'away']) {
+      const card = teamElements.get(side);
+      for (const candidate of card?.reserves.querySelectorAll('.squad-candidate') || []) {
+        candidate.disabled = !selectedSlots[side] || importing || applying;
+      }
+    }
   }
 
   function updateRemote() {
@@ -158,6 +164,7 @@ export function createSquadUI({ container, onApply, onClose }) {
   }
 
   function changeClub(side, id) {
+    if (importing || applying) { renderTeam(side); return; }
     if (!catalog.clubs.some(club => club.id === id)) return;
     selectedSlots.home = null;
     selectedSlots.away = null;
@@ -181,6 +188,7 @@ export function createSquadUI({ container, onApply, onClose }) {
 
 
   function changePlayer(side, slot, playerId, origin = 'selector') {
+    if (!opened || importing || applying) return;
     const club = clubFor(side);
     const result = editLineupPosition(club, selection[side + 'Lineup'], slot, playerId);
     if (!result.ok) {
@@ -562,6 +570,7 @@ export function createSquadUI({ container, onApply, onClose }) {
       const identity = element('p', 'squad-team-identity');
       const board = element('div', 'squad-board');
       const slotList = element('div', 'squad-slot-list');
+      const manualTitle = element('p', 'squad-manual-title', 'PILIHAN POSISI MANUAL');
       const reserves = element('section', 'squad-candidates');
       reserves.id = 'squad-' + side + '-candidates';
       const ratingNote = element('p', 'squad-rating-note');
@@ -569,7 +578,7 @@ export function createSquadUI({ container, onApply, onClose }) {
       const sourceLabel = element('p');
       const freshness = element('p');
       provenance.append(sourceLabel, freshness);
-      card.append(teamHeader, clubSelect, identity, board, slotList, reserves, ratingNote, provenance);
+      card.append(teamHeader, clubSelect, identity, board, reserves, manualTitle, slotList, ratingNote, provenance);
       columns.append(card);
       teamElements.set(side, { card, clubSelect, identity, board, slotList, reserves, ratingNote, source: sourceLabel, freshness, slots: new Map(), markers: new Map(), boardHint: null });
     }
