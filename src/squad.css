@@ -1530,6 +1530,8 @@ body.is-managing-squad .modal-backdrop {
   background:#1b3339; border-bottom:1px solid #a7c6b85b;
 }
 @media (min-width:1100px) {
+  /* Leave the shared phase switcher accessible while a menu drawer is open. */
+  #squad-content .squad-editor-viewport > .squad-menu-context:not([hidden]) {top:82px;}
   #squad-content .squad-editor-viewport .squad-scroll {
     display:grid; grid-template-columns:minmax(0,1.02fr) minmax(0,.82fr) minmax(0,1.08fr);
     grid-auto-rows:min-content; align-content:start; gap:8px 9px;
@@ -1576,6 +1578,9 @@ body.is-managing-squad .modal-backdrop {
   #squad-content .squad-opponent-copy strong,
   #squad-content .squad-opponent-name {font-size:.62rem;}
   #squad-content .squad-footer {min-height:50px;padding:6px 12px;}
+}
+@media (min-width:701px) and (max-width:1099px) {
+  #squad-content .squad-editor-viewport > .squad-menu-context:not([hidden]) {top:145px;}
 }
 @media (max-width:700px) {
   #squad-content .squad-editor-viewport > .squad-menu-context:not([hidden]) {
