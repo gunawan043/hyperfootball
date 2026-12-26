@@ -34,10 +34,19 @@ const readCareer=()=>{
     if(saved?.managerClubId===leagueClubs[0].id
       &&saved.clubs.every((team,index)=>team.id===leagueClubs[index]?.id))return saved;
   }catch{/* corrupt saves cannot change the current fixture or roster */}
-  return createCareer({clubs:[clubFor('home'),clubFor('away')],
+  let migrated=createCareer({clubs:[clubFor('home'),clubFor('away')],
     managerClubId:leagueClubs[0].id,seedBudget:20_000});
+  // One-time import for users with old league-only saves. These results
+  // become part of the canonical career save; no fixtures are discarded.
+  for(const fixture of league.fixtures) {
+    if(fixture.result)migrated=recordCareerResult(migrated,fixture.id,fixture.result);
+  }
+  return migrated;
 };
 let career=readCareer();
+// The career key is the single authoritative durable season snapshot.
+// The separate league key is retained only as an optional legacy backup.
+league=structuredClone(career.league);
 let fixtureBinding=null;
 let matchRecorded=false;
 let fixtureProblem='';
@@ -221,9 +230,14 @@ const renderCareer=()=>{
     ||career.budgets[manager.id]<250||!career.transferWindowOpen;
 };
 const saveManager=()=>{
-  try{localStorage.setItem(careerKey,saveCareer(career));
-    $('career-save-status').textContent='Karier disimpan pada browser ini.';}
-  catch{$('career-save-status').textContent='Penyimpanan browser tidak tersedia.';}
+  try {
+    localStorage.setItem(careerKey,saveCareer(career));
+    $('career-save-status').textContent='Karier dan jadwal disimpan pada browser ini.';
+    return true;
+  } catch {
+    $('career-save-status').textContent='Penyimpanan browser tidak tersedia.';
+    return false;
+  }
 };
 const table=()=>{
   const root=$('table');
@@ -248,9 +262,19 @@ const table=()=>{
     ||careerFixtures(career).length);
 };
 const store=()=>{
-  try {localStorage.setItem(saveKey,serializeCompetition(league));
-    $('save-status').textContent='Liga mini disimpan secara lokal.';
-  } catch {$('save-status').textContent='Browser memblokir penyimpanan lokal.';}
+  // Save BOTH result ledgers together under one canonical career key before
+  // writing the optional old league-only backup. A backup failure cannot
+  // desynchronise reloads or overwrite the authoritative career snapshot.
+  if(!saveManager()){
+    $('save-status').textContent='Karier belum disimpan. Data masih tersedia selama halaman terbuka.';
+    return;
+  }
+  try {
+    localStorage.setItem(saveKey,serializeCompetition(league));
+    $('save-status').textContent='Liga dan karier disimpan secara lokal.';
+  } catch {
+    $('save-status').textContent='Karier tersimpan; backup liga lama tidak tersedia.';
+  }
 };
 const show=()=>{
   if(!sim)return;
@@ -298,7 +322,7 @@ $('record-result').addEventListener('click',()=>{
     league=played.league;career=played.career;matchRecorded=true;
     $('fixture-status').textContent='Hasil ronde '+fixtureBinding.round+
       ' dicatat sekali. Tekan ULANG untuk memuat pertandingan berikutnya.';
-    store();saveManager();renderCareer();table();
+    store();renderCareer();table();
   } catch(error){
     $('save-status').textContent='Hasil tidak disimpan: '+error.message;
   }
@@ -307,7 +331,7 @@ $('clear-season').addEventListener('click',()=>{
   try {
     const following=finishCareerSeason(league,career);
     league=following.league;career=following.career;
-    store();saveManager();renderCareer();resetMatch();
+    store();renderCareer();resetMatch();
   } catch(error){
     $('save-status').textContent='Musim tidak diubah: '+error.message;
   }

@@ -729,6 +729,41 @@ try {
   check(await page.evaluate(() => window.__E11_DIAG__.roster().active) === 22,
     'A legal E2 substitution must preserve exactly 11 starters per team');
 
+  // E3 reload acceptance: the career save is authoritative even if a
+  // separate older league-only backup disagrees. Also verify legacy import.
+  await page.evaluate(() => {
+    const career=window.__E11_DIAG__.career();
+    career.league.fixtures[0].result={home:2,away:1};
+    career.history.push({type:'match',season:1,fixtureId:career.league.fixtures[0].id,
+      homeGoals:2,awayGoals:1});
+    localStorage.setItem('hyperfootball.e3.career.v1',JSON.stringify(career));
+    const stale=window.__E11_DIAG__.competition();
+    localStorage.setItem('hyperfootball.e3.league.v1',JSON.stringify(stale));
+  });
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForFunction(() => window.__E11_DIAG__?.fixture()?.id === 'L-R-0');
+  const reloaded=await page.evaluate(() => ({
+    fixture:window.__E11_DIAG__.fixture(),
+    career:window.__E11_DIAG__.career(),
+    league:window.__E11_DIAG__.competition(),
+  }));
+  check(reloaded.fixture.home.id === reloaded.career.clubs[1].id
+    && reloaded.fixture.away.id === reloaded.career.clubs[0].id,
+    'Career reload must restore reversed clubs for the return fixture');
+  check(reloaded.league.fixtures[0].result.home === 2
+    && reloaded.league.fixtures[0].result.away === 1,
+    'A stale separate league backup must not erase authoritative career progress');
+  await page.evaluate(() => {
+    const validLeague=window.__E11_DIAG__.competition();
+    localStorage.removeItem('hyperfootball.e3.career.v1');
+    localStorage.setItem('hyperfootball.e3.league.v1',JSON.stringify(validLeague));
+  });
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForFunction(() => window.__E11_DIAG__?.fixture()?.id === 'L-R-0');
+  check(await page.evaluate(() =>
+    window.__E11_DIAG__.career().league.fixtures[0].result.home === 2),
+    'Legacy league-only results must migrate to the single career save without disappearing');
+
   check(pageErrors.length === 0, 'Browser exception(s): ' + pageErrors.join(' | '));
   await writeFile(new URL('result.json', out), JSON.stringify({
     passed: true, webgl, matchClockStart: clockStart, pageErrors, userAgent: await page.evaluate(() => navigator.userAgent),
