@@ -1,4 +1,4 @@
-import { FULL_FIELD, demoFullMatchSetup, fullFormationPosition } from './full-match-formations.js';
+import { FULL_FIELD, demoFullMatchSetup, fullFormationPosition, canOccupyFullSlot } from './full-match-formations.js';
 import { checkOffside, evaluateTackle, applyCard, checkSubstitution } from './full-match-rules.js';
 
 /**
@@ -475,6 +475,10 @@ export class FullMatchSimulation {
     });
     if(!verdict.allowed)return verdict;
     const off=this._actor(offId),on=this._actor(onId);
+    // A manager cannot create an illegitimate XI by replacing an outfielder
+    // with a reserve goalkeeper or removing the sole keeper.
+    if(!canOccupyFullSlot({primaryPosition:on.position},off.slot))
+      return {allowed:false,reason:'ineligible-player'};
     on.active=true;on.bench=false;on.slot=off.slot;on.role=off.role;
     on.x=off.x;on.z=off.z;on.vx=0;on.vz=0;
     off.active=false;off.bench=false;off.slot=null;
