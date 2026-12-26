@@ -113,3 +113,16 @@ Never commit `API_FOOTBALL_KEY` or assume missing player ratings are official FI
 **Verification:** PR-head [CI 51953246008](https://github.com/gunawan043/hyperfootball/actions/runs/51953246008) passed **274/274 tests** and production build; [Chromium/WebGL2 51953245998](https://github.com/gunawan043/hyperfootball/actions/runs/51953245998) passed including the bench-only DOM assertion, keyboard/mouse, set-piece selections, gameplay and mobile navigation. An earlier WebGL candidate failed because the mobile switcher was obscured; corrected in `a696376` before accepting the final green run.
 
 **Open:** full 11v11 football, proper FIFA/PES tactical depth, official player artwork, many real leagues/teams, and publication to the old public Site remain separate milestones. **GitHub integration does not mean Site deployment.**
+
+
+## Phase B0.4b — bench-only right panels, real player instructions and set pieces (2026-12-26)
+
+**Integrated:** [PR #14](https://github.com/gunawan043/hyperfootball/pull/14) merged into `main` as commit `a70ca160f1d8d838ef7d9d2ea6bc6520eeb7e632`.
+
+**User correction resolved:** Both team areas remain visible simultaneously. The **only** starting players are the five field markers of each club; their right-side panels now list **only reserves**. All reserves remain visible, while an incompatible reserve is disabled after a slot is chosen. A reserve can be selected before the target marker or vice versa. Two outfield starters swap by selecting their two field markers directly, with no duplicated starters on the right. GK remains a protected keeper-only position. Focus returns to the pitch after a field swap; selections clear after successful substitutions/swaps.
+
+**Gameplay:** Optional independent per-position `CB, LM, RM, ST` attacking and defensive instructions (advance/hold, press/hold) are validated, preserved in immutable match snapshots, applied to AI positions and never override a human-controlled carrier or protected pass receiver. Each team may assign corner and kick-in takers by roster player ID; in-match restarts use the corresponding current participant, with nearest-player fallback when unset. Role assignments invalidate safely when their player leaves the starting five. Historic setups remain compatible. This is actual 5v5 behavior, not a promise of FIFA/PES 11v11 or complete set-piece laws.
+
+**Acceptance:** [PR-head CI 51953246008](https://github.com/gunawan043/hyperfootball/actions/runs/51953246008): **274/274 Node tests pass**, Worker/Vite build passes. [PR-head Chromium/WebGL2 51953245998](https://github.com/gunawan043/hyperfootball/actions/runs/51953245998): browser smoke passed after fixing the mobile scroll layer that obscured the Lapangan/Cadangan navigation. User-facing desktop screenshot of starter markers and reserve-only panels was inspected from earlier branch artifact; some optional screenshots on the latest WebGL runner timed out and should not be represented as present. No Javascript page errors were reported on the passing smoke.
+
+**Remaining:** Real, complete league/player data needs source sync and licensed assets. 11v11, 4-2-2-2, penalties/fouls/offside, controller-native full UX, and more advanced player runs require future phases. No public Site deployment is claimed from this merge.
