@@ -50,7 +50,12 @@ const module = await import(`${pathToFileURL(resolve(root, 'dist/server/index.js
 assert.equal(typeof module.default.fetch, 'function');
 const page = await module.default.fetch(new Request('https://hyperfootball.test/'), {});
 assert.equal(page.status, 200);
-assert.match(await page.text(), /PROTOTIPE 0\.7/);
+assert.match(await page.text(), /HYPERFOOTBALL/i);
+assert.equal(page.headers.get('X-Hyperfootball-Revision'), buildRevision);
+const version = await module.default.fetch(new Request('https://hyperfootball.test/api/version'), {});
+assert.equal(version.status, 200);
+assert.equal(version.headers.get('cache-control'), 'no-store');
+assert.deepEqual(await version.json(), { revision: buildRevision });
 const unavailable = await module.default.fetch(new Request('https://hyperfootball.test/api/squads'), {});
 assert.equal((await unavailable.json()).status, 'unconfigured');
 for (const [path, asset] of Object.entries(assets)) {
