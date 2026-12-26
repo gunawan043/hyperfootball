@@ -988,6 +988,9 @@ function updateTouchToggles() {
 
 $('start-button').addEventListener('click', startGame);
 $('squad-button').addEventListener('click', openSquad);
+$('fc-nav-squad').addEventListener('click', openSquad);
+$('fc-nav-settings').addEventListener('click', () => openModal('settings'));
+$('fc-nav-preview').addEventListener('click', () => $('start-button').focus({ preventScroll: true }));
 $('inspect-player-button').addEventListener('click', openInspection);
 $('inspection-exit').addEventListener('click', () => closeInspection());
 $('inspection-play').addEventListener('click', startGame);
