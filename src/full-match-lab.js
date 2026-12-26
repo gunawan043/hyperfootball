@@ -3,7 +3,8 @@ import {createCareer,loadCareer,saveCareer,trainCareerPlayer,careerTransfer,
   recordCareerResult,careerFixtures} from './full-match-career.js';
 import {demoFullMatchSetup,fullMatchSetup,FULL_FIELD} from './full-match-formations.js';
 import {createLeague,leagueTable,restoreCompetition,serializeCompetition,
-  recordLeagueResult,pendingLeagueFixtures} from './full-match-competition.js';
+  pendingLeagueFixtures} from './full-match-competition.js';
+import {nextCareerMatch,recordPlayedCareerMatch,finishCareerSeason} from './full-match-fixture-session.js';
 
 const $=id=>document.getElementById(id);
 const canvas=$('field'),ctx=canvas.getContext('2d',{alpha:false});
@@ -37,6 +38,9 @@ const readCareer=()=>{
     managerClubId:leagueClubs[0].id,seedBudget:20_000});
 };
 let career=readCareer();
+let fixtureBinding=null;
+let matchRecorded=false;
+let fixtureProblem='';
 let sim;
 let lastEventId=0;
 let prior=performance.now();
@@ -70,8 +74,15 @@ const selectionInput=()=>{
 };
 
 const resetMatch=()=>{
+  // Bind a new 11v11 fixture BEFORE kickoff. The return match swaps home and
+  // away, and transfers made in career must change the actual match roster.
+  let bound=null;
+  try {bound=nextCareerMatch(league,career);fixtureProblem='';}
+  catch(error){fixtureProblem=error.message;}
+  fixtureBinding=bound;
+  matchRecorded=false;
   const setup=fullMatchSetup({
-    home:clubFor('home'),away:clubFor('away'),
+    home:bound?.home||clubFor('home'),away:bound?.away||clubFor('away'),
     homeFormation:$('home-formation').value,
     awayFormation:$('away-formation').value,
   });
@@ -81,6 +92,12 @@ const resetMatch=()=>{
   pressed.clear();edges.home={};edges.away={};
   syncTeamNames();
   refreshSubs();
+  $('fixture-status').textContent=fixtureProblem
+    ? 'CATATAN: '+fixtureProblem+' · hasil pertandingan tidak dapat dicatat.'
+    : bound ? 'RONDE '+bound.round+' · '+bound.home.name+' vs '+bound.away.name+
+        ' · hanya hasil pertandingan ini yang dapat dicatat.'
+      : 'Musim selesai. Gunakan MUSIM BARU untuk melanjutkan karier.';
+  table();
   show();
 };
 const syncTeamNames=()=>{
@@ -226,7 +243,9 @@ const table=()=>{
   for(const club of leagueTable(league))
     add([club.name,club.played,club.goalDifference,club.points]);
   $('record-result').disabled=sim?.state.phase!=='finished'
-    ||pendingLeagueFixtures(league).length===0;
+    ||!fixtureBinding||matchRecorded||Boolean(fixtureProblem);
+  $('clear-season').disabled=Boolean(pendingLeagueFixtures(league).length
+    ||careerFixtures(career).length);
 };
 const store=()=>{
   try {localStorage.setItem(saveKey,serializeCompetition(league));
@@ -245,7 +264,7 @@ const show=()=>{
   $('away-formation').disabled=!idle;
   $('two-player').disabled=!idle;
   $('record-result').disabled=state.phase!=='finished'
-    ||pendingLeagueFixtures(league).length===0;
+    ||!fixtureBinding||matchRecorded||Boolean(fixtureProblem);
   if(state.lastEvent.id!==lastEventId){
     lastEventId=state.lastEvent.id;
     $('event').textContent=state.lastEvent.text+' · '+state.phase.toUpperCase();
@@ -267,18 +286,31 @@ $('substitute').addEventListener('click',()=>{
   refreshSubs();show();
 });
 $('record-result').addEventListener('click',()=>{
-  const fixture=pendingLeagueFixtures(league)[0];
-  if(!fixture||sim.state.phase!=='finished')return;
-  league=recordLeagueResult(league,fixture.id,sim.state.score);
-  const careerFixture=careerFixtures(career).find(f=>f.id===fixture.id);
-  if(careerFixture){
-    career=recordCareerResult(career,careerFixture.id,sim.state.score);
-    saveManager();renderCareer();
+  if(matchRecorded||!fixtureBinding||sim.state.phase!=='finished')return;
+  try {
+    // Make both changes before assigning either state so failures are atomic.
+    const played=recordPlayedCareerMatch(league,career,{
+      fixtureId:fixtureBinding.id,
+      homeClubId:sim.state.teams.home.id,
+      awayClubId:sim.state.teams.away.id,
+      score:sim.state.score,
+    });
+    league=played.league;career=played.career;matchRecorded=true;
+    $('fixture-status').textContent='Hasil ronde '+fixtureBinding.round+
+      ' dicatat sekali. Tekan ULANG untuk memuat pertandingan berikutnya.';
+    store();saveManager();renderCareer();table();
+  } catch(error){
+    $('save-status').textContent='Hasil tidak disimpan: '+error.message;
   }
-  store();table();
 });
 $('clear-season').addEventListener('click',()=>{
-  league=createLeague(leagueClubs);store();table();
+  try {
+    const following=finishCareerSeason(league,career);
+    league=following.league;career=following.career;
+    store();saveManager();renderCareer();resetMatch();
+  } catch(error){
+    $('save-status').textContent='Musim tidak diubah: '+error.message;
+  }
 });
 $('career-train').addEventListener('click',()=>{
   try {
@@ -293,6 +325,7 @@ $('career-transfer').addEventListener('click',()=>{
     career=careerTransfer(career,{playerId,fromClubId:rival.id,
       toClubId:career.managerClubId,fee:250});
     saveManager();renderCareer();
+    if(sim.state.phase==='ready')resetMatch();
   }catch(error){$('career-save-status').textContent=error.message;}
 });
 window.addEventListener('keydown',event=>{
@@ -325,6 +358,8 @@ window.__E11_DIAG__=Object.freeze({
   snapshot:()=>sim?.snapshot(),
   roster:()=>({active:sim?.activePlayers.length,bench:sim?.state.players.filter(p=>p.bench).length}),
   competition:()=>structuredClone(league),
+  career:()=>structuredClone(career),
+  fixture:()=>structuredClone(fixtureBinding),
 });
 resetMatch();
 table();

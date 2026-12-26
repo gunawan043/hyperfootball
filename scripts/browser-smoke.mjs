@@ -684,6 +684,14 @@ try {
   // E2 isolated 11v11 laboratory: 5v5 remains the normal Kick Off route.
   await page.goto('http://127.0.0.1:4173/full-match-lab.html', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__E11_DIAG__?.roster()?.active === 22);
+  const fixtureBinding=await page.evaluate(() => window.__E11_DIAG__.fixture());
+  check(Boolean(fixtureBinding?.id)&&fixtureBinding.home.id!==fixtureBinding.away.id,
+    'The 11v11 lab must bind its starting teams to the actual pending league fixture');
+  check(await page.locator('#fixture-status').innerText().then(x=>x.includes('RONDE 1')),
+    'The bound league round must be visible before kickoff');
+  check(await page.locator('#record-result').isDisabled()
+    && await page.locator('#clear-season').isDisabled(),
+    'A match cannot be recorded before full-time or skip an unfinished season');
   const initialEleven = await page.evaluate(() => window.__E11_DIAG__.roster());
   check(initialEleven.active === 22 && initialEleven.bench === 12,
     'E2 browser laboratory must render 22 on-field athletes plus 12 reserves');
