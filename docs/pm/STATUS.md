@@ -1,5 +1,11 @@
 # PM Status — 2026-12-27
 
+## E2 — Law 7 & 12: handball dan tambahan waktu (27 Desember 2026)
+
+- [PR #40](https://github.com/gunawan043/hyperfootball/pull/40) `6ff55088`: kiper membedakan umpan kaki sengaja dari rekan, throw-in langsung, kontrol kaki, tangkapan tidak sah, serta kontak lengan yang dilaporkan mesin. **376/376 tes, build, Chromium/WebGL lulus.**
+- [PR #41](https://github.com/gunawan043/hyperfootball/pull/41) `966a939b`: wasit mengumumkan tambahan waktu minimum dua babak terpisah dengan jam `45+N`/`90+N` dan kontrol LAB. **383/383 tes, build, Chromium/WebGL lulus.**
+- Kedua PR sudah digabung ke `main`. Browser/CI setelah merge diverifikasi terpisah. API dan Fase D tetap ditunda. Belum ada deteksi handball 3D otomatis, kalkulasi menit cedera otomatis, atau seluruh aturan IFAB yang lengkap.
+
 ## E2 — aturan kiper, advantage, dan bola mati (27 Desember 2026)
 
 **Sudah digabung ke `main`:** [PR #36](https://github.com/gunawan043/hyperfootball/pull/36) (`55fe53e1`) tentang kiper hand control dan pelanggaran delapan detik; [PR #37](https://github.com/gunawan043/hyperfootball/pull/37) (`fd352588`) tentang advantage sederhana dan recall tendangan bebas; [PR #38](https://github.com/gunawan043/hyperfootball/pull/38) (`0e5a4747`) tentang gol langsung dan sentuhan kedua dari bola mati. CI PR #38: **366/366 unit tests, build dan Chromium/WebGL lulus.** Ketiga PR terintegrasi tanpa mengganti game 5v5, tanpa API resmi, dan tanpa Fase D.
