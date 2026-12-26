@@ -1419,3 +1419,86 @@ body.is-managing-squad .modal-backdrop {
 @media (prefers-reduced-motion:reduce) {
   .squad-phase-option,.squad-phase-instruction { transition:none !important; }
 }
+
+
+/* Mode-aware management: 1 human => one editable team. 2 humans will receive
+   independent side-by-side editors when local multiplayer gameplay ships.
+   For now the two-editor switch is explicitly marked UI-only preview. */
+#squad-content .squad-team[hidden],
+#squad-content .squad-team-tab[hidden],
+#squad-content .squad-editor-preview-warning[hidden],
+#squad-content .squad-solo-opponent[hidden],
+#squad-content .squad-controller-help [hidden] { display:none !important; }
+
+#squad-content[data-editor-mode="single"] .squad-columns {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+#squad-content[data-editor-mode="single"] .squad-team-home {
+  width: min(100%, 1150px);
+  margin-inline: auto;
+  grid-template-columns: minmax(0, 1.42fr) minmax(240px, .76fr);
+}
+#squad-content[data-editor-mode="single"] .squad-club-directories,
+#squad-content[data-editor-mode="single"] .squad-context-sides,
+#squad-content[data-editor-mode="single"] .squad-formation-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+#squad-content[data-editor-mode="single"] .squad-directory-team,
+#squad-content[data-editor-mode="single"] .squad-formation-team,
+#squad-content[data-editor-mode="single"] .squad-tactic-team,
+#squad-content[data-editor-mode="single"] .squad-role-team,
+#squad-content[data-editor-mode="single"] .squad-profile-team { max-width: 1080px; width:100%; }
+.squad-editor-mode-toolbar {
+  display:flex; align-items:center; flex-wrap:wrap;
+  padding: 9px 13px; margin: 4px 0 10px; gap: 8px 13px;
+  background:linear-gradient(110deg,#142a32,#0d202a);
+  border:1px solid #8fa9a45e; border-radius:5px;
+}
+.squad-editor-mode-title {
+  color:#d7e8d8; font-size:.67rem; font-weight:800; letter-spacing:.1em;
+}
+.squad-editor-mode-choices { display:flex; flex-wrap:wrap; gap:6px; }
+.squad-editor-mode-option {
+  min-height:33px; padding:6px 11px; border-radius:3px;
+  border:1px solid #9eaba064;
+  background:#1d353c; color:#bbcec4; font:inherit;
+  font-size:.67rem; font-weight:800; letter-spacing:.04em;
+}
+.squad-editor-mode-option[aria-pressed="true"] {
+  background:#d6f5ad; color:#182b26; border-color:#d9fca9;
+}
+.squad-editor-preview-warning {
+  margin:0; flex:1 1 260px; padding:3px 8px;
+  color:#ffdcab; font-size:.68rem; line-height:1.3;
+  border-left:2px solid #d9a674;
+}
+.squad-solo-opponent {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  gap:10px 18px; padding:11px 14px; margin-bottom:12px;
+  background:linear-gradient(120deg,#152c35,#10212b);
+  border:1px solid #89acb373; border-radius:5px;
+}
+.squad-opponent-copy {display:flex; flex-direction:column; gap:3px;}
+.squad-opponent-copy strong {font-size:.72rem;letter-spacing:.095em;color:#d3e8d7;}
+.squad-opponent-name {font-size:.72rem;color:#a9c3bf;line-height:1.3;}
+.squad-opponent-select {
+  flex: 0 1 340px; min-width: 170px; width:100%; min-height:38px;
+  border-radius:4px; padding:7px 11px;
+  background:#0d222b;color:#f2f5e8;border:1px solid #8bb0a88c;
+  color-scheme:dark; font:inherit; font-size:.76rem;
+}
+.squad-opponent-select:focus-visible, .squad-editor-mode-option:focus-visible {
+  outline:3px solid #d1f89f; outline-offset:2px;
+}
+@media (max-width:700px) {
+  #squad-content[data-editor-mode="single"] .squad-team-home {
+    width:max(570px,100%);
+    grid-template-columns:minmax(0,1.18fr) minmax(220px,.87fr);
+  }
+  .squad-editor-mode-toolbar {padding:7px 8px;gap:7px;}
+  .squad-editor-mode-choices {width:100%;}
+  .squad-editor-mode-option {flex:1;white-space:nowrap;font-size:.6rem;}
+  .squad-solo-opponent {padding:8px 9px;}
+  .squad-opponent-select {flex:1 1 100%;}
+}
