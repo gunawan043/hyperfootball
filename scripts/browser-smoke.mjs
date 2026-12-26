@@ -49,6 +49,10 @@ try {
     'Console Team Management title not rendered');
   check(await home.isVisible() && await away.isVisible(),
     'Both teams must be visible at the same time');
+  check(await home.locator('.squad-club-crest').count() === 1
+    && await away.locator('.squad-club-crest').count() === 1,
+    'Both clubs must show an original crest in the team header');
+  await screenshot('02-management-open.png');
   check(await page.locator('#squad-team-tab-home').getAttribute('aria-pressed') === 'true',
     'Home shortcut should be initially active');
   const homeBounds = await home.boundingBox();
@@ -63,6 +67,20 @@ try {
   await page.locator('#squad-team-tab-away').press('ArrowLeft');
   check(await page.locator('#squad-team-tab-home').getAttribute('aria-pressed') === 'true'
     && await away.isVisible(), 'Keyboard side navigation must keep both visible');
+  await page.locator('#squad-team-tab-home').focus();
+  await page.keyboard.press('e');
+  check(await page.locator('#squad-team-tab-away').getAttribute('aria-pressed') === 'true',
+    'E hotkey must focus the opponent without hiding the home pitch');
+  await page.keyboard.press('q');
+  check(await page.locator('#squad-team-tab-home').getAttribute('aria-pressed') === 'true',
+    'Q hotkey must restore team focus');
+  await page.keyboard.press('3');
+  check(await page.locator('.squad-mode-option[data-menu="formation"]').getAttribute('aria-pressed') === 'true',
+    'Numeric menu shortcut must open formation screen');
+  await page.keyboard.press('Escape');
+  check(await page.locator('#squad-modal').isVisible()
+    && await page.locator('.squad-mode-option[data-menu="lineup"]').getAttribute('aria-pressed') === 'true',
+    'Escape must return to squad without closing the entire management screen');
 
   const fieldBox = await home.locator('.squad-pitch').boundingBox();
   const benchBox = await home.locator('.squad-candidates').boundingBox();
@@ -80,13 +98,32 @@ try {
   }
 
   await page.locator('.squad-mode-option[data-menu="clubs"]').click();
-  await page.locator('.squad-club-search').fill('NUSA');
-  check(await page.locator('.squad-club-choice').count() === 1, 'Club search did not filter the list');
+  check(await page.locator('.squad-directory-team').count() === 2,
+    'Club menu must show independent directories for both teams');
+  await page.locator('.squad-directory-team[data-side="home"] .squad-club-search').fill('NUSA');
+  check(await page.locator('.squad-directory-team[data-side="home"] .squad-club-choice').count() === 1,
+    'Home club search did not filter its list');
+  check(await page.locator('.squad-directory-team[data-side="away"] .squad-club-choice').count() >= 2,
+    'Searching home clubs must not unexpectedly filter opponent choices');
+  await screenshot('02-club-picker.png');
   await page.locator('.squad-mode-option[data-menu="formation"]').click();
   check((await page.locator('.squad-menu-context').innerText()).includes('1–2–1'),
     'Formation menu does not describe the playable layout');
   check(await page.locator('.squad-context-action').count() === 2,
     'Formation menu must allow independent reset of both teams');
+  check(await page.locator('.squad-formation-preset').count() === 6,
+    'Both clubs must have three actually playable 5v5 formations');
+  await page.locator('.squad-formation-preset[data-side="home"][data-formation="shield"]').click();
+  check(await home.locator('.squad-pitch').getAttribute('data-formation') === 'shield'
+    && await home.locator('.squad-pitch-player[data-slot="LM"] .squad-pitch-position').innerText() === 'LB',
+    'Two-back shape was not previewed on home pitch');
+  await page.locator('.squad-formation-preset[data-side="away"][data-formation="spear"]').click();
+  check(await away.locator('.squad-pitch').getAttribute('data-formation') === 'spear'
+    && await away.locator('.squad-pitch-player[data-slot="RM"] .squad-pitch-position').innerText() === 'RF',
+    'Two-forward shape was not previewed on away pitch');
+  await screenshot('02-formation-presets.png');
+  await page.locator('.squad-formation-preset[data-side="home"][data-formation="diamond"]').click();
+  await page.locator('.squad-formation-preset[data-side="away"][data-formation="diamond"]').click();
 
   await page.locator('.squad-mode-option[data-menu="tactics"]').click();
   await page.locator('.squad-tactic-option[data-side="home"][data-style="attacking"]').click();
@@ -112,6 +149,22 @@ try {
     'Both side panels must list five starting players, not just reserves');
   check(await home.locator('.squad-candidate[data-kind="bench"]').count() >= 4,
     'Bench should display non-selected players before a slot is chosen');
+  const benchFits = await home.locator('.squad-candidate[data-kind="bench"]').last().evaluate(node => {
+    const panel = node.closest('.squad-candidates').getBoundingClientRect();
+    const last = node.getBoundingClientRect();
+    return last.bottom <= panel.bottom + 2 && last.top >= panel.top - 2;
+  });
+  check(benchFits, 'At standard desktop size the default bench must be visible alongside the pitch');
+  // Reverse selection flow: reserve first, then choose its on-field position.
+  const awayReserve = away.locator('.squad-candidate[data-kind="bench"]').last();
+  const reserveId = await awayReserve.getAttribute('data-player-id');
+  await awayReserve.click();
+  check(await away.locator('.squad-candidate[data-kind="bench"][data-player-id="' + reserveId + '"]')
+    .getAttribute('aria-pressed') === 'true', 'Reserve-first selection was not highlighted');
+  await away.locator('.squad-pitch-player[data-slot="ST"]').focus();
+  await away.locator('.squad-pitch-player[data-slot="ST"]').press('Enter');
+  check(await page.locator('#squad-away-st').inputValue() === reserveId,
+    'Reserve-first substitution did not update the opponent XI');
   await home.locator('.squad-starter-row[data-starter-slot="ST"]').click();
   check(await home.locator('.squad-pitch-player[data-slot="ST"]').getAttribute('aria-pressed') === 'true',
     'Clicking a player in the side roster must select that position on the field');

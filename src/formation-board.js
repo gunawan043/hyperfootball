@@ -1,24 +1,22 @@
-/**
- * Original five-a-side team board layout. All coordinates are percentages of
- * the visual pitch, with attacking direction toward the upper goal.
- * Not a claim that the game already supports eleven-a-side formations.
+import { resolveFormation } from './formation-presets.js';
+
+/** Five-a-side formation board. Pure, immutable model; no fabricated ratings.
+ * The established five participant IDs do not change with tactical shape.
  */
-export const FIVE_A_SIDE_POSITIONS = Object.freeze([
-  Object.freeze({ slot: 'ST', x: 50, y: 18 }),
-  Object.freeze({ slot: 'LM', x: 23, y: 43 }),
-  Object.freeze({ slot: 'RM', x: 77, y: 43 }),
-  Object.freeze({ slot: 'CB', x: 50, y: 66 }),
-  Object.freeze({ slot: 'GK', x: 50, y: 87 }),
-]);
+export const FIVE_A_SIDE_POSITIONS = resolveFormation('diamond').spots;
 
 const defaultName = 'Belum dipilih';
-export function formationBoard(club, lineup = {}) {
+export function formationBoard(club, lineup = {}, formation = 'diamond') {
   const players = Array.isArray(club?.players) ? club.players : [];
-  return FIVE_A_SIDE_POSITIONS.map(({ slot, x, y }) => {
+  return resolveFormation(formation).spots.map(({ slot, x, y, role }) => {
     const playerId = typeof lineup[slot] === 'string' ? lineup[slot] : null;
     const player = players.find(item => item.id === playerId) || null;
+    const natural = [player?.primaryPosition, player?.profile?.primaryPosition,
+      ...(Array.isArray(player?.profile?.alternatePositions) ? player.profile.alternatePositions : [])]
+      .filter(Boolean);
     return {
-      slot, x, y, playerId: player?.id || null,
+      slot, x, y, role, playerId: player?.id || null,
+      outOfPosition: Boolean(player && natural.length && !natural.includes(role)),
       name: player?.name || defaultName,
       number: Number.isInteger(player?.number) ? String(player.number) : '—',
       overall: Number.isFinite(player?.profile?.overall) ? String(player.profile.overall) : '—',
