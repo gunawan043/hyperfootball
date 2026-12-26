@@ -157,7 +157,7 @@ export function demoFullMatchSetup() {
     id:'prototype:full-'+side,name:'DEMO '+side.toUpperCase(),
     players:[
       {id:side+'-g',name:'DEMO GK',number:1,primaryPosition:'GK'},
-      ...['LB','LCB','RCB','RB','LCM','CM','RCM','LW','ST','RW','LM','RM','CB','ST','GK']
+      ...['LB','LCB','RCB','RB','LCM','CM','RCM','LW','ST','RW','LM','RM','CB','ST','GK','CM']
         .map((position,i)=>({id:side+'-'+(i+1),name:'DEMO '+String(i+2).padStart(2,'0'),
           number:i+2,primaryPosition:position})),
     ],
