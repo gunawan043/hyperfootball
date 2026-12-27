@@ -590,3 +590,74 @@ test('default searched club has zero verified cache until lookup and squad refre
   assert.equal(after.cache.lastFetchedAt,new Date(T0).toISOString());
   assert.equal(mock.calls.length,2,'status performs no lookup/refetch');
 });
+
+test('shared D1 quota status counts only upstream calls, not repeated roster page views', async t=>{
+  const {DB}=database(t);
+  const env={DB,API_FOOTBALL_KEY:TEST_KEY,FOOTBALL_TEAM_IDS:'40,42'};
+  const mock=provider(url=>{
+    assert.equal(url.pathname,'/players/squads');
+    return json(squad(Number(url.searchParams.get('team'))));
+  });
+  const initial=await (await rosterStatusResponse(env,{now:T0})).json();
+  assert.equal(initial.quota.workerRequestsToday,0);
+  const first=await (await rosterResponse(env,{fetcher:mock.fetcher,now:T0})).json();
+  assert.equal(first.status,'ready');
+  assert.equal(first.catalog.clubs.length,2);
+  assert.equal(mock.calls.length,2);
+  for(let i=0;i<15;i++)
+    assert.equal((await (await rosterResponse(env,{
+      fetcher:mock.fetcher,now:T0+1000+i,
+    })).json()).status,'ready');
+  assert.equal(mock.calls.length,2);
+  const status=await (await rosterStatusResponse(env,{now:T0+10000})).json();
+  assert.equal(status.quota.workerRequestsToday,2);
+  assert.equal(status.quota.workerRemainingToday,78);
+  assert.equal(status.quota.workerRequestsThisMinute,2);
+  assert.equal(status.quota.source,'worker-local-reservations');
+  assert.equal(JSON.stringify(status).includes(TEST_KEY),false);
+});
+
+test('optional team metadata costs one call per club per 30 days, never per page view', async t=>{
+  const {DB}=database(t);
+  const env={DB,API_FOOTBALL_KEY:TEST_KEY,FOOTBALL_TEAM_IDS:'40,42'};
+  const mock=provider(url=>{
+    const id=Number(url.searchParams.get(url.pathname==='/teams'?'id':'team'));
+    return url.pathname==='/teams'
+      ? json({get:'teams',errors:[],results:1,response:[{
+        team:{id,name:'Fixture '+id,country:'Indonesia'},
+      }]})
+      :json(squad(id));
+  });
+  await rosterResponse(env,{fetcher:mock.fetcher,now:T0});
+  assert.equal(mock.calls.length,2);
+  env.FOOTBALL_ENRICH_TEAM_METADATA='1';
+  const enriched=await (await rosterResponse(env,{
+    fetcher:mock.fetcher,now:T0+60_000,
+  })).json();
+  assert.equal(enriched.status,'ready');
+  assert.equal(enriched.catalog.clubs[0].country,'Indonesia');
+  assert.equal(enriched.catalog.clubs[1].country,'Indonesia');
+  assert.equal(mock.calls.length,4);
+  await rosterResponse(env,{fetcher:mock.fetcher,now:T0+120_000});
+  assert.equal(mock.calls.length,4);
+  const status=await (await rosterStatusResponse(env,{now:T0+120_000})).json();
+  assert.equal(status.quota.workerRequestsToday,4);
+});
+
+test('remaining provider quota header stops later requests before consuming last 20 calls',async t=>{
+  const {DB}=database(t);
+  const env={DB,API_FOOTBALL_KEY:TEST_KEY,FOOTBALL_TEAM_IDS:'40'};
+  const first=provider(()=>json(squad(40),200,{
+    'x-ratelimit-requests-remaining':'19',
+  }));
+  const ready=await (await rosterResponse(env,{fetcher:first.fetcher,now:T0})).json();
+  assert.equal(ready.status,'ready');
+  const status=await (await rosterStatusResponse(env,{now:T0+60_000})).json();
+  assert.equal(status.quota.providerNearLimit,true);
+  const noFetch=async()=>assert.fail('Safety reserve must prevent calling provider');
+  const stale=await (await rosterResponse(env,{
+    fetcher:noFetch,now:T0+ROSTER_TTL_MS+1,
+  })).json();
+  assert.equal(stale.status,'partial','valid cached data survives budget exhaustion');
+  assert.equal(first.calls.length,1);
+});
