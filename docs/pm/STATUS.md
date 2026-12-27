@@ -1,5 +1,27 @@
 # PM Status — 2026-12-27
 
+## DATA-06 — richer real-club metadata, zero new upstream calls (27 Desember 2026)
+
+- Tambah parser ketat `src/api-club-profile.js` agar data resmi
+  `/teams?id=ID` mengisi `teamDetails.founded`, `venue.name`,
+  `venue.city`, `venue.capacity`, dan `venue.surface` hanya bila valid.
+  Respons yang sama sebelumnya hanya dipakai untuk `country`; tidak ada
+  request provider tambahan di atas opt-in metadata bulanan.
+- `src/roster.js` melestarikan profil klub berikut timestamp dan flag
+  metadata stale melalui normalisasi, impor dan merge.
+- Team Management 5v5 serta pemilihan klub 11v11 menampilkan profil
+  valid tanpa menduplikasi pemain inti di bangku cadangan atau
+  mengubah karier offline.
+- Tes Unit/D1 dan Browser Smoke mencakup cache 30 hari, partial
+  failure, validasi input HTML berbahaya, tanpa foto eksternal,
+  liga/OVR tidak dikarang.
+- Penerimaan: semua tes, build dan smoke final SHA branch, baru
+  merge. API live Site tetap memerlukan deployment versi `main`.
+
+---
+
+
+
 ## DATA-05 — API Free tier 100 calls/day (2026-12-27)
 
 - Worker kini menahan permintaan upstream dengan reservasi D1 terpusat:
