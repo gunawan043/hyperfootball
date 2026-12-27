@@ -1159,7 +1159,15 @@ $('fullscreen-button').addEventListener('click', async () => {
 });
 window.addEventListener('keydown', onKeyDown);
 window.addEventListener('keyup', onKeyUp);
+// CSS layout changes need a canvas resize even if the browser window is fixed.
+// A ResizeObserver on the game canvas avoids stale camera aspect and stretched
+// pixels after responsive layout changes or full-screen transitions.
 window.addEventListener('resize', () => view?.resize());
+window.visualViewport?.addEventListener('resize', () => view?.resize());
+if (typeof ResizeObserver === 'function') {
+  const canvasObserver = new ResizeObserver(() => view?.resize());
+  canvasObserver.observe($('game'));
+}
 window.addEventListener('blur', () => { clearInput(); if (session.playback) session.playback.pause(); else if (started && !activeModal && ['playing', 'result'].includes(simulation.state.phase)) openModal('pause'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { clearInput(); if (session.playback) session.playback.pause(); else if (started && !activeModal && ['playing', 'result'].includes(simulation.state.phase)) openModal('pause'); } });
 $('game').addEventListener('webglcontextlost', event => {
