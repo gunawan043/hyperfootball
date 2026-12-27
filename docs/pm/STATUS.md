@@ -8,6 +8,8 @@ Source branch: `feat/api-roster-freshness-diagnostics`.
 - Share a 2 MiB streaming response-bound implementation across compact and advanced Team Management. Oversize / invalid streamed bodies cannot replace a user draft.
 - Add a read-only no-upstream status with D1 cache freshness, retrying and last successful cached fetch counters. No secret, club ID or provider raw errors in public JSON; `liveVerified` remains false.
 - Regression tests include corrupt payloads, stale-to-fresh transitions, transfer-safe imports, streamed overrun cancellation, cached default club lookup, and no additional API calls.
+- Added `npm run check:live-api -- https://your-https-site` to validate deployed revision, ready server configuration and usable API roster without passing a provider key. It must report `providerCurrentAuthVerified:false` for a cache-served response. The operator must set secret on hosting and check the Site independently.
+
 - The complete game CI/build and browser smoke on the latest PR head are acceptance gates. Successful tests cannot substitute for deploying and testing a live `API_FOOTBALL_KEY` in the hosting environment.
 
 ---
