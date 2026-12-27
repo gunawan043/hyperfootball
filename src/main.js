@@ -11,6 +11,7 @@ import { FIELD } from './simulation.js';
 import { createGameRenderer } from './renderer.js';
 import { GameSession } from './session.js';
 import { createFrameClock } from './frame-clock.js';
+import { createFrameMetrics } from './frame-metrics.js';
 import { shouldRenderScene, shouldAdvanceSimulation } from './render-lifecycle.js';
 import { createPlayerProfileUI } from './player-profile-ui.js';
 import { createDemoCatalog, mergeCatalog, createDefaultLineup, createMatchSetup } from './roster.js';
@@ -78,8 +79,7 @@ let touchClose = false;
 let keyboardShot = false;
 let awayKeyboardShot = false;
 let inspection = null;
-let fpsStart = 0;
-let fpsFrames = 0;
+const frameMetrics = createFrameMetrics();
 const pressed = new Set();
 const movementCodes = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','KeyE','KeyL']);
 const edges = { passPressed: false, switchPressed: false, shootReleased: false, tacklePressed: false };
@@ -204,9 +204,8 @@ function setPerformanceVisible(value) {
   $('show-performance').checked = preferences.showPerformance;
   $('performance-meter').classList.toggle('hidden', !preferences.showPerformance);
   $('performance-meter').classList.remove('slow');
-  fpsStart = 0;
-  fpsFrames = 0;
-  setText($('fps-value'), '—');
+  frameMetrics.reset();
+  for (const id of ['fps-value', 'frame-p95-value', 'draw-calls-value', 'triangles-value']) setText($(id), '—');
   savePreferences();
 }
 
@@ -215,22 +214,18 @@ function updatePerformance(now, frameGap) {
   if (activeModal === 'squad' || document.hidden || graphicsContextLost || frameGap > 1000) {
     // RAF still drives keyboard/gamepad input while the 3D scene is suspended;
     // counting those callbacks as rendered FPS would be misleading.
-    fpsStart = 0;
-    fpsFrames = 0;
-    setText($('fps-value'), '—');
+    frameMetrics.reset();
+    for (const id of ['fps-value', 'frame-p95-value', 'draw-calls-value', 'triangles-value']) setText($(id), '—');
     $('performance-meter').classList.remove('slow');
     return;
   }
-  if (!fpsStart) { fpsStart = now; fpsFrames = 0; return; }
-  fpsFrames++;
-  const elapsed = now - fpsStart;
-  if (elapsed >= 1000) {
-    const fps = Math.round(fpsFrames * 1000 / elapsed);
-    setText($('fps-value'), fps);
-    $('performance-meter').classList.toggle('slow', fps < 30);
-    fpsStart = now;
-    fpsFrames = 0;
-  }
+  const sample = frameMetrics.sample(now, frameGap, view?.diagnostics());
+  if (!sample) return;
+  setText($('fps-value'), Math.round(sample.fps));
+  setText($('frame-p95-value'), sample.frameP95Ms ?? '—');
+  setText($('draw-calls-value'), sample.drawCalls ?? '—');
+  setText($('triangles-value'), sample.triangles === null ? '—' : sample.triangles.toLocaleString('id-ID'));
+  $('performance-meter').classList.toggle('slow', sample.fps < 30);
 }
 
 function updateInspectionControls() {

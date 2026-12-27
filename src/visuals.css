@@ -31,6 +31,8 @@
 .performance-meter { position: absolute; top: 83px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; padding: 5px 9px; border: 1px solid #bbd2ba28; border-radius: 4px; background: #0d232bc9; color: #c0d3c4; font-size: 11px; font-variant-numeric: tabular-nums; pointer-events: none; z-index: 6; }
 .performance-meter strong { color: #dcf777; min-width: 20px; text-align: right; font-weight: 600; font-size: 12px; }
 .performance-meter > span:last-child { margin-left: 3px; color: #97b2a1; }
+.performance-meter { max-width: calc(100vw - 24px); flex-wrap: wrap; justify-content: center; }
+.performance-meter strong { min-width: 16px; }
 .performance-meter.slow strong { color: #f2b989; }
 
 @media (max-width: 1100px) {
