@@ -924,7 +924,13 @@ try {
   await page.route('**/api/roster-status',route=>route.fulfill({
     status:200,contentType:'application/json',
     body:JSON.stringify({status:'configured',clubsConfigured:2,
-      selectionMode:'allowlisted-ids',liveVerified:false}),
+      selectionMode:'allowlisted-ids',liveVerified:false,
+      cache:{cachedClubs:2,freshClubs:2,staleClubs:0,retryingClubs:0,
+        lastFetchedAt:'2026-12-27T05:57:03.132Z'},
+      quota:{workerRequestsToday:3,workerRemainingToday:77,workerDailyLimit:80,
+        workerRemainingThisMinute:5,workerMinuteLimit:8,
+        providerNearLimit:false,source:'worker-local-reservations',
+        nextDailyResetAt:'2026-12-28T00:00:00.000Z'}}),
   }));
   await page.locator('#lab-heading').click();
   await page.keyboard.press('Enter');
@@ -965,6 +971,16 @@ try {
   check((await page.locator('#api-home-info').innerText()).includes('Fixture Arena')
     &&(await page.locator('#api-away-info').innerText()).includes('Second Arena'),
     '11v11 real-club picker renders both sourced stadium profiles');
+  await page.locator('#api-health-check').click();
+  await page.waitForFunction(()=>document.getElementById('api-health-summary')
+    ?.textContent?.includes('tidak membuktikan autentikasi'),null,{timeout:15000});
+  check((await page.locator('#api-health-values').innerText())
+    .includes('77 dari 80 request/hari'),
+    'Quota dashboard shows local Worker limit without claiming provider quota');
+  check((await page.locator('#api-health-note').innerText())
+    .includes('bukan sisa kuota akun API-Football'),
+    'Quota dashboard labels local Worker usage accurately');
+
   // Optional season stats are NEVER loaded merely by opening a 11v11 match.
   // The player explicitly opens a Free-plan page and may request page 2.
   let statsRequests=0;
