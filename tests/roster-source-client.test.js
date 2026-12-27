@@ -33,6 +33,7 @@ test('ready API catalog adds real clubs without losing fictional offline squads 
   assert.equal(result.importedClubs, 1);
   assert.deepEqual(calls.map(x => x.url), ['/api/squads']);
   assert.equal(calls[0].options.cache, 'no-store');
+  assert.equal(calls[0].options.redirect, 'error');
   assert.equal(calls[0].options.headers.Accept, 'application/json');
   assert.equal(result.catalog.clubs.length, 3);
   assert.deepEqual(result.catalog.clubs.slice(0,2).map(club => club.id),
