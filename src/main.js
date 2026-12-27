@@ -11,6 +11,7 @@ import { FIELD } from './simulation.js';
 import { createGameRenderer } from './renderer.js';
 import { GameSession } from './session.js';
 import { createFrameClock } from './frame-clock.js';
+import { shouldRenderScene } from './render-lifecycle.js';
 import { createPlayerProfileUI } from './player-profile-ui.js';
 import { createDemoCatalog, mergeCatalog, createDefaultLineup, createMatchSetup } from './roster.js';
 import { createSquadUI } from './fc-squad-ui.js';
@@ -1197,7 +1198,7 @@ try {
     // keyboard and Gamepad UI on devices with software or low-end WebGL.
     // The simulation is already paused while a modal is active; keep the
     // last rendered stadium frame and resume rendering on modal close.
-    if (!document.hidden && !graphicsContextLost && activeModal !== 'squad') {
+    if (shouldRenderScene({ hidden: document.hidden, contextLost: graphicsContextLost, modal: activeModal })) {
       if (session.playback) {
         const renderState = activeModal ? session.playback.sample() : session.playback.advance(dt);
         view.update(renderState, dt, { replay: { angle: replayAngle, goalZ: session.lastClip?.metadata.goalZ, subjectId: session.lastClip?.metadata.contactPlayerId || session.lastClip?.metadata.scorerId } });
