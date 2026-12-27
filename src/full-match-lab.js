@@ -483,7 +483,7 @@ const refreshSubs=()=>{
   // Keep the simulation's referee/eligibility validation authoritative.
   const goalkeeper=off?.role==='keeper';
   listSelect($('sub-in'),sim.state.players.filter(p=>p.team===side&&p.bench
-    &&(p.position==='GK')===goalkeeper));
+    &&((p.position==='GK'||p.positionGroup==='goalkeeper')===goalkeeper)));
   $('substitute').disabled=!['stoppage','halftime','ready'].includes(sim.state.phase)
     ||!$('sub-out').value||!$('sub-in').value;
 };
