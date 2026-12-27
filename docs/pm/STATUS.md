@@ -1,5 +1,26 @@
 # PM Status — 2026-12-27
 
+
+## DATA-08 — Worker quota dashboard for 11v11 (27 Desember 2026)
+
+- Panel pemantauan kuota di layar pertandingan 11v11 bersifat
+  **manual/on-click**, hanya menggunakan `GET /api/roster-status`.
+  Tidak ada request API-Football tambahan, secret, atau perubahan
+  cache skuad/karier akibat mengklik monitor.
+- Penghitung Worker D1 (80/day, 8/minute) diberi label jelas
+  sebagai penghitung **lokal**, bukan sisa kuota provider secara global.
+  Waktu reset ditampilkan dalam WITA.
+- Parser ketat menangani response lama, respons rusak,
+  kuota tidak konsisten, DB belum siap dan provider near-limit.
+  Tes unit dan browser memastikan request status baru hanya
+  muncul setelah klik, dan tidak mengubah aturan 11v11/5v5.
+- Pengujian CI, build, Browser Smoke SHA final wajib sukses
+  sebelum merge.
+
+---
+
+
+
 ## DATA-07 — statistik musim terbatas, sesuai permintaan (27 Desember 2026)
 
 - Menambahkan route server-only `GET /api/player-stats?team=ID&page=1..3`
