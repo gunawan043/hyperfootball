@@ -54,14 +54,14 @@ export function buildRealMatchSetup({
   // player identities, including players currently on the bench.
   const homePlayers=new Set();
   for(const player of home.players) {
-    if(typeof player?.id!=='string'||!/^api-football:player:[1-9]\\d*$/.test(player.id)
+    if(typeof player?.id!=='string'||!/^api-football:player:[1-9]\d*$/.test(player.id)
       ||homePlayers.has(player.id))
       throw new RangeError('Identitas pemain klub kandang tidak valid.');
     homePlayers.add(player.id);
   }
   const awayPlayers=new Set();
   for(const player of away.players) {
-    if(typeof player?.id!=='string'||!/^api-football:player:[1-9]\\d*$/.test(player.id)
+    if(typeof player?.id!=='string'||!/^api-football:player:[1-9]\d*$/.test(player.id)
       ||awayPlayers.has(player.id)||homePlayers.has(player.id))
       throw new RangeError('Identitas pemain kedua klub bertabrakan.');
     awayPlayers.add(player.id);
