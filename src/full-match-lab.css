@@ -26,6 +26,7 @@ button.secondary{background:#263e43;color:#e8f1ee;border-color:#718b9177;width:1
 .canvas-wrap{min-width:0;position:relative;display:grid;place-items:center;background:#0d1c24;overflow:hidden;border:1px solid #aac6cd48;min-height:0}
 canvas{display:block;width:min(100%,830px);height:auto;max-height:min(70vh,690px);aspect-ratio:880/660;object-fit:contain}
 .event{padding:9px 15px;background:#122330;min-height:37px;font-size:12px;color:#dbe2da;border-left:3px solid #b4ee9d}
+.referee-review:not([hidden]){display:block;background:#23302f;padding:8px 12px;border-left:3px solid #efc588;font-size:10px;line-height:1.4;color:#f6e8c7}
 .controls{display:flex;flex-wrap:wrap;gap:9px}
 .keyguide{display:grid;grid-template-columns:1fr 1fr;gap:14px;color:#afc5c9;font-size:11px;line-height:1.5;padding:8px 2px}
 .keyguide strong{color:#daf4bd}
