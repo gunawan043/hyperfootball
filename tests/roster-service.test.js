@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { configuredTeamIds, rosterResponse, rosterStatusResponse, playerStatsResponse, ROSTER_TTL_MS } from '../worker/roster-service.js';
 import { createWorker } from '../worker/app.js';
+import {parsePlayerSeasonPage} from '../src/api-player-season.js';
 
 const T0 = Date.UTC(2026, 0, 1);
 const TEST_KEY = 'fixture-only-provider-key';
@@ -778,6 +779,8 @@ test('optional player statistics are disabled by default and do not spend quota'
 });
 
 test('season statistics are only fetched for configured clubs, bounded Free pages and season',async t=>{
+  assert.doesNotThrow(()=>parsePlayerSeasonPage(statsFixture(40,2024,1,4),
+    {teamId:40,season:2024,page:1}),'the exact mock provider payload must pass source validation');
   const {DB,sqlite}=database(t);
   const env={DB,API_FOOTBALL_KEY:TEST_KEY,FOOTBALL_TEAM_IDS:'40,42',
     FOOTBALL_ENRICH_PLAYER_STATS:'1',FOOTBALL_STATS_SEASON:'2024'};
