@@ -24,6 +24,14 @@ button.secondary{background:#263e43;color:#e8f1ee;border-color:#718b9177;width:1
 .scoreboard #score{font-size:25px;font-weight:900;white-space:nowrap;color:#f8ffe9}
 .scoreboard .clock{font-size:13px;color:#c4e6b5;min-width:50px}
 .canvas-wrap{min-width:0;position:relative;display:grid;place-items:center;background:#0d1c24;overflow:hidden;border:1px solid #aac6cd48;min-height:0}
+.real-match-gate:not([hidden]){position:absolute;inset:0;background:#071720e8;display:flex;
+  flex-direction:column;justify-content:center;align-items:center;text-align:center;
+  gap:15px;padding:22px;z-index:3;color:#e8f9e9}
+.real-match-gate strong{font-size:clamp(15px,2.5vw,27px);letter-spacing:.07em}
+.real-match-gate span{max-width:410px;line-height:1.5;font-size:12px;color:#c5d9d5}
+.real-match-gate a{display:inline-flex;padding:10px 15px;border:1px solid #aac9b7a0;
+  color:#d8ffcd;font-weight:800;text-decoration:none;font-size:11px}
+
 canvas{display:block;width:min(100%,830px);height:auto;max-height:min(70vh,690px);aspect-ratio:880/660;object-fit:contain}
 .event{padding:9px 15px;background:#122330;min-height:37px;font-size:12px;color:#dbe2da;border-left:3px solid #b4ee9d}
 .referee-review:not([hidden]){display:block;background:#23302f;padding:8px 12px;border-left:3px solid #efc588;font-size:10px;line-height:1.4;color:#f6e8c7}
