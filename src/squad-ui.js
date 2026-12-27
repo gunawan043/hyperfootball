@@ -9,10 +9,10 @@ import { PREVIEW_PHASES, describeTacticalPreview } from './tactical-preview.js';
 import { clubFacets, discoverClubs, describeClubCategory } from './club-discovery.js';
 import { resolveFormation, FORMATION_IDS, isFormation } from './formation-presets.js';
 import { eligibleForPosition, editLineupPosition } from './formation-lineup.js';
+import { fetchRosterSource } from './roster-source-client.js';
 import { normalizeInstructions, INSTRUCTION_SLOTS, ATTACK_INSTRUCTIONS, DEFENSE_INSTRUCTIONS } from './player-instructions.js';
 
 const MAX_IMPORT_BYTES = 1024 * 1024;
-const MAX_SOURCE_BYTES = 2 * 1024 * 1024;
 const SIDE_NAMES = { home: 'Tim kamu', away: 'Lawan' };
 const SLOT_NAMES = { GK: 'Penjaga gawang', CB: 'Bek tengah', LM: 'Gelandang kiri', RM: 'Gelandang kanan', ST: 'Penyerang' };
 const GROUP_NAMES = { goalkeeper: 'Kiper', defender: 'Bek', midfielder: 'Gelandang', attacker: 'Penyerang', unknown: 'Posisi belum tersedia' };
@@ -1076,31 +1076,26 @@ export function createSquadUI({ container, onApply, onClose }) {
     remote = { state: 'loading', message: 'Skuad yang sedang kamu susun tetap tersedia.' };
     updateRemote();
     try {
-      const response = await fetch('/api/squads', { signal: requestController.signal, headers: { Accept: 'application/json' }, cache: 'no-store' });
-      if (!response.ok) throw new Error('source-unavailable');
-      const advertisedSize = Number(response.headers.get('Content-Length'));
-      if (Number.isFinite(advertisedSize) && advertisedSize > MAX_SOURCE_BYTES) throw new Error('source-too-large');
-      const raw = await response.text();
-      if (new TextEncoder().encode(raw).byteLength > MAX_SOURCE_BYTES) throw new Error('source-too-large');
-      const data = JSON.parse(raw);
+      // Shared same-origin bounded reader, validation and atomic merge.
+      const result = await fetchRosterSource(catalog, {
+        signal: requestController.signal,
+      });
       if (!opened || generation !== currentGeneration || currentRequest !== requestNumber) return;
-      const state = ['ready', 'partial', 'unconfigured', 'unavailable'].includes(data.status) ? data.status : 'unavailable';
+      const state = result.status;
       if (state === 'ready' || state === 'partial') {
-        if (!data.catalog) throw new Error('source-invalid');
-        // Server snapshots contain expanded profiles, so their transport bound
-        // differs from a file upload. mergeCatalog still validates the complete
-        // schema, identities, profile data, and club/player limits atomically.
-        catalog = mergeCatalog(catalog, data.catalog);
+        catalog = result.catalog;
         const repaired = repairSelection(selection);
         renderTeams();
         if (repaired) notify('info', 'Susunan disesuaikan karena ada pemain yang tidak lagi tersedia di skuad. Periksa pemain inti sebelum menerapkan.');
       }
+      const oldest = dateLabel(result.oldestRetrievedAt);
+      const freshness = result.staleClubs
+        ? ' ' + result.staleClubs + ' klub memakai cache lama.'
+        : oldest ? ' Data terlama diambil ' + oldest + '.' : '';
       remote = {
         state,
-        message: safeMessage(data.message, state === 'unconfigured'
-          ? 'Gunakan skuad prototipe atau impor data. Klub asli tersedia setelah sumber data dihubungkan.'
-          : state === 'ready' ? 'Daftar klub sudah tersedia. Perubahan digunakan setelah kamu menerapkan susunan.'
-            : 'Skuad lokal tetap dapat digunakan. Kamu bisa memeriksa sumber lagi nanti.'),
+        message: safeMessage(result.message,
+          'Skuad lokal dan susunan yang diedit tetap tersedia.') + freshness,
       };
     } catch (error) {
       if (!opened || generation !== currentGeneration || currentRequest !== requestNumber) return;
@@ -1108,7 +1103,7 @@ export function createSquadUI({ container, onApply, onClose }) {
       remote = {
         state: 'unavailable',
         message: timedOut ? 'Sumber belum merespons. Susunan dan skuad lokal tetap tersedia.'
-          : error?.message === 'source-too-large' ? 'Data sumber melebihi batas 2 MB. Susunanmu tetap tersedia; sumber belum diterapkan.'
+          : error?.message === 'Respons sumber skuad melebihi 2 MB.' ? 'Data sumber melebihi batas 2 MB. Susunanmu tetap tersedia; sumber belum diterapkan.'
             : 'Data sumber belum dapat dimuat. Susunan dan skuad lokal tetap tersedia.',
       };
     } finally {
