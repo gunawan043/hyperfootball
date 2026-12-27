@@ -36,3 +36,49 @@ export function refereeReviewEligibility({
       :base(false,false,'corner-option-not-applicable');
   return base(false,false,'not-var-reviewable');
 }
+
+/**
+ * Immutable incident-time pitch evidence for deterministic playback.
+ * This is a positional/ball-state observation, NOT a video image, and never
+ * proves contact intent, a missed event, or a clear and obvious error.
+ * Active athletes are sorted by stable ID to make evidence order independent
+ * of roster insertion and thus suitable for lockstep/replay comparisons.
+ */
+export function captureRefereeEvidence({
+  state,incident,offenderId=null,spot=null,
+}={}) {
+  if(!state||!Array.isArray(state.players)||!state.ball
+    ||typeof incident!=='string'||!incident
+    ||!Number.isFinite(state.elapsed)||![1,2].includes(state.period))
+    throw new TypeError('Valid incident-time match state is required');
+  const mark=spot??state.ball;
+  if(!Number.isFinite(mark?.x)||!Number.isFinite(mark?.z))
+    throw new TypeError('Referee incident position must be finite');
+  const players=state.players
+    .filter(p=>p.active&&!p.discipline?.red)
+    .map(p=>{
+      if(!['home','away'].includes(p.team)||typeof p.id!=='string'
+        ||![p.x,p.z,p.vx,p.vz].every(Number.isFinite))
+        throw new TypeError('Invalid athlete in review snapshot');
+      return Object.freeze({
+        id:p.id,team:p.team,role:p.role,
+        x:p.x,z:p.z,vx:p.vx,vz:p.vz,
+      });
+    })
+    .sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+  const ball=state.ball;
+  if(![ball.x,ball.z,ball.vx,ball.vz].every(Number.isFinite))
+    throw new TypeError('Invalid ball state for review');
+  return Object.freeze({
+    schemaVersion:1,
+    source:'simulated-position-evidence-not-video',
+    incident,
+    offenderId,
+    elapsed:state.elapsed,period:state.period,minute:state.minute,
+    spot:Object.freeze({x:mark.x,z:mark.z}),
+    ball:Object.freeze({x:ball.x,z:ball.z,vx:ball.vx,vz:ball.vz,
+      owner:ball.owner??null,lastTouched:ball.lastTouched??null}),
+    score:Object.freeze({home:state.score.home,away:state.score.away}),
+    players:Object.freeze(players),
+  });
+}
