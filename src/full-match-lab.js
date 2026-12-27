@@ -477,7 +477,7 @@ const listSelect=(select,players)=>{
 };
 const refreshSubs=()=>{
   const side=$('sub-team').value;
-  listSelect($('sub-out'),sim._team(side).filter(p=>p.role!=='keeper'));
+  listSelect($('sub-out'),sim._team(side));
   listSelect($('sub-in'),sim.state.players.filter(p=>p.team===side&&p.bench));
   $('substitute').disabled=!['stoppage','halftime','ready'].includes(sim.state.phase)
     ||!$('sub-out').value||!$('sub-in').value;
