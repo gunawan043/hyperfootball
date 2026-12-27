@@ -61,6 +61,12 @@
     <p class="hint">Dua klub nyata dibutuhkan untuk pertandingan 11v11 utama. API-Football menyediakan identitas dan skuad; penempatan posisi bersifat sementara, OVR dan model atlet belum diverifikasi. Mode demo dan karier tersedia di layar terpisah.</p>
     <button id="api-load" type="button" class="secondary">MUAT KLUB API</button>
     <p id="api-status" class="hint" role="status">Belum memeriksa sumber API.</p>
+    <section class="quota-panel" aria-label="Pemantauan kuota API-Football">
+      <h2>KUOTA API · WORKER</h2>
+      <p id="quota-status" class="hint" role="status">Belum memeriksa anggaran API Worker.</p>
+      <p class="hint quota-notice">Angka dari cache D1 Hyperfootball saja, bukan sisa total paket API-Football. Pemeriksaan status tidak menggunakan kuota API.</p>
+      <button id="quota-refresh" class="secondary" type="button">PERIKSA KUOTA TANPA REQUEST API</button>
+    </section>
     <label class="mode-row" id="api-friendly-row"><input type="checkbox" id="api-friendly" disabled> LAGA PERSAHABATAN API</label>
     <label>HOME · KLUB
       <select id="api-home" disabled></select>
