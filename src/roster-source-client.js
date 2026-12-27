@@ -51,7 +51,7 @@ export function applyRosterSource(currentCatalog, payload, { responseOK = true }
 export async function readBoundedSourceBody(response) {
   const announced = response.headers?.get?.('content-length');
   const tooLarge = () => new RangeError('Respons sumber skuad melebihi 2 MB.');
-  if (announced != null && /^\\d+$/.test(announced)
+  if (announced != null && /^\d+$/.test(announced)
     && Number(announced) > MAX_SOURCE_BYTES) throw tooLarge();
   if (!response.body?.getReader) {
     const text = await response.text();
