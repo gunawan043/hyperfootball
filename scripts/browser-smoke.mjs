@@ -899,6 +899,10 @@ try {
     'Unconfigured API must lock the REAL 11v11 mode and hide demo-career controls');
   check(await page.evaluate(()=>window.__E11_DIAG__.realReady())===false,
     'Demo preview must never become a false real match');
+  await page.locator('#lab-heading').click();
+  await page.keyboard.press('Enter');
+  check(await page.evaluate(()=>window.__E11_DIAG__.snapshot().phase)==='ready',
+    'Keyboard Enter must not bypass the real-data validation lock');
 
   await page.route('**/api/squads',route=>route.fulfill({
     status:200,contentType:'application/json',
@@ -912,6 +916,10 @@ try {
   check(await page.locator('#start').isDisabled()
     &&await page.locator('#real-match-gate').isVisible(),
     'A single real club must not be pitted against an invented opponent in main 11v11');
+  await page.locator('#lab-heading').click();
+  await page.keyboard.press('Enter');
+  check(await page.evaluate(()=>window.__E11_DIAG__.snapshot().phase)==='ready',
+    'One-club API response must also fail closed for keyboard kickoff');
   await page.unroute('**/api/squads');
 
   await page.route('**/api/squads',route=>route.fulfill({
