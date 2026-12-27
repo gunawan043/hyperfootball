@@ -49,5 +49,22 @@ export function buildRealMatchSetup({
   const away=clubs.find(club=>club.id===awayId);
   if(!home||!away)throw new RangeError(
     'Pilih dua klub nyata yang tersedia dari respons API saat ini.');
+  // A transfer or divergent weekly cache may momentarily publish the same
+  // provider player under two clubs. Never start a real match with duplicated
+  // player identities, including players currently on the bench.
+  const homePlayers=new Set();
+  for(const player of home.players) {
+    if(typeof player?.id!=='string'||!/^api-football:player:[1-9]\\d*$/.test(player.id)
+      ||homePlayers.has(player.id))
+      throw new RangeError('Identitas pemain klub kandang tidak valid.');
+    homePlayers.add(player.id);
+  }
+  const awayPlayers=new Set();
+  for(const player of away.players) {
+    if(typeof player?.id!=='string'||!/^api-football:player:[1-9]\\d*$/.test(player.id)
+      ||awayPlayers.has(player.id)||homePlayers.has(player.id))
+      throw new RangeError('Identitas pemain kedua klub bertabrakan.');
+    awayPlayers.add(player.id);
+  }
   return fullMatchSetup({home,away,homeFormation,awayFormation});
 }
