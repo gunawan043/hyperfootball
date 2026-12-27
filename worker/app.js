@@ -1,4 +1,4 @@
-import { rosterResponse } from './roster-service.js';
+import { rosterResponse, rosterStatusResponse } from './roster-service.js';
 
 /** Assets are generated from the same Vite build as this Worker. */
 export function createWorker(assets, { revision = 'unknown' } = {}) {
@@ -13,6 +13,10 @@ export function createWorker(assets, { revision = 'unknown' } = {}) {
         return new Response(request.method === 'HEAD' ? null : JSON.stringify({ revision: buildRevision }), {
           headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
         });
+      }
+      if (url.pathname === '/api/roster-status') {
+        if (request.method === 'HEAD') return new Response(null, { status: 405, headers: { Allow: 'GET' } });
+        return rosterStatusResponse(env);
       }
       if (url.pathname === '/api/squads') {
         if (request.method === 'HEAD') return new Response(null, { status: 405, headers: { Allow: 'GET' } });
