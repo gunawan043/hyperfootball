@@ -942,7 +942,7 @@ try {
   await page.waitForFunction(()=>document.getElementById('quota-status')
     ?.textContent?.includes('78 / 80'),null,{timeout:15000});
   check(statusProbes===probesBeforeQuotaClick+1
-    &&(await page.locator('#quota-status').innerText()).includes('bukan'),
+    &&(await page.locator('.quota-notice').innerText()).includes('bukan'),
     'Explicit read-only quota check reports only D1 Worker budget with no provider account claims');
   await page.locator('#lab-heading').click();
   await page.keyboard.press('Enter');
