@@ -53,7 +53,7 @@ export function evaluateApiHealth(payload){
   if(!reset||(cache.lastFetchedAt!==null&&!last))
     return {state:'unavailable',summary:'Waktu cache atau reset API tidak valid.',fields:[]};
   const canFetch=remaining>0&&minuteRemaining>0&&!quota.providerNearLimit;
-  const state=clubs<2?'needs-setup':stale||retrying||!canFetch?'caution':'ready';
+  const state=clubs<2?'needs-setup':fresh<2||stale||retrying||!canFetch?'caution':'ready';
   const summary=clubs<2?'Pertandingan 11v11 nyata memerlukan dua klub API berbeda.'
     :quota.providerNearLimit?'Cadangan kuota provider tersentuh; gunakan skuad tersimpan.'
       :remaining===0?'Anggaran API Worker hari ini habis; gunakan cache sampai reset.'
