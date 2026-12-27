@@ -1,4 +1,5 @@
 import { parseRosterImport } from '../src/roster.js';
+import { parseTeamProfileResponse } from '../src/api-club-profile.js';
 import {
   getProviderQuotaStatus,reserveProviderRequest,observeProviderRemaining,
 } from './api-quota.js';
@@ -193,21 +194,15 @@ export async function rosterStatusResponse(env, { now = Date.now() } = {}) {
 }
 
 /**
- * Optional and quota-controlled: /players/squads lacks team country. A single
- * verified /teams?id= request per allowlisted team supplies an actual country
- * facet without guessing its league or affecting stable player identity.
+ * One optional /teams?id request every 30 days already retrieves team
+ * foundation and venue data alongside country. Preserve these fields at no
+ * extra API cost and never invent a league, licence or team asset.
  */
-async function teamCountry(db, teamId, now, key, fetcher) {
+async function teamProfile(db, teamId, now, key, fetcher) {
   return cached(db, `team-meta:${teamId}`, now, METADATA_TTL_MS, async () => {
     const data = await providerJson(`/teams?id=${teamId}`, key, fetcher);
-    if (data.get !== 'teams' || !Array.isArray(data.response)
-      || data.response.length !== 1 || data.response[0]?.team?.id !== teamId)
-      throw new FeedError('invalid-data');
-    const country = data.response[0].team.country;
-    if (typeof country !== 'string' || country.trim().length < 2
-      || country.trim().length > 70 || /[\u0000-\u001f\u007f<>]/u.test(country))
-      throw new FeedError('invalid-data');
-    return { country:country.trim() };
+    try { return parseTeamProfileResponse(data,teamId); }
+    catch { throw new FeedError('invalid-data'); }
   });
 }
 
@@ -274,7 +269,7 @@ export async function rosterResponse(env, { fetcher = fetch, now = Date.now() } 
     const enrich = env.FOOTBALL_ENRICH_TEAM_METADATA === '1';
     const metadata = enrich
       ? await Promise.all(available.map(entry =>
-        teamCountry(env.DB, entry.teamId, now, apiKey, budgetedFetcher)))
+        teamProfile(env.DB, entry.teamId, now, apiKey, budgetedFetcher)))
       : [];
     const metadataIncomplete = enrich && metadata.some(item => !item?.value || item.stale);
     const partial = lookupStale || available.length !== teamIds.length
@@ -283,7 +278,7 @@ export async function rosterResponse(env, { fetcher = fetch, now = Date.now() } 
     return json({
       status: partial ? 'partial' : 'ready',
       message: lookupStale ? 'Identitas Al Nassr memakai hasil pencarian lama. Periksa tanggal skuad sebelum bermain.'
-        : metadataIncomplete ? 'Skuad tersedia, tetapi sebagian negara klub belum terverifikasi. Pemain tetap dapat digunakan.'
+        : metadataIncomplete ? 'Skuad tersedia, tetapi sebagian profil klub belum terverifikasi. Pemain tetap dapat digunakan.'
           : partial ? 'Sebagian data memakai salinan terakhir. Periksa tanggal sumber pada setiap klub.'
             : 'Skuad dari API-Football tersedia. Pembaruan berlaku untuk pertandingan berikutnya.',
       refreshIntervalDays: 7,
@@ -294,6 +289,16 @@ export async function rosterResponse(env, { fetcher = fetch, now = Date.now() } 
           ...entry.value,
           ...(metadata[index]?.value?.country
             ? { country:metadata[index].value.country } : {}),
+          ...(metadata[index]?.value && (
+            metadata[index].value.founded != null || metadata[index].value.venue)
+            ? { teamDetails: {
+              ...(metadata[index].value.founded != null
+                ? {founded:metadata[index].value.founded} : {}),
+              ...(metadata[index].value.venue
+                ? {venue:metadata[index].value.venue} : {}),
+              retrievedAt:new Date(metadata[index].fetchedAt).toISOString(),
+              stale:Boolean(metadata[index].stale),
+            } } : {}),
           source: { ...entry.value.source,
             retrievedAt: new Date(entry.fetchedAt).toISOString(),
             stale:Boolean(entry.stale),
