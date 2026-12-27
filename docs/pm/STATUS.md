@@ -1,5 +1,18 @@
 # PM Status — 2026-12-27
 
+## DATA-03 — rilis integrasi kode API (27 Desember 2026)
+
+[PR #48](https://github.com/gunawan043/hyperfootball/pull/48) **merged** ke `main` sebagai [`463b583`](https://github.com/gunawan043/hyperfootball/commit/463b583af824cbdd6f89f28d5ea68f8d9db9ae2c).
+
+- CI pada head PR `fdfd29c`: [run 52038869791](https://github.com/gunawan043/hyperfootball/actions/runs/52038869791), **436/436 tes lulus dan build berhasil**.
+- Chromium/WebGL browser smoke pada head PR sama: [run 52038869720](https://github.com/gunawan043/hyperfootball/actions/runs/52038869720), **berhasil**, termasuk simulasi dengan klub API tiruan di 11v11 dan pemulihan fixture karier.
+- Implementasi: server-only secret readiness probe; validasi binding D1; metadata negara asli dengan cache bulanan opsional; age pemain dari provider; pilihan klub API 5v5; laga persahabatan 11v11 nyata-vs-nyata atau nyata-vs-demo **tanpa menulis hasil ke karier**.
+- **Batas gate live**: tidak ada bukti secret `API_FOOTBALL_KEY` di hosting aktif atau respons penyedia produksi pada sesi ini. Karena itu status layanan **kode terintegrasi, API live belum terverifikasi**. Grafis wajah, rating resmi, lisensi, karier data nyata dan online multiplayer belum dikerjakan.
+
+---
+
+
+
 # DATA-03 — integrasi API diaktifkan kembali (27 Desember 2026)
 
 Pemilik proyek telah meminta melanjutkan Fase B setelah milestone Fair Play. Pengerjaan terkonsolidasi pada [PR #48](https://github.com/gunawan043/hyperfootball/pull/48).
