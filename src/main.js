@@ -35,6 +35,7 @@ const DEFAULT_TEAM_NAMES = { home: 'NUSA FC', away: 'SAMUDRA' };
 const MATCH_DURATION = 180;
 const defaults = { quality: window.matchMedia('(pointer: coarse)').matches ? 'medium' : 'high', lighting: 'daylight', showPerformance: false, difficulty: 'balanced', camera: 'broadcast', guides: true, autoReplay: true };
 let preferences = { ...defaults };
+let graphicsContextLost = false;
 try {
   const saved = JSON.parse(localStorage.getItem('hyperfootball.preferences.v1') || '{}');
   if (['high', 'medium', 'low'].includes(saved.quality)) preferences.quality = saved.quality;
@@ -1167,6 +1168,7 @@ window.addEventListener('blur', () => { clearInput(); if (session.playback) sess
 document.addEventListener('visibilitychange', () => { if (document.hidden) { clearInput(); if (session.playback) session.playback.pause(); else if (started && !activeModal && ['playing', 'result'].includes(simulation.state.phase)) openModal('pause'); } });
 $('game').addEventListener('webglcontextlost', event => {
   event.preventDefault();
+  graphicsContextLost = true;
   clearInput();
   if (started && !activeModal) openModal('pause');
   controls.loading.classList.remove('done');
@@ -1189,13 +1191,13 @@ try {
       edges.passPressed = edges.switchPressed = edges.shootReleased = edges.tacklePressed = false;
       awayEdges.passPressed = awayEdges.switchPressed = awayEdges.shootReleased = awayEdges.tacklePressed = false;
     });
-    if (session.playback && !replayUIActive) enterReplayUI();
+    if (!document.hidden && session.playback && !replayUIActive) enterReplayUI();
     // Team Management is an opaque, full-screen editor. A live Three.js
     // render behind it has no user-visible benefit and can starve mouse,
     // keyboard and Gamepad UI on devices with software or low-end WebGL.
     // The simulation is already paused while a modal is active; keep the
     // last rendered stadium frame and resume rendering on modal close.
-    if (activeModal !== 'squad') {
+    if (!document.hidden && !graphicsContextLost && activeModal !== 'squad') {
       if (session.playback) {
         const renderState = activeModal ? session.playback.sample() : session.playback.advance(dt);
         view.update(renderState, dt, { replay: { angle: replayAngle, goalZ: session.lastClip?.metadata.goalZ, subjectId: session.lastClip?.metadata.contactPlayerId || session.lastClip?.metadata.scorerId } });
