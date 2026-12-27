@@ -125,8 +125,10 @@ try {
     'FC-inspired menu must keep reserves separate from all five pitch starters');
   const compactPitch = await page.locator('.fc-pitch').first().boundingBox();
   const compactBench = await page.locator('.fc-bench').first().boundingBox();
-  check(Boolean(compactPitch && compactBench) && compactBench.y >= compactPitch.y + compactPitch.height - 3,
-    'Bench should be below the pitch in FC-style layout');
+  check(Boolean(compactPitch && compactBench)
+    &&compactBench.x>=compactPitch.x+compactPitch.width-3
+    &&Math.abs(compactBench.y-compactPitch.y)<22,
+    'Compact solo bench must sit RIGHT of the pitch, never below the starters');
   await screenshot('01-new-console-solo-1366x768.png', { fallbackSelector: '#squad-modal' });
   await page.locator('.fc-tab[data-tab="tactics"]').click();
   check(await page.locator('.fc-option-tile').count() >= 6,
@@ -213,7 +215,29 @@ try {
     && await page.locator('.fc-player').count() === 10
     && await page.locator('.fc-bench').count() === 2,
     'Local 2P must display both compact FC-style squads with separate reserves');
+  for(const side of ['home','away']){
+    const team=page.locator('.fc-team[data-side="'+side+'"]');
+    const pitch=await team.locator('.fc-pitch').boundingBox();
+    const bench=await team.locator('.fc-bench').boundingBox();
+    check(Boolean(pitch&&bench)&&bench.x>=pitch.x+pitch.width-3
+      &&Math.abs(bench.y-pitch.y)<22,
+      'Local 2P must place each team bench to the right of its own pitch: '+side);
+    check(await team.locator('.fc-player').count()===5
+      &&await team.locator('.fc-reserve').count()>0
+      &&await team.locator('.fc-bench .fc-player').count()===0,
+      'Starters must live on pitch, while only substitutes live in each bench: '+side);
+  }
   await screenshot('01-new-console-local-1366x768.png', { fallbackSelector: '#squad-modal' });
+  await page.setViewportSize({width:560,height:900});
+  for(const side of ['home','away']){
+    const team=page.locator('.fc-team[data-side="'+side+'"]');
+    const pitch=await team.locator('.fc-pitch').boundingBox();
+    const bench=await team.locator('.fc-bench').boundingBox();
+    check(Boolean(pitch&&bench)&&bench.x>=pitch.x+pitch.width-3,
+      'Responsive 560px local team still places the bench on the pitch RIGHT: '+side);
+  }
+  await screenshot('01-new-console-local-560x900.png',{fallbackSelector:'#squad-modal'});
+  await page.setViewportSize({width:1366,height:768});
   await page.locator('.fc-footer-actions .fc-secondary').first().click();
   check(await page.locator('#squad-content').getAttribute('data-editor-mode') === 'local',
     'Playable multiplayer must directly select the two-team editor layout');
