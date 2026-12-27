@@ -92,7 +92,7 @@ export async function readBoundedSourceBody(response) {
 export async function fetchRosterSource(currentCatalog, { fetcher = fetch, signal } = {}) {
   const response = await fetcher('/api/squads', {
     method: 'GET', headers: { Accept: 'application/json' },
-    cache: 'no-store', signal,
+    cache: 'no-store', signal, redirect: 'error',
   });
   const body = await readBoundedSourceBody(response);
   let payload;
