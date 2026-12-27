@@ -819,9 +819,18 @@ try {
   await page.locator('#reset').click();
   check(await page.locator('#substitute').isEnabled(),
     'Eleven-a-side stoppage should allow a legal substitution');
+  const startingKeeper=await page.locator('#sub-out option').filter({hasText:'GK'}).first().getAttribute('value');
+  const reserveKeeper=await page.locator('#sub-in option').filter({hasText:'GK'}).first().getAttribute('value');
+  check(Boolean(startingKeeper&&reserveKeeper&&startingKeeper!==reserveKeeper),
+    '11v11 management must expose both starting and backup goalkeepers');
+  await page.locator('#sub-out').selectOption(startingKeeper);
+  await page.locator('#sub-in').selectOption(reserveKeeper);
   await page.locator('#substitute').click();
   check(await page.evaluate(() => window.__E11_DIAG__.roster().active) === 22,
-    'A legal E2 substitution must preserve exactly 11 starters per team');
+    'A goalkeeper substitution must preserve exactly 11 starters per team');
+  check(await page.evaluate(id=>window.__E11_DIAG__.snapshot().players
+    .some(player=>player.id===id&&player.active&&player.role==='keeper'),reserveKeeper),
+    'Starting goalkeeper can be legally replaced by a reserve goalkeeper');
 
   // E3 reload acceptance: the career save is authoritative even if a
   // separate older league-only backup disagrees. Also verify legacy import.
