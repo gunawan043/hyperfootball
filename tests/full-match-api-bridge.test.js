@@ -33,6 +33,14 @@ test('API friendly bridge selects only validated source-grounded 11v11 rosters',
     ['api-football:team:40','api-football:team:42']);
   assert.ok(clubs.every(club=>club.players.every(p=>p.profile.overall===null)));
   assert.ok(clubs.every(club=>club.players.every(p=>p.primaryPosition===null)));
+  const spoofed=structuredClone(clubs[0]);
+  spoofed.id='custom:team:40';
+  assert.equal(apiFriendlyClubs({clubs:[spoofed]}).length,0,
+    'a real flag and provider label cannot spoof a canonical API club ID');
+  for(const id of ['api-football:team:0','api-football:team:9999999999',
+    'api-football:team:40extra']) {
+    assert.equal(apiFriendlyClubs({clubs:[{...clubs[0],id}]}).length,0);
+  }
   assert.equal(apiFriendlyClubs(createDemoCatalog()).length,0);
   assert.equal(apiFriendlyClubs({clubs:[{...clubs[0],players:clubs[0].players.slice(0,10)}]}).length,0);
   assert.equal(apiFriendlyClubs({clubs:[{...clubs[0],
