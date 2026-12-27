@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HYPERFOOTBALL · 11V11 · Latihan dan Lab</title>
+<title>HYPERFOOTBALL · Pertandingan 11V11 Klub Nyata</title>
 <link rel="stylesheet" href="/src/full-match-lab.css">
 </head>
 <body>
@@ -18,7 +18,13 @@
     <div class="scoreboard"><strong id="home-name">DEMO HOME</strong><span id="score">0 — 0</span>
       <strong id="away-name">DEMO AWAY</strong><span class="clock" id="clock">00'</span></div>
     <div class="canvas-wrap"><canvas id="field" width="880" height="660" role="img"
-      aria-label="Lapangan top-down 105 kali 68 meter, dengan sebelas pemain tiap tim"></canvas></div>
+      aria-label="Lapangan top-down 105 kali 68 meter, dengan sebelas pemain tiap tim"></canvas>
+      <div id="real-match-gate" class="real-match-gate" role="status" hidden>
+        <strong>MENUNGGU DATA KLUB NYATA</strong>
+        <span>Pertandingan 11v11 hanya dapat dimulai setelah dua klub nyata tersedia dari API-Football.</span>
+        <a href="/full-match-lab.html">Gunakan pertandingan demo terpisah</a>
+      </div>
+    </div>
     <div class="event" id="event" role="status">Dua tim dengan masing-masing 11 pemain.</div>
     <div id="referee-review" class="referee-review" role="status" hidden></div>
     <div class="controls">
@@ -51,15 +57,15 @@
     </label>
     <label class="mode-row"><input type="checkbox" id="two-player"> 2 PEMAIN LOKAL, SATU KEYBOARD</label>
     <div class="divider"></div>
-    <h2>KLUB API · PERSAHABATAN 11V11</h2>
-    <p class="hint">Gunakan skuad klub sungguhan dari API-Football jika server sudah terhubung. Penempatan posisi bersifat sementara; OVR belum diverifikasi. Pertandingan persahabatan tidak dicatat ke liga/karier.</p>
+    <h2>KLUB & SKUAD API-FOOTBALL</h2>
+    <p class="hint">Dua klub nyata dibutuhkan untuk pertandingan 11v11 utama. API-Football menyediakan identitas dan skuad; penempatan posisi bersifat sementara, OVR dan model atlet belum diverifikasi. Mode demo dan karier tersedia di layar terpisah.</p>
     <button id="api-load" type="button" class="secondary">MUAT KLUB API</button>
     <p id="api-status" class="hint" role="status">Belum memeriksa sumber API.</p>
-    <label class="mode-row"><input type="checkbox" id="api-friendly" disabled> LAGA PERSAHABATAN API</label>
-    <label>HOME · PERSAHABATAN
+    <label class="mode-row" id="api-friendly-row"><input type="checkbox" id="api-friendly" disabled> LAGA PERSAHABATAN API</label>
+    <label>HOME · KLUB
       <select id="api-home" disabled></select>
     </label>
-    <label>AWAY · PERSAHABATAN
+    <label>AWAY · KLUB
       <select id="api-away" disabled></select>
     </label>
     <div class="divider"></div>
