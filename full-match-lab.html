@@ -3,16 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HYPERFOOTBALL · 11V11 LAB (FASE E)</title>
+<title>HYPERFOOTBALL · 11V11 · Latihan dan Lab</title>
 <link rel="stylesheet" href="/src/full-match-lab.css">
 </head>
 <body>
 <div class="shell">
 <header class="top">
   <div class="brand"><span>HF</span> HYPERFOOTBALL <strong>11V11 LAB</strong></div>
-  <a class="home" href="/">← KICK OFF 5V5</a>
+  <a class="home" href="/?practice=5v5">← LATIHAN 5V5 · 3D</a>
 </header>
-<div class="subhead">FASE E · PROTOTIPE 11 LAWAN 11 <span>MEKANIK MASIH EKSPERIMENTAL · TANPA DATA API</span></div>
+<div class="subhead">FASE E · PROTOTIPE 11 LAWAN 11 <span>KLUB API JIKA TERHUBUNG · LAPANGAN 2D · OVR BELUM TERVERIFIKASI</span></div>
 <main class="layout">
   <section class="field-area" aria-label="Pratinjau pertandingan sepak bola 11v11">
     <div class="scoreboard"><strong id="home-name">DEMO HOME</strong><span id="score">0 — 0</span>
@@ -34,7 +34,8 @@
         <strong>I</strong> tembak · <strong>O</strong> ganti · <strong>P</strong> tekel</span></div>
   </section>
   <aside class="panel">
-    <h1>PERTANDINGAN 11V11</h1>
+    <h1 id="lab-heading">PERTANDINGAN 11V11</h1>
+    <p id="lab-practice-hint" class="practice-hint" hidden>LATIHAN 11V11 · sparing bebas dengan aturan 11v11. Data real dipakai jika API tersedia; tanpa akses API, tim demo tetap dapat dimainkan. Hasil tidak masuk liga/karier.</p>
     <p>Eksperimen permainan sepak bola penuh tanpa mengganti mode 5v5 asli. Lapangan 105 × 68 m.</p>
     <label>FORMASI HOME
       <select id="home-formation">
@@ -75,9 +76,10 @@
     </label>
     <button id="substitute" class="secondary">GANTI PEMAIN</button>
     <div class="divider"></div>
+    <p id="fixture-status" class="hint" role="status">Menyiapkan pertandingan berikutnya…</p>
+    <section id="lab-competition">
     <h2>LIGA MINI · OFFLINE</h2>
     <p class="hint">Kompetisi dua klub orisinal. Jadwal menentukan tim Home dan Away pada tiap ronde; hasil pertandingan dicatat sekali.</p>
-    <p id="fixture-status" class="hint" role="status">Menyiapkan pertandingan berikutnya…</p>
     <div id="table" role="table" aria-label="Klasemen liga fiktif"></div>
     <button id="record-result" class="secondary" disabled>CATAT HASIL KE LIGA</button>
     <button id="clear-season" class="secondary" disabled>MUSIM BARU</button>
@@ -95,6 +97,7 @@
     </label>
     <button id="career-transfer" class="secondary">TRANSFER · 250 KREDIT</button>
     <p id="career-save-status" class="hint" role="status"></p>
+    </section>
   </aside>
 </main>
 <footer>ENGINE E2: 22 PEMAIN · OFFSIDE · KARTU · PENALTI · PERGANTIAN · 2 BABAK. PROTOTIPE BUKAN ATURAN FIFA LENGKAP.</footer>
