@@ -51,3 +51,14 @@ test('invalid clock settings and timestamps fail explicitly', () => {
   assert.throws(() => clock.advance(NaN, true, () => {}), TypeError);
   assert.throws(() => clock.advance(0, true), TypeError);
 });
+
+test('regressed wall clock cannot inject artificial accumulated time', () => {
+  const clock = createFrameClock();
+  let count = 0;
+  const tick = () => count++;
+  clock.advance(1000, true, tick);
+  clock.advance(900, true, tick);
+  assert.equal(clock.advance(1000, true, tick).steps, 0);
+  assert.equal(clock.advance(1017, true, tick).steps, 1);
+  assert.equal(count, 1);
+});

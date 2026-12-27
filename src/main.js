@@ -11,7 +11,7 @@ import { FIELD } from './simulation.js';
 import { createGameRenderer } from './renderer.js';
 import { GameSession } from './session.js';
 import { createFrameClock } from './frame-clock.js';
-import { shouldRenderScene } from './render-lifecycle.js';
+import { shouldRenderScene, shouldAdvanceSimulation } from './render-lifecycle.js';
 import { createPlayerProfileUI } from './player-profile-ui.js';
 import { createDemoCatalog, mergeCatalog, createDefaultLineup, createMatchSetup } from './roster.js';
 import { createSquadUI } from './fc-squad-ui.js';
@@ -212,7 +212,7 @@ function setPerformanceVisible(value) {
 
 function updatePerformance(now, frameGap) {
   if (!preferences.showPerformance) return;
-  if (activeModal === 'squad' || document.hidden || frameGap > 1000) {
+  if (activeModal === 'squad' || document.hidden || graphicsContextLost || frameGap > 1000) {
     // RAF still drives keyboard/gamepad input while the 3D scene is suspended;
     // counting those callbacks as rendered FPS would be misleading.
     fpsStart = 0;
@@ -1186,7 +1186,7 @@ try {
   controls.loading.classList.add('done');
   const frameClock = createFrameClock();
   function frame(now) {
-    const running = started && !activeModal && !session.playback && !document.hidden;
+    const running = shouldAdvanceSimulation({ started, modal: activeModal, playback: Boolean(session.playback), hidden: document.hidden, contextLost: graphicsContextLost });
     const { delta: dt, gapMs: frameGap } = frameClock.advance(now, running, fixedStep => {
       session.step(fixedStep, readInput());
       edges.passPressed = edges.switchPressed = edges.shootReleased = edges.tacklePressed = false;
