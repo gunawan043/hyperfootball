@@ -31,6 +31,23 @@ API-Football menggunakan header `x-apisports-key`, dan endpoint skuad
 lihat [dokumentasi resmi](https://www.api-football.com/documentation_v3).
 Key hanya digunakan dari Worker server, bukan browser.
 
+## DATA-05 — 100 request/hari API-Football Free, aman untuk 11v11
+
+Sumber gratis dibatasi **100 request per hari** dan **10 per menit**; Worker
+Hyperfootball sekarang sengaja menggunakan batas lebih konservatif:
+**80 per hari dan 8 per menit** melalui reservasi atomik pada D1.
+Semua pemain berbagi cache skuad **7 hari**, bukan memanggil API sekali
+per pembukaan game. Negara klub melalui `FOOTBALL_ENRICH_TEAM_METADATA=1`
+opsional dan disimpan **30 hari**. Header kuota penyedia yang menunjukkan
+sisa 20 atau kurang menghentikan request tambahan hingga reset UTC.
+
+Status `GET /api/roster-status` kini juga menampilkan `quota` (kuota
+**Worker ini**, bukan total sisa akun penyedia), tanpa memakai kuota
+provider. Sampai 8 klub nyata dapat dikonfigurasi; data pemain terperinci
+dan statistik semua liga tidak bisa dijamin lengkap dengan paket gratis,
+apalagi OVR dan wajah 3D yang tidak tersedia pada skuad.
+Lihat [rencana kuota, biaya per klub dan keterbatasan](docs/API_FREE_TIER_BUDGET.md).
+
 ## DATA-04 — audit kesegaran cache dan pembacaan aman (27 Desember 2026)
 
 Sesudah DATA-03, lapisan API-Football diperkuat tanpa menambah kuota provider:
