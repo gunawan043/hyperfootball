@@ -3,3 +3,7 @@
 export function shouldRenderScene({ hidden = false, contextLost = false, modal = null } = {}) {
   return !hidden && !contextLost && modal !== 'squad';
 }
+
+export function shouldAdvanceSimulation({ started = false, modal = null, playback = false, hidden = false, contextLost = false } = {}) {
+  return started && !modal && !playback && !hidden && !contextLost;
+}
