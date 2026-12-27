@@ -523,6 +523,7 @@ const tick=now=>{
   requestAnimationFrame(tick);
 };
 if(realMatch){
+  $('lab-brand-mode').textContent='MATCHDAY · 11V11';
   $('lab-heading').textContent='PERTANDINGAN 11V11 · KLUB NYATA';
   $('lab-practice-hint').hidden=false;
   $('lab-practice-hint').textContent='MODE UTAMA 11V11: kedua tim dan pemain berasal dari API-Football yang lolos validasi. Perlu dua klub nyata. Lapangan masih 2D; OVR/wajah belum diverifikasi. Mode demo tersedia terpisah.';
