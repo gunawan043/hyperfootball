@@ -1,5 +1,26 @@
 # PM Status — 2026-12-27
 
+## DATA-07 — statistik musim terbatas, sesuai permintaan (27 Desember 2026)
+
+- Menambahkan route server-only `GET /api/player-stats?team=ID&page=1..3`
+  menggunakan `FOOTBALL_ENRICH_PLAYER_STATS=1` dan
+  `FOOTBALL_STATS_SEASON` yang **ditentukan operator**, bukan dari
+  browser. Default nonaktif, jadi tidak memakan kuota tersembunyi.
+- Setiap page stats menggunakan D1 lease/cache 7 hari, batas global
+  Worker 80/day dan 8/minute, serta allowlist `FOOTBALL_TEAM_IDS`
+  yang sudah ada. Paket Free hanya mendukung maksimal tiga halaman.
+- Statistik pemain/kompetisi ditampilkan sebagai referensi read-only di
+  panel pertandingan utama 11v11, tanpa menghitung OVR, menimpa skuad,
+  transfer atau karier demo. Foto/URL provider tidak diload.
+- Data statistik tidak dijamin lengkap untuk seluruh musim atau dunia;
+  error musim tidak tersedia dan batas halaman dijelaskan kepada pengguna.
+- Lulusnya pengujian mock tidak membuktikan endpoint produksi benar-benar
+  dapat mengakses musim yang dipilih. Aktivasi perlu operator Site.
+
+---
+
+
+
 ## DATA-06 — richer real-club metadata, zero new upstream calls (27 Desember 2026)
 
 - Tambah parser ketat `src/api-club-profile.js` agar data resmi

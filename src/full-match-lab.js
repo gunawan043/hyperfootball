@@ -6,7 +6,7 @@ import {createLeague,leagueTable,restoreCompetition,serializeCompetition,
   pendingLeagueFixtures} from './full-match-competition.js';
 import {nextCareerMatch,recordPlayedCareerMatch,finishCareerSeason} from './full-match-fixture-session.js';
 import {createDemoCatalog} from './roster.js';
-import {fetchRosterSource} from './roster-source-client.js';
+import {fetchRosterSource,readBoundedSourceBody} from './roster-source-client.js';
 import {apiFriendlyClubs,buildApiFriendlySetup,buildRealMatchSetup} from './full-match-api-bridge.js';
 import {describeTeamProfile} from './api-club-profile.js';
 import {fetchElevenReadiness} from './eleven-live-readiness.js';
@@ -62,6 +62,9 @@ let apiCatalog=null;
 let apiClubs=[];
 let apiLoading=false;
 let realReady=false;
+let statsLoading=false;
+let statsPage=0;
+let statsAvailablePages=0;
 let sim;
 let lastEventId=0;
 let prior=performance.now();
@@ -106,6 +109,95 @@ const renderClubProfiles=()=>{
       :'Profil klub belum tersedia.';
   }
 };
+const statsClub=()=>{
+  const side=$('stats-team').value;
+  return apiClubs.find(club=>club.id===$('api-'+side).value)||null;
+};
+const resetStats=()=>{
+  statsPage=0;
+  statsAvailablePages=0;
+  $('stats-results').replaceChildren();
+  $('stats-status').textContent='Statistik belum dimuat. Tombol ini tidak memanggil API sampai ditekan.';
+};
+const updateStatsTeamLabels=()=>{
+  for(const side of ['home','away']){
+    const option=$('stats-team').querySelector('option[value="'+side+'"]');
+    const club=apiClubs.find(item=>item.id===$('api-'+side).value);
+    option.textContent=side.toUpperCase()+' · '+(club?.name??'belum dipilih');
+  }
+};
+const metricLabel=value=>Number.isSafeInteger(value)?String(value):'—';
+const renderStats=payload=>{
+  const list=$('stats-results');
+  list.replaceChildren();
+  for(const player of payload.players){
+    const row=document.createElement('div');
+    row.className='stats-row';
+    row.setAttribute('role','listitem');
+    const name=document.createElement('div');
+    name.className='stats-name';
+    name.textContent=player.name;
+    row.append(name);
+    if(!player.competitions.length){
+      const noData=document.createElement('p');
+      noData.textContent='Kompetisi dan statistik pemain tidak dilaporkan.';
+      row.append(noData);
+    }
+    for(const comp of player.competitions){
+      const p=document.createElement('p');
+      p.textContent=(comp.league??'Kompetisi '+comp.leagueId)
+        +' · main '+metricLabel(comp.appearances)
+        +' · menit '+metricLabel(comp.minutes)
+        +' · gol '+metricLabel(comp.goals)
+        +' · assist '+metricLabel(comp.assists);
+      row.append(p);
+    }
+    list.append(row);
+  }
+  if(!payload.players.length)
+    list.textContent='Tidak ada statistik pemain dalam halaman ini untuk musim tersebut.';
+};
+const fetchStatsPage=async page=>{
+  if(statsLoading||!statsClub()||sim.state.phase!=='ready')return;
+  const choice=$('stats-team').value, club=statsClub();
+  const id=/^api-football:team:([1-9]\d{0,8})$/.exec(club.id)?.[1];
+  if(!id)return;
+  statsLoading=true;show();
+  $('stats-status').textContent='Memuat halaman statistik dari cache atau penyedia...';
+  try{
+    const url='/api/player-stats?team='+id+'&page='+page;
+    const response=await fetch(url,{method:'GET',
+      headers:{Accept:'application/json'},cache:'no-store',redirect:'error',
+      signal:AbortSignal.timeout(18000)});
+    const body=await readBoundedSourceBody(response);
+    const payload=JSON.parse(body);
+    if(!response.ok||!['ready','partial'].includes(payload?.status))
+      throw new Error(typeof payload?.message==='string'
+        ?payload.message:'Statistik belum tersedia.');
+    if(choice!==$('stats-team').value||club.id!==statsClub()?.id
+      ||sim.state.phase!=='ready')return;
+    if(!Array.isArray(payload.players)||payload.page!==page
+      ||payload.teamId!==Number(id)||!Number.isInteger(payload.availablePages))
+      throw new TypeError('Respons statistik belum valid.');
+    statsPage=page;
+    statsAvailablePages=Math.min(3,payload.availablePages);
+    renderStats(payload);
+    $('stats-status').textContent='Musim '+payload.season+' · halaman '+page
+      +' dari '+(statsAvailablePages||1)
+      +(payload.limited?' · paket Free membatasi maksimal 3 halaman.':'')
+      +(payload.status==='partial'?' · memakai cache lama.':'')
+      +' Data performa bukan OVR FIFA.';
+  }catch(error){
+    const detail=typeof error?.message==='string'?error.message.slice(0,180):'';
+    $('stats-status').textContent=error?.name==='TimeoutError'
+      ?'Statistik tidak merespons. Skuad pertandingan tetap tersedia.'
+      :/^(Statistik|Atur FOOTBALL_STATS_SEASON|Koneksi server API-Football|Database statistik|Daftar klub|Pilih klub)/.test(detail)
+        ?detail
+        :'Statistik belum tersedia atau server belum diaktifkan. Skuad tidak berubah.';
+  }finally{
+    statsLoading=false;show();
+  }
+};
 const populateApiOptions=()=>{
   const available=realMatch?apiClubs:[apiOfflineHome,apiOfflineAway,...apiClubs];
   for(const side of ['home','away']){
@@ -124,6 +216,8 @@ const populateApiOptions=()=>{
     select.value=available.some(c=>c.id===previous)?previous:fallback;
   }
   renderClubProfiles();
+  updateStatsTeamLabels();
+  resetStats();
 };
 const loadApiClubs=async()=>{
   if(!sim||sim.state.phase!=='ready'||apiLoading)return;
@@ -432,6 +526,10 @@ const show=()=>{
   $('api-friendly').disabled=realMatch||!idle||!apiClubs.length;
   $('api-home').disabled=!idle||(!realMatch&&!$('api-friendly').checked);
   $('api-away').disabled=!idle||(!realMatch&&!$('api-friendly').checked);
+  $('stats-team').disabled=!idle||statsLoading||!apiClubs.length;
+  $('stats-load').disabled=!idle||statsLoading||!statsClub();
+  $('stats-next').disabled=!idle||statsLoading||!statsClub()
+    ||statsPage>=statsAvailablePages;
   $('real-match-gate').hidden=!realMatch||realReady;
   $('record-result').disabled=practiceEleven||state.phase!=='finished'
     ||!fixtureBinding||matchRecorded||Boolean(fixtureProblem);
@@ -471,8 +569,15 @@ $('away-formation').addEventListener('change',resetMatch);
 $('two-player').addEventListener('change',resetMatch);
 $('api-load').addEventListener('click',loadApiClubs);
 $('api-friendly').addEventListener('change',resetMatch);
-$('api-home').addEventListener('change',()=>{renderClubProfiles();resetMatch();});
-$('api-away').addEventListener('change',()=>{renderClubProfiles();resetMatch();});
+$('api-home').addEventListener('change',()=>{
+  renderClubProfiles();updateStatsTeamLabels();resetStats();resetMatch();
+});
+$('api-away').addEventListener('change',()=>{
+  renderClubProfiles();updateStatsTeamLabels();resetStats();resetMatch();
+});
+$('stats-team').addEventListener('change',()=>{resetStats();show();});
+$('stats-load').addEventListener('click',()=>fetchStatsPage(1));
+$('stats-next').addEventListener('click',()=>fetchStatsPage(statsPage+1));
 $('sub-team').addEventListener('change',refreshSubs);
 $('substitute').addEventListener('click',()=>{
   const result=sim.substitute($('sub-team').value,$('sub-out').value,$('sub-in').value);

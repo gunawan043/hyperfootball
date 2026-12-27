@@ -31,6 +31,32 @@ API-Football menggunakan header `x-apisports-key`, dan endpoint skuad
 lihat [dokumentasi resmi](https://www.api-football.com/documentation_v3).
 Key hanya digunakan dari Worker server, bukan browser.
 
+## DATA-07 — statistik musim pemain opsional, hemat API Free
+
+Layar 11v11 sekarang menyediakan pembaca **statistik performa musim pemain**
+(pertandingan, menit, gol, assist dan kartu) berdasarkan respons asli API-Football,
+bukan atribut game atau rating OVR FIFA. Statistik **tidak diunduh otomatis** saat
+memilih klub atau memulai pertandingan: pengguna harus menekan
+**LIHAT STATISTIK MUSIM**. Fitur ini **mati secara default**.
+
+Konfigurasikan pada Site, sebagai variabel server (bukan URL atau frontend):
+- `FOOTBALL_ENRICH_PLAYER_STATS=1` untuk mengaktifkan.
+- `FOOTBALL_STATS_SEASON=2024` sebagai contoh format musim empat digit.
+  Pilih musim yang memang diizinkan oleh paket Free pada akun penyedia.
+- `FOOTBALL_TEAM_IDS` tetap membatasi ID klub yang boleh diminta.
+  Tanpa allowlist, statistik tidak dapat diminta.
+
+Sumber read-only `GET /api/player-stats?team=ID&page=1` memakai
+**D1 cache 7 hari per klub/musim/halaman**, menagih anggaran quota Worker
+80/hari dan 8/menit yang sama dengan skuad. Maksimal **tiga halaman per
+klub per musim**, karena keterbatasan Free; pemain/kompetisi yang tidak
+tercakup ditandai belum tersedia dan tidak dianggap punya statistik nol.
+Data statistik tidak ditulis kembali sebagai atribut FIFA atau hasil karier.
+
+Perkiraan biaya tambahan untuk dua klub yang masing-masing memerlukan dua
+halaman: maksimal **empat request pertama**, kemudian nol selama cache valid.
+Membuka pertandingan 11v11 atau latihan 5v5 tidak memanggil endpoint ini.
+
 ## DATA-06 — profil stadion dan sejarah klub tanpa request baru
 
 Dengan `FOOTBALL_ENRICH_TEAM_METADATA=1`, satu respons
