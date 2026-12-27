@@ -323,24 +323,23 @@ function syncModeUI() {
     button.setAttribute('aria-pressed', String(active));
   }
   setText($('away-mode-label'), match && matchPlayerMode === 'local' ? 'PEMAIN 2' : 'LAWAN AI');
-  setText($('mode-header-tag'), match
-    ? practiceFive ? 'LATIHAN 5V5 · SPARING' : 'FIVE-A-SIDE'
-    : 'TRAINING GROUND');
+  setText($('mode-header-tag'), match ? 'LATIHAN · 5V5' : 'LATIHAN TEKNIK · 2V1');
   setText($('mode-description'), match
     ? practiceFive
-      ? 'Sparing 5 lawan 5 tanpa liga/karier. Skuad dari API-Football dipakai jika server tersedia; jika tidak, latihan demo tetap bisa dimainkan.'
-      : (matchPlayerMode === 'local' ? 'Dua pemain manusia, masing-masing satu tim, bertanding bersama dalam satu layar.' : `Dua tim. Satu lapangan. Bangun serangan, rebut kembali bola, dan tentukan hasil pertandingan bersama ${teamName('home')}.`)
-    : 'Rasakan sentuhan pertama. Buka ruang, bangun kombinasi, lalu temukan penyelesaian terbaikmu.');
-  setText($('mode-format'), match ? `${practiceFive?'LATIHAN ':''}5v5 · 3 MENIT · ${matchPlayerMode === 'local' ? '2 PEMAIN' : 'VS CPU'} · ${teamName('home', simulation.state, true)} vs ${teamName('away', simulation.state, true)}` : '2v1 + KIPER');
-  setText($('start-button-label'), match
-    ? practiceFive ? 'MULAI LATIHAN 5V5' : 'MULAI PERTANDINGAN'
-    : 'MASUK LAPANGAN');
+      ? 'Sparing latihan 5 lawan 5 di stadion 3D. Skuad API dapat dipakai jika tersedia; jika tidak, tim demo tetap siap.'
+      : matchPlayerMode === 'local'
+        ? 'Latihan 5v5 bersama dua pemain di satu keyboard. Setiap pemain mengendalikan tim berbeda.'
+        : 'Latih umpan, pergerakan, dan penyelesaian akhir dalam sparing 5v5 melawan komputer.'
+    : 'Latihan teknik 2v1 bersama penjaga gawang: buka ruang, kombinasi dan tembak.');
+  setText($('mode-format'), match
+    ? `LATIHAN 5v5 · 3 MENIT · ${matchPlayerMode === 'local' ? '2 PEMAIN' : 'VS CPU'} · ${teamName('home', simulation.state, true)} vs ${teamName('away', simulation.state, true)}`
+    : 'LATIHAN TEKNIK · 2v1 + KIPER');
+  setText($('start-button-label'), match ? 'MULAI LATIHAN 5V5' : 'MULAI LATIHAN TEKNIK');
   setText($('active-scenario'), match
-    ? practiceFive ? 'Latihan tanding 5v5'
-      : matchPlayerMode === 'local' ? 'Multiplayer Lokal · 5v5' : 'Pertandingan 5v5'
+    ? matchPlayerMode === 'local' ? 'Latihan 5v5 · 2 pemain lokal' : 'Latihan tanding 5v5'
     : SCENARIOS[selectedTrainingScenario].title);
   setText($('squad-button-label'), matchPlayerMode === 'local' ? 'Atur kedua tim' : 'Atur tim kamu');
-  setText($('restart-label'), match ? 'Main ulang' : 'Ulangi');
+  setText($('restart-label'), match ? 'Latihan ulang' : 'Ulangi');
   $('restart-button').title = match ? 'Mulai ulang pertandingan, skor dan waktu (R)' : 'Ulangi posisi latihan (R)';
   setText($('pause-restart'), match ? 'Mulai pertandingan baru' : 'Ulangi posisi awal');
   const resumeLabel = $('resume-button').firstChild;
@@ -471,7 +470,7 @@ function restart() {
   leaveReplayUI();
   view?.snapCamera();
   updateHUD(0);
-  showToast(selectedMode === 'match' ? `Pertandingan baru. Kickoff ${teamName('home')}, skor 0–0.` : 'Posisi diulang. Bangun serangan baru.');
+  showToast(selectedMode === 'match' ? `Latihan 5v5 baru. Kickoff ${teamName('home')}, skor 0–0.` : 'Posisi diulang. Bangun serangan baru.');
   $('game').focus({ preventScroll: true });
 }
 
