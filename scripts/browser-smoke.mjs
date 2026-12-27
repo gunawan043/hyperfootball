@@ -831,7 +831,7 @@ try {
     ?.textContent?.includes('KLUB API:'),null,{timeout:15000});
   check(await page.locator('#practice-api').isVisible(),
     'Direct 5v5 practice must surface verified API data and a fallback status');
-  check((await page.locator('#menu-home-team').innerText()).includes('BROWSER'),
+  check((await page.locator('#menu-home-team').innerText()).toUpperCase().includes('BROWSER'),
     'API training must show the real club identity from the mock');
   check((await page.locator('#start-button-label').innerText())==='MULAI LATIHAN 5V5',
     'Direct 5v5 shortcut must use the complete 5v5 sparring match engine');
