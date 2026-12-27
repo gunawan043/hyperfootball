@@ -262,10 +262,16 @@ export function createGameRenderer(canvas, labelContainer, state, preferences) {
     return true;
   }
 
+  function desiredPixelRatio() {
+    const deviceRatio = Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0
+      ? window.devicePixelRatio : 1;
+    return Math.min(deviceRatio, qualityLevel === 'high' ? 1.5 : qualityLevel === 'medium' ? 1.25 : 1);
+  }
+
   function setQuality(quality) {
     if (disposed) return;
     qualityLevel = ['high', 'medium', 'low'].includes(quality) ? quality : 'medium';
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qualityLevel === 'high' ? 1.5 : qualityLevel === 'medium' ? 1.25 : 1));
+    renderer.setPixelRatio(desiredPixelRatio());
     renderer.shadowMap.enabled = qualityLevel !== 'low';
     sun.castShadow = qualityLevel !== 'low';
     const mapSize = qualityLevel === 'high' ? 2048 : 1024;
@@ -291,8 +297,7 @@ export function createGameRenderer(canvas, labelContainer, state, preferences) {
     const nextHeight = safeDimension(canvas.clientHeight, window.innerHeight);
     // A browser zoom or a move to a different-DPR display can change the
     // required drawing buffer without changing canvas CSS dimensions.
-    const desiredRatio = Math.min(window.devicePixelRatio || 1,
-      qualityLevel === 'high' ? 1.5 : qualityLevel === 'medium' ? 1.25 : 1);
+    const desiredRatio = desiredPixelRatio();
     if (renderer.getPixelRatio() !== desiredRatio) renderer.setPixelRatio(desiredRatio);
     const changed = nextWidth !== drawingWidth || nextHeight !== drawingHeight;
     width = nextWidth;
