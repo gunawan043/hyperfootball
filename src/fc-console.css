@@ -114,6 +114,10 @@
   border-color: #d9ab8b;
 }
 .fc-club-copy { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.fc-team-profile {font-size:10px;line-height:1.4;min-width:0;
+  margin:-6px 3px 7px;color:#a9c7bb;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;}
+
 .fc-club-kicker {
   color: #98a7ad; font-size: 9px;
   text-transform: uppercase; letter-spacing: .13em; font-weight: 700;

@@ -60,6 +60,22 @@ status ini **hanya membaca D1 dan tidak menghabiskan request**.
 `liveVerified:false` tetap berarti status tidak menguji autentikasi
 langsung.
 
+## Profil klub yang diperoleh dalam request yang sama
+
+Ketika `FOOTBALL_ENRICH_TEAM_METADATA=1`, respons `/teams?id`
+berisi lebih dari negara klub. Hyperfootball mengambil tahun
+pendirian dan metadata stadion (nama, kota, kapasitas, permukaan)
+jika tersedia dan valid. Data disimpan di `team-meta:ID` selama
+30 hari, tanpa request tambahan untuk setiap field; UI 11v11
+dan 5v5 menampilkan data tersebut langsung dari cache skuad
+yang digabungkan.
+
+Jika suatu field tidak dilaporkan oleh provider, tampilkan sebagai
+tidak tersedia — **jangan membuat nilai karangan**. Metadata yang
+gagal diperbarui tetap memakai nilai terakhir dengan penanda
+kedaluwarsa. Cache country-only sebelumnya memerlukan jadwal
+refresh normal agar field baru terisi.
+
 ## Contoh biaya sumber untuk klub yang sudah dipilih
 
 | Klub terkonfigurasi | Data skuad pertama/refresh 7 hari | Negara klub jika opsional (30 hari) | Dibuka 100x oleh pemain game |

@@ -663,3 +663,86 @@ test('remaining provider quota header stops later requests before consuming last
   assert.equal(stale.status,'partial','valid cached data survives budget exhaustion');
   assert.equal(first.calls.length,1);
 });
+
+test('monthly metadata enriches founded and venue at no extra provider cost',async t=>{
+  const {DB,sqlite}=database(t);
+  const env={DB,API_FOOTBALL_KEY:TEST_KEY,FOOTBALL_TEAM_IDS:'40,42',
+    FOOTBALL_ENRICH_TEAM_METADATA:'1'};
+  const mock=provider(url=>{
+    const id=Number(url.searchParams.get(url.pathname==='/teams'?'id':'team'));
+    if(url.pathname==='/teams')return json({
+      get:'teams',errors:[],results:1,response:[{
+        team:{id,name:'Team '+id,country:'England',founded:1878,
+          logo:'https://external.example/logo-must-not-be-loaded'},
+        venue:{id:7,name:id===40?'Old Trafford':'Etihad Stadium',
+          city:'Manchester',capacity:74310,surface:'grass',
+          image:'https://external.example/venue-must-not-be-loaded'},
+      }],
+    });
+    return json(squad(id));
+  });
+  const first=await (await rosterResponse(env,{fetcher:mock.fetcher,now:T0})).json();
+  assert.equal(first.status,'ready');
+  assert.equal(first.catalog.clubs.length,2);
+  assert.equal(first.catalog.clubs[0].teamDetails.founded,1878);
+  assert.equal(first.catalog.clubs[0].teamDetails.venue.name,'Old Trafford');
+  assert.equal(first.catalog.clubs[0].teamDetails.venue.city,'Manchester');
+  assert.equal(first.catalog.clubs[0].teamDetails.venue.capacity,74310);
+  assert.equal(first.catalog.clubs[0].teamDetails.retrievedAt,new Date(T0).toISOString());
+  assert.equal(first.catalog.clubs[0].teamDetails.stale,false);
+  assert.equal(first.catalog.clubs[0].league,undefined);
+  assert.equal(first.catalog.clubs[0].players[0].profile.overall,null);
+  assert.ok(!JSON.stringify(first).includes('external.example'));
+  assert.equal(mock.calls.length,4,'2 squads plus 2 metadata calls only');
+
+  const cached=await (await rosterResponse(env,{
+    fetcher:mock.fetcher,now:T0+60_000,
+  })).json();
+  assert.equal(cached.catalog.clubs[0].teamDetails.venue.name,'Old Trafford');
+  assert.equal(mock.calls.length,4,'viewing another match must not spend quota');
+  const quota=await (await rosterStatusResponse(env,{now:T0+60_000})).json();
+  assert.equal(quota.quota.workerRequestsToday,4);
+  const teamRow=sqlite.prepare(
+    'SELECT payload FROM roster_cache WHERE cache_key = ?',
+  ).get('team-meta:40');
+  assert.deepEqual(JSON.parse(teamRow.payload),{
+    country:'England',founded:1878,
+    venue:{name:'Old Trafford',city:'Manchester',capacity:74310,surface:'grass'},
+  });
+  const nextMonth=await (await rosterResponse(env,{
+    fetcher:mock.fetcher,now:T0+31*86400000,
+  })).json();
+  assert.equal(nextMonth.status,'ready');
+  assert.equal(mock.calls.length,8,'2 monthly metadata and 2 weekly roster renewals');
+});
+
+test('failed later metadata request retains verified last-good stadium with a stale warning',async t=>{
+  const {DB}=database(t);
+  const env={DB,API_FOOTBALL_KEY:TEST_KEY,FOOTBALL_TEAM_IDS:'40',
+    FOOTBALL_ENRICH_TEAM_METADATA:'1'};
+  let failMetadata=false;
+  const mock=provider(url=>{
+    if(url.pathname==='/teams'){
+      if(failMetadata)return json({error:'CONFIDENTIAL_PROVIDER_RESPONSE'},429);
+      return json({
+        get:'teams',errors:[],results:1,
+        response:[{team:{id:40,country:'England',founded:1878},
+          venue:{name:'Old Trafford',city:'Manchester'}}],
+      });
+    }
+    return json(squad(40));
+  });
+  const first=await (await rosterResponse(env,{fetcher:mock.fetcher,now:T0})).json();
+  assert.equal(first.status,'ready');
+  failMetadata=true;
+  const stale=await (await rosterResponse(env,{
+    fetcher:mock.fetcher,now:T0+31*86400000,
+  })).json();
+  assert.equal(stale.status,'partial');
+  assert.equal(stale.catalog.clubs[0].teamDetails.venue.name,'Old Trafford');
+  assert.equal(stale.catalog.clubs[0].teamDetails.stale,true);
+  assert.ok(!JSON.stringify(stale).includes('CONFIDENTIAL_PROVIDER_RESPONSE'));
+  const count=mock.calls.length;
+  await rosterResponse(env,{fetcher:mock.fetcher,now:T0+31*86400000+60000});
+  assert.equal(mock.calls.length,count,'backoff must not burn more of the 100 daily calls');
+});

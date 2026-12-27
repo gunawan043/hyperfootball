@@ -7,6 +7,7 @@ import { FORMATION_IDS, resolveFormation } from './formation-presets.js';
 import { eligibleForPosition } from './formation-lineup.js';
 import { createSquadUI as createAdvancedSquadUI } from './squad-ui.js';
 import { fetchRosterSource } from './roster-source-client.js';
+import { describeTeamProfile } from './api-club-profile.js';
 
 /*
  * A compact, original Team Management interface informed by FC 26's layout:
@@ -458,6 +459,12 @@ export function createSquadUI({ container, onApply, onClose }) {
     const node = create('article', 'fc-team');
     node.dataset.side = side;
     node.append(clubPicker(side));
+    const current=club(side);
+    if(current?.country||current?.teamDetails){
+      const detail=create('p','fc-team-profile',describeTeamProfile(current));
+      detail.title=describeTeamProfile(current);
+      node.append(detail);
+    }
     const center = create('div', 'fc-team-body');
     center.append(pitch(side));
     if (tab !== 'squad') center.append(options(side));

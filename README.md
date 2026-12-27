@@ -31,6 +31,23 @@ API-Football menggunakan header `x-apisports-key`, dan endpoint skuad
 lihat [dokumentasi resmi](https://www.api-football.com/documentation_v3).
 Key hanya digunakan dari Worker server, bukan browser.
 
+## DATA-06 — profil stadion dan sejarah klub tanpa request baru
+
+Dengan `FOOTBALL_ENRICH_TEAM_METADATA=1`, satu respons
+`/teams?id=ID` yang sudah disimpan selama **30 hari** sekarang juga
+menyertakan **tahun berdiri, nama/kota stadion, kapasitas dan jenis
+permukaan lapangan**, hanya jika penyedia benar-benar melaporkannya.
+Nilai ini berasal dari respons yang sama dengan negara klub, sehingga
+**tidak menambah request di atas biaya metadata opsional sebelumnya**.
+Jika metadata negara lama masih di cache, profil baru baru terlihat
+sesudah cache metadata 30 hari tersebut diperbarui.
+
+Team Management 5v5 dan pemilihan klub pertandingan utama 11v11
+menunjukkan profil terverifikasi yang tersedia. Penanda cache lama
+tetap disimpan. Game tidak menebak liga, stadion, tahun berdiri,
+rating OVR, lisensi atau wajah/model pemain. URL logo/foto/stadion
+dari API tidak diunduh otomatis.
+
 ## DATA-05 — 100 request/hari API-Football Free, aman untuk 11v11
 
 Sumber gratis dibatasi **100 request per hari** dan **10 per menit**; Worker
