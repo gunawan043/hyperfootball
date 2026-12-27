@@ -692,6 +692,54 @@ try {
   check(await page.locator('#record-result').isDisabled()
     && await page.locator('#clear-season').isDisabled(),
     'A match cannot be recorded before full-time or skip an unfinished season');
+  // DATA-03 acceptance: API data is opt-in and a mocked server response
+  // can produce actual 11v11 players without changing the offline career.
+  check(await page.locator('#api-friendly').isDisabled(),
+    'API friendlies must remain disabled until a validated provider roster loads');
+  const source={provider:'api-football',label:'Fixture API-Football',
+    retrievedAt:'2026-12-27T00:00:00.000Z',sourceUpdatedAt:null};
+  const fakeClub=(team,name)=>({
+    id:'api-football:team:'+team,name,shortName:name,identityKind:'real',
+    source,players:Array.from({length:12},(_,index)=>({
+      id:'api-football:player:'+(team*100+index+1),
+      name:name+' Player '+(index+1),number:index+1,age:25,
+      primaryPosition:null,
+      positionGroup:index===0?'goalkeeper':index<5?'defender'
+        :index<9?'midfielder':'attacker',
+      profile:{identityKind:'real',appearance:{status:'placeholder'}},
+    })),
+  });
+  const fixtureCatalog={
+    schemaVersion:1,revision:1,source,
+    clubs:[fakeClub(810,'Mock Real United'),fakeClub(820,'Mock Real City')],
+  };
+  await page.route('**/api/squads',route=>route.fulfill({
+    status:200,contentType:'application/json',
+    body:JSON.stringify({status:'ready',catalog:fixtureCatalog,
+      message:'Mock provider roster for browser test'}),
+  }));
+  await page.locator('#api-load').click();
+  await page.waitForFunction(() => !document.getElementById('api-friendly').disabled);
+  await page.locator('#api-friendly').check();
+  const friendly=await page.evaluate(()=>({
+    teams:window.__E11_DIAG__.snapshot().teams,
+    fixture:window.__E11_DIAG__.fixture(),
+    roster:window.__E11_DIAG__.roster(),
+  }));
+  check(friendly.teams.home.id==='api-football:team:810'
+    && friendly.teams.away.id==='api-football:team:820'
+    && friendly.fixture===null && friendly.roster.active===22,
+    'API mock must build a 22-athlete real-club friendly without touching career');
+  check(await page.locator('#record-result').isDisabled(),
+    'API friendly results must never be added to the offline career league');
+  await page.locator('#api-friendly').uncheck();
+  check(await page.evaluate(() => {
+    const fixture=window.__E11_DIAG__.fixture();
+    const teams=window.__E11_DIAG__.snapshot().teams;
+    return Boolean(fixture?.id)&&teams.home.id===fixture.home.id
+      &&teams.away.id===fixture.away.id;
+  }), 'Disabling an API friendly must restore the unchanged offline career fixture');
+  await page.unroute('**/api/squads');
   const initialEleven = await page.evaluate(() => window.__E11_DIAG__.roster());
   check(initialEleven.active === 22 && initialEleven.bench === 12,
     'E2 browser laboratory must render 22 on-field athletes plus 12 reserves');
