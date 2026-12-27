@@ -2,6 +2,27 @@
 
 **Status:** keputusan desain Fase B (B0) — 26 Desember 2026.
 
+## UI-05 — Implementasi panel cadangan di samping lapangan (27 Desember 2026)
+
+Antarmuka Team Management ringkas `src/fc-squad-ui.js` sekarang memakai
+kolom lapangan **dan** kolom bangku cadangan di **sebelah kanan**. Pemain
+inti tetap HANYA muncul sebagai marker pada lapangan, sedangkan bangku
+hanya berisi pemain yang tidak ada pada `homeLineup`/`awayLineup`.
+Pemilihan cadangan, pertukaran marker lapangan, validasi GK dan OVR
+yang tidak diketahui tetap memakai logika yang sama.
+
+- Mode `single`: satu panel lapangan + bench, lawan CPU tetap dikonfigurasi
+  dengan pemilih terpisah; tidak membuat panel pemain manusia kedua.
+- Mode `local`: dua panel bersamaan; masing-masing memiliki lapangan
+  dan bench sendiri serta tombol pemain yang independen.
+- Pada layar sempit (hingga 560 px), bench tetap di sisi kanan dengan
+  kolom lebih kecil dan scroll internal, bukan pindah di bawah lapangan.
+- Taktik/penugasan pada tab lain tetap di panel kanan, tanpa menghilangkan
+  opsi formasi. Tanpa perubahan pada kontrak simulasi 5v5 atau 11v11.
+- Browser Smoke mengukur posisi x/y pitch dan bench di viewport 1366 × 768
+  dan 560 × 900, serta memverifikasi 5 marker inti tiap tim dan tidak ada
+  marker inti dalam bench.
+
 ## Keputusan produk terbaru — 1 vs 2 pemain manusia (menggantikan mandat B0.3/B0.4b sebelumnya)
 
 **26 Desember 2026 — Perintah pengguna yang berlaku untuk pengembangan berikutnya:**

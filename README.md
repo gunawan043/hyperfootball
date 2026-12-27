@@ -31,6 +31,21 @@ API-Football menggunakan header `x-apisports-key`, dan endpoint skuad
 lihat [dokumentasi resmi](https://www.api-football.com/documentation_v3).
 Key hanya digunakan dari Worker server, bukan browser.
 
+## UI-05 — Team Management: cadangan di kanan lapangan
+
+Team Management untuk permainan 5v5 kini menempatkan **semua pemain inti
+hanya pada lapangan formasi**, sementara daftar di **kanan lapangan**
+khusus pemain cadangan. Panel cadangan dapat digulir ketika skuad
+lebih besar. Pada satu pemain manusia, hanya ada satu panel manajemen;
+pada multiplayer lokal dua manusia, kedua lapangan beserta bench
+masing-masing terlihat sekaligus. Tata letak tetap horizontal saat
+layar kecil, dengan panel bench dipersempit.
+
+Penggantian pemain tetap dilakukan dengan memilih marker lapangan
+dan cadangan; menukar posisi dua pemain inti tetap lewat marker.
+Mode pertandingan utama **11v11 nyata** tetap terpisah dari
+**latihan 5v5** dan tidak dipengaruhi layout ini.
+
 ## DATA-08 — penghitung kuota Worker pada pertandingan dan latihan
 
 Layar pertandingan 11v11 dan shortcut latihan 5v5 kini menampilkan
