@@ -5,6 +5,9 @@ import {demoFullMatchSetup,fullMatchSetup,FULL_FIELD} from './full-match-formati
 import {createLeague,leagueTable,restoreCompetition,serializeCompetition,
   pendingLeagueFixtures} from './full-match-competition.js';
 import {nextCareerMatch,recordPlayedCareerMatch,finishCareerSeason} from './full-match-fixture-session.js';
+import {createDemoCatalog} from './roster.js';
+import {fetchRosterSource} from './roster-source-client.js';
+import {apiFriendlyClubs,buildApiFriendlySetup} from './full-match-api-bridge.js';
 
 const $=id=>document.getElementById(id);
 const canvas=$('field'),ctx=canvas.getContext('2d',{alpha:false});
@@ -50,6 +53,9 @@ league=structuredClone(career.league);
 let fixtureBinding=null;
 let matchRecorded=false;
 let fixtureProblem='';
+let apiCatalog=null;
+let apiClubs=[];
+let apiLoading=false;
 let sim;
 let lastEventId=0;
 let prior=performance.now();
@@ -82,30 +88,98 @@ const selectionInput=()=>{
   return {home,away};
 };
 
+const apiOfflineHome=clubFor('home'),apiOfflineAway=clubFor('away');
+const populateApiOptions=()=>{
+  const available=[apiOfflineHome,apiOfflineAway,...apiClubs];
+  for(const side of ['home','away']){
+    const select=$('api-'+side);
+    const previous=select.value;
+    select.replaceChildren();
+    for(const club of available){
+      const item=document.createElement('option');
+      item.value=club.id;
+      item.textContent=club.source?.provider==='api-football'
+        ? club.name+(club.country?' · '+club.country:'')+' · API'
+        : club.name+' · DEMO';
+      select.append(item);
+    }
+    const fallback=side==='home'?apiClubs[0]?.id:apiClubs[1]?.id??apiOfflineAway.id;
+    select.value=available.some(c=>c.id===previous)?previous:fallback;
+  }
+};
+const loadApiClubs=async()=>{
+  if(!sim||sim.state.phase!=='ready'||apiLoading)return;
+  apiLoading=true;show();
+  $('api-status').textContent='Memeriksa skuad klub melalui server. Kunci API tidak dikirim ke browser.';
+  try {
+    const signal=AbortSignal.timeout(22000);
+    const result=await fetchRosterSource(createDemoCatalog(),{signal});
+    if(result.status!=='ready'&&result.status!=='partial'){
+      throw new Error(result.message);
+    }
+    const clubs=apiFriendlyClubs(result.catalog);
+    if(!clubs.length)throw new Error('Belum ada klub API dengan minimal 11 pemain dan penjaga gawang.');
+    // A fresh fetched catalog replaces the prior candidate atomically.
+    // The 11v11 lab never edits career or the original 5v5 match save.
+    apiCatalog=result.catalog;apiClubs=clubs;
+    populateApiOptions();
+    $('api-status').textContent=clubs.length+' klub API siap untuk laga persahabatan.'
+      +(result.status==='partial'?' Sebagian data masih menggunakan cache.':'')
+      +' Pemilihan posisi hanya perkiraan formasi, bukan scouting resmi.';
+    if($('api-friendly').checked)resetMatch();
+  }catch(error){
+    $('api-status').textContent=error?.name==='TimeoutError'
+      ?'Sumber API tidak merespons. Liga demo tidak diubah.'
+      :error?.message||'Sumber API tidak tersedia. Liga demo tidak diubah.';
+  }finally{
+    apiLoading=false;show();
+  }
+};
+
 const resetMatch=()=>{
-  // Bind a new 11v11 fixture BEFORE kickoff. The return match swaps home and
-  // away, and transfers made in career must change the actual match roster.
-  let bound=null;
-  try {bound=nextCareerMatch(league,career);fixtureProblem='';}
-  catch(error){fixtureProblem=error.message;}
-  fixtureBinding=bound;
+  // All career save operations remain tied to the offline fixture only.
+  let bound=null,setup=null;
+  let friendly=$('api-friendly').checked&&apiCatalog&&apiClubs.length>0;
+  fixtureProblem='';
+  if(friendly){
+    try {
+      setup=buildApiFriendlySetup({
+        catalog:apiCatalog,homeId:$('api-home').value,awayId:$('api-away').value,
+        offlineHome:apiOfflineHome,offlineAway:apiOfflineAway,
+        homeFormation:$('home-formation').value,
+        awayFormation:$('away-formation').value,
+      });
+    }catch(error){
+      $('api-status').textContent='Klub persahabatan belum valid: '+error.message;
+      $('api-friendly').checked=false;friendly=false;
+    }
+  }
+  if(!friendly){
+    try {bound=nextCareerMatch(league,career);}
+    catch(error){fixtureProblem=error.message;}
+    setup=fullMatchSetup({
+      home:bound?.home||clubFor('home'),away:bound?.away||clubFor('away'),
+      homeFormation:$('home-formation').value,
+      awayFormation:$('away-formation').value,
+    });
+  }
+  fixtureBinding=friendly?null:bound;
   matchRecorded=false;
-  const setup=fullMatchSetup({
-    home:bound?.home||clubFor('home'),away:bound?.away||clubFor('away'),
-    homeFormation:$('home-formation').value,
-    awayFormation:$('away-formation').value,
-  });
   sim=new FullMatchSimulation({setup,duration:540,
     localMultiplayer:$('two-player').checked});
   lastEventId=0;
   pressed.clear();edges.home={};edges.away={};
   syncTeamNames();
   refreshSubs();
-  $('fixture-status').textContent=fixtureProblem
-    ? 'CATATAN: '+fixtureProblem+' · hasil pertandingan tidak dapat dicatat.'
-    : bound ? 'RONDE '+bound.round+' · '+bound.home.name+' vs '+bound.away.name+
-        ' · hanya hasil pertandingan ini yang dapat dicatat.'
-      : 'Musim selesai. Gunakan MUSIM BARU untuk melanjutkan karier.';
+  $('fixture-status').textContent=friendly
+    ?'PERSAHABATAN API: '+setup.teams.home.name+' vs '+setup.teams.away.name+
+      ' · tidak memengaruhi hasil liga atau karier.'
+    :fixtureProblem
+      ?'CATATAN: '+fixtureProblem+' · hasil pertandingan tidak dapat dicatat.'
+      :bound
+        ?'RONDE '+bound.round+' · '+bound.home.name+' vs '+bound.away.name+
+          ' · hanya hasil pertandingan ini yang dapat dicatat.'
+        :'Musim selesai. Gunakan MUSIM BARU untuk melanjutkan karier.';
   table();
   show();
 };
@@ -288,6 +362,10 @@ const show=()=>{
   $('home-formation').disabled=!idle;
   $('away-formation').disabled=!idle;
   $('two-player').disabled=!idle;
+  $('api-load').disabled=!idle||apiLoading;
+  $('api-friendly').disabled=!idle||!apiClubs.length;
+  $('api-home').disabled=!idle||!$('api-friendly').checked;
+  $('api-away').disabled=!idle||!$('api-friendly').checked;
   $('record-result').disabled=state.phase!=='finished'
     ||!fixtureBinding||matchRecorded||Boolean(fixtureProblem);
   const candidate=state.phase==='stoppage'?state.refereeReviewCandidate:null;
@@ -324,6 +402,10 @@ $('reset').addEventListener('click',resetMatch);
 $('home-formation').addEventListener('change',resetMatch);
 $('away-formation').addEventListener('change',resetMatch);
 $('two-player').addEventListener('change',resetMatch);
+$('api-load').addEventListener('click',loadApiClubs);
+$('api-friendly').addEventListener('change',resetMatch);
+$('api-home').addEventListener('change',resetMatch);
+$('api-away').addEventListener('change',resetMatch);
 $('sub-team').addEventListener('change',refreshSubs);
 $('substitute').addEventListener('click',()=>{
   const result=sim.substitute($('sub-team').value,$('sub-out').value,$('sub-in').value);
