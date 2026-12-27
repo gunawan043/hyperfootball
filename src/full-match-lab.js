@@ -10,6 +10,7 @@ import {fetchRosterSource,readBoundedSourceBody} from './roster-source-client.js
 import {apiFriendlyClubs,buildApiFriendlySetup,buildRealMatchSetup} from './full-match-api-bridge.js';
 import {describeTeamProfile} from './api-club-profile.js';
 import {fetchElevenReadiness} from './eleven-live-readiness.js';
+import {fetchApiQuotaStatus} from './api-quota-status.js';
 import {practiceEntry} from './practice-entry.js';
 
 const $=id=>document.getElementById(id);
@@ -63,6 +64,7 @@ let apiClubs=[];
 let apiLoading=false;
 let realReady=false;
 let statsLoading=false;
+let quotaLoading=false;
 let statsPage=0;
 let statsAvailablePages=0;
 let sim;
@@ -196,6 +198,23 @@ const fetchStatsPage=async page=>{
         :'Statistik belum tersedia atau server belum diaktifkan. Skuad tidak berubah.';
   }finally{
     statsLoading=false;show();
+  }
+};
+const loadQuotaStatus=async()=>{
+  if(quotaLoading)return;
+  quotaLoading=true;
+  $('quota-refresh').disabled=true;
+  $('quota-status').textContent='Membaca penghitung D1 tanpa meminta data ke API-Football...';
+  try{
+    const result=await fetchApiQuotaStatus({signal:AbortSignal.timeout(10000)});
+    $('quota-status').textContent=result.text;
+    $('quota-status').dataset.state=result.state;
+  }catch{
+    $('quota-status').textContent='Status kuota tidak dapat diperiksa saat ini. Skuad tersimpan tidak berubah.';
+    $('quota-status').dataset.state='unknown';
+  }finally{
+    quotaLoading=false;
+    $('quota-refresh').disabled=false;
   }
 };
 const populateApiOptions=()=>{
@@ -568,6 +587,7 @@ $('home-formation').addEventListener('change',resetMatch);
 $('away-formation').addEventListener('change',resetMatch);
 $('two-player').addEventListener('change',resetMatch);
 $('api-load').addEventListener('click',loadApiClubs);
+$('quota-refresh').addEventListener('click',loadQuotaStatus);
 $('api-friendly').addEventListener('change',resetMatch);
 $('api-home').addEventListener('change',()=>{
   renderClubProfiles();updateStatsTeamLabels();resetStats();resetMatch();
