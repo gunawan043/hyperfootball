@@ -1,5 +1,18 @@
 # PM Status — 2026-12-27
 
+## DATA-04 — integrated API sync resilience (27 Desember 2026)
+
+[PR #49](https://github.com/gunawan043/hyperfootball/pull/49) **sudah digabung** ke `main` pada commit [`4f68c2e`](https://github.com/gunawan043/hyperfootball/commit/4f68c2e54dde799259b20b95abe6eab7e68819ce).
+
+- [CI PR #49](https://github.com/gunawan043/hyperfootball/actions/runs/52057240479): **445/445 tes lulus**, build produksi berhasil.
+- [Browser/WebGL PR #49](https://github.com/gunawan043/hyperfootball/actions/runs/52057240469): **lulus** pada SHA final `7c0e0cdf`; mencakup game, kontrol, laboratorium 11v11 dan regresi antarmuka.
+- Perubahan: metadata `stale` tidak hilang ketika digabung/disimpan, transparansi usia sumber per klub, streaming 2 MiB dengan penolakan redirect, data D1 `/api/roster-status` tanpa request provider, dan skrip `npm run check:live-api` untuk pemeriksaan publik tanpa credentials di CLI.
+- **Gate nyata masih terbuka:** API key pada secret Site dan URL deployment produksi belum diberikan/diverifikasi. Data feed live belum boleh diklaim berhasil, dan nilai OVR yang tidak berasal dari sumber kredibel tetap kosong.
+
+---
+
+
+
 ## DATA-04 — diagnostics & stable stale information (2026-12-27)
 
 Source branch: `feat/api-roster-freshness-diagnostics`.
