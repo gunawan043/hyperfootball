@@ -714,6 +714,30 @@ try {
     && !document.body.classList.contains('is-match'), null, { timeout: 10000 });
   await screenshot('05-training.png');
 
+  // CORE-09: the actual game canvas must publish meaningful device-local
+  // diagnostic counters while WebGL is drawing, not fabricated placeholder
+  // values or an isolated benchmark's statistics.
+  await page.evaluate(() => {
+    const toggle = document.querySelector('#show-performance');
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await page.waitForFunction(() => {
+    const number = id => Number(document.getElementById(id)?.textContent?.replace(/[^0-9.]/g, ''));
+    return !document.querySelector('#performance-meter')?.classList.contains('hidden')
+      && number('fps-value') > 0
+      && number('frame-p95-value') > 0
+      && number('draw-calls-value') > 0
+      && number('triangles-value') > 0;
+  }, null, { timeout: 30000 });
+  const telemetry = await page.evaluate(() => ({
+    fps: document.getElementById('fps-value').textContent,
+    frameP95Ms: document.getElementById('frame-p95-value').textContent,
+    calls: document.getElementById('draw-calls-value').textContent,
+    triangles: document.getElementById('triangles-value').textContent,
+  }));
+  await writeFile(new URL('game-render-metrics.json', out), JSON.stringify(telemetry, null, 2));
+
   // CORE-06: exercise an actual WebGL driver loss during an active match.
   // Losing the context must suspend rendering/input and provide an explicit
   // recovery action rather than silently continuing a broken scene.
@@ -732,6 +756,8 @@ try {
     'WebGL loss must explicitly report that rendering has stopped');
   check(await page.locator('#retry-button').isVisible(),
     'WebGL loss must show a reload recovery action');
+  check((await page.locator('#fps-value').innerText()) === '—',
+    'WebGL loss must clear stale FPS rather than reporting callbacks as rendered frames');
   await page.waitForTimeout(250);
   check(pageErrors.length === 0, 'WebGL loss produced an uncaught page exception: ' + pageErrors.join(' | '));
 
