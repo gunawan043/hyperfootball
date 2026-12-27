@@ -10,6 +10,7 @@ import './fc-kickoff.css';
 import { FIELD } from './simulation.js';
 import { createGameRenderer } from './renderer.js';
 import { GameSession } from './session.js';
+import { createFrameClock } from './frame-clock.js';
 import { createPlayerProfileUI } from './player-profile-ui.js';
 import { createDemoCatalog, mergeCatalog, createDefaultLineup, createMatchSetup } from './roster.js';
 import { createSquadUI } from './fc-squad-ui.js';
@@ -1180,22 +1181,14 @@ syncModeUI();
 try {
   view = createGameRenderer($('game'), $('player-labels'), simulation.state, preferences);
   controls.loading.classList.add('done');
-  let previous = performance.now();
-  let accumulator = 0;
-  const fixedStep = 1 / 60;
+  const frameClock = createFrameClock();
   function frame(now) {
-    const frameGap = Math.max(now - previous, 0);
-    const dt = Math.min(frameGap / 1000, 0.075);
-    previous = now;
-    accumulator += dt;
-    while (accumulator >= fixedStep) {
-      if (started && !activeModal && !session.playback) {
-        session.step(fixedStep, readInput());
-        edges.passPressed = edges.switchPressed = edges.shootReleased = edges.tacklePressed = false;
-        awayEdges.passPressed = awayEdges.switchPressed = awayEdges.shootReleased = awayEdges.tacklePressed = false;
-      }
-      accumulator -= fixedStep;
-    }
+    const running = started && !activeModal && !session.playback && !document.hidden;
+    const { delta: dt, gapMs: frameGap } = frameClock.advance(now, running, fixedStep => {
+      session.step(fixedStep, readInput());
+      edges.passPressed = edges.switchPressed = edges.shootReleased = edges.tacklePressed = false;
+      awayEdges.passPressed = awayEdges.switchPressed = awayEdges.shootReleased = awayEdges.tacklePressed = false;
+    });
     if (session.playback && !replayUIActive) enterReplayUI();
     // Team Management is an opaque, full-screen editor. A live Three.js
     // render behind it has no user-visible benefit and can starve mouse,
