@@ -1,3 +1,4 @@
+import {refereeReviewEligibility} from './full-match-referee-review.js';
 import { FULL_FIELD, demoFullMatchSetup, fullFormationPosition, canOccupyFullSlot } from './full-match-formations.js';
 import {computeFullMatchClock,normaliseAddedTime} from './full-match-clock.js';
 import { checkOffside, evaluateTackle, applyCard, checkSubstitution,
@@ -89,6 +90,24 @@ export class FullMatchSimulation {
   get awayControlled(){return this.state.players.find(p=>p.id===this.state.awayControlledId);}
   get half(){return this.state.period;}
   snapshot(){return structuredClone(this.state);}
+  /**
+   * Review ELIGIBILITY for the most recent penalty/dismissal while stopped.
+   * This read-only hook cannot inspect footage or overturn a referee call.
+   * Future video observers must supply verified clearError independently.
+   */
+  reviewRefereeDecision({incident=null,clearError=false,cornerReviewEnabled=false}={}){
+    const pending=this.state.refereeReviewCandidate;
+    if(!pending||this.state.phase!=='stoppage')
+      return Object.freeze({eligible:false,mayCorrect:false,reason:'no-pending-review'});
+    const kind=incident??pending.incident;
+    if(kind!==pending.incident&&kind!==pending.cardIncident)
+      return Object.freeze({eligible:false,mayCorrect:false,reason:'incident-not-pending'});
+    const result=refereeReviewEligibility({
+      incident:kind,clearError,beforeRestart:true,cornerReviewEnabled,
+    });
+    return Object.freeze({...result,incident:kind,
+      decisionEventId:pending.decisionEventId});
+  }
   _event(type,text,data={}) {
     const entry={id:++this._eventSequence,type,text,...data};
     this.state.lastEvent=entry;
@@ -117,7 +136,7 @@ export class FullMatchSimulation {
       ...(this.localMultiplayer?{awayControlledId:null,playerMode:'local'}:{}),
       restart:null,offsidePending:null,restartOrigin:null,directRestart:null,
       // Open-play keeper possession only: goal kicks are taken with the foot.
-      keeperControl:null,advantage:null,
+      keeperControl:null,advantage:null,refereeReviewCandidate:null,
       // Explicit ball origin prevents every team-mate touch being mistaken
       // for a deliberately kicked ball to the goalkeeper (Law 12).
       ballDelivery:null,keeperFootRestriction:null,keeperHandsReleased:null,
@@ -164,6 +183,7 @@ export class FullMatchSimulation {
     this.state.directRestart=null;
     this.state.keeperControl=null;
     this.state.advantage=null;
+    this.state.refereeReviewCandidate=null;
     this.state.ballDelivery=null;
     this.state.keeperFootRestriction=null;
     this.state.keeperHandsReleased=null;
@@ -218,6 +238,7 @@ export class FullMatchSimulation {
     const restart=this.state.restart;
     const side=restart.side,spot=restart.spot;
     if(restart.type==='kickoff') {
+      this.state.refereeReviewCandidate=null;
       this._prepareKickoff(side);
       this.state.phase='playing';
       this._openWindow={home:false,away:false};
@@ -228,6 +249,7 @@ export class FullMatchSimulation {
       this._outfield(side).reduce((a,b)=>
         !a||distance(b,spot)<distance(a,spot)?b:a,null);
     if(!taker)return false;
+    this.state.refereeReviewCandidate=null;
     taker.x=clamp(spot.x,-FULL_FIELD.width/2+1,FULL_FIELD.width/2-1);
     taker.z=clamp(spot.z,-FULL_FIELD.length/2+1,FULL_FIELD.length/2-1);
     this.state.ball={x:spot.x,z:spot.z,y:FULL_FIELD.ballRadius,
@@ -264,6 +286,7 @@ export class FullMatchSimulation {
       text='Advantage recalled: direct free kick for '+pending.side;
     }
     this.state.advantage=null;
+    this.state.refereeReviewCandidate=null;
     this.state.phase='stoppage';
     this.state.restart={type,side,spot:{x:spot.x,z:spot.z}};
     this.state.ball.owner=null;
@@ -487,11 +510,13 @@ export class FullMatchSimulation {
     }
     if(result.foul){
       this.state.stats[player.team].fouls++;
+      let cardIncident=null;
       if(result.card){
         const record=applyCard(player.discipline,result.card);
         player.discipline={yellow:record.yellow,red:record.red};
         if(result.card==='yellow')this.state.stats[player.team].yellows++;
         if(record.sentOff){
+          cardIncident=record.reason==='second-yellow'?'second-caution':'direct-red';
           this.state.stats[player.team].reds++;
           player.active=false;player.bench=false;
           if(this._selected(player.team)?.id===player.id)this._switch(player.team);
@@ -517,6 +542,15 @@ export class FullMatchSimulation {
         : result.spot;
       this._stop(result.type,owner.team,mark,
         result.type+' awarded to '+owner.team);
+      if(this.state.restart?.type==='penalty'||cardIncident){
+        this.state.refereeReviewCandidate={
+          incident:this.state.restart.type==='penalty'?'penalty':cardIncident,
+          cardIncident,offenderId:player.id,awardedTo:owner.team,
+          originalCard:result.card??null,
+          foulSpot:{x:result.spot.x,z:result.spot.z},
+          decisionEventId:this.state.lastEvent.id,
+        };
+      }
       return;
     }
     if(distance(player,owner)<1.4){
