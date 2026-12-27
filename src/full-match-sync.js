@@ -89,6 +89,7 @@ export class LockstepJournal {
     this.inputs=new Map();
     this.lastSequence={home:-1,away:-1};
     this.confirmed=[];
+    this.lastConfirmedFrame=startFrame-1;
     this.desync=null;
   }
   submit(packet) {
@@ -138,9 +139,11 @@ export class LockstepJournal {
     return {frame,home:entry.home.input,away:entry.away.input};
   }
   confirm(frame,state){
-    if(frame!==this.nextFrame-1)throw new RangeError('Must confirm last consumed frame');
+    if(frame!==this.nextFrame-1||frame!==this.lastConfirmedFrame+1)
+      throw new RangeError('Must confirm each consumed frame exactly once, in order');
     const hash=stateFingerprint(state);
     this.confirmed.push({frame,hash});
+    this.lastConfirmedFrame=frame;
     if(this.confirmed.length>this.maxBufferedFrames)this.confirmed.shift();
     return hash;
   }
