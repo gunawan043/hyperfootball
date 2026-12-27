@@ -60,6 +60,22 @@ status ini **hanya membaca D1 dan tidak menghabiskan request**.
 `liveVerified:false` tetap berarti status tidak menguji autentikasi
 langsung.
 
+## Monitor kuota langsung di pertandingan 11v11
+
+Di panel klub API terdapat tombol **PERIKSA KUOTA TANPA REQUEST API**.
+Satu klik hanya membaca `/api/roster-status` dari D1, sehingga
+**tidak menggunakan kuota provider**. Panel menampilkan:
+- Sisa request **anggaran Worker** (maksimum 80/hari UTC).
+- Sisa request **anggaran menit** (maksimum 8/menit UTC).
+- Waktu reset harian dalam **WITA**.
+- Peringatan saat anggaran habis atau provider melaporkan
+  sisa request sampai 20 atau kurang.
+
+Status tanpa `quota`/database yang belum siap ditampilkan sebagai
+belum tersedia, bukan diperkirakan dengan angka buatan.
+Penghitung lokal D1 ini **tidak mencakup** penggunaan key
+langsung dari dashboard penyedia atau proyek lain.
+
 ## Pengumpulan statistik pemain sesuai permintaan
 
 Untuk data pertandingan, `/players/squads` tetap pilihan utama (1 request
