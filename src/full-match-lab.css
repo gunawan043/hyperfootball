@@ -48,6 +48,7 @@ canvas{display:block;width:min(100%,830px);height:auto;max-height:min(70vh,690px
 .panel select{width:100%;min-height:32px;background:#101f2b;border:1px solid #a1abb56b;border-radius:2px;padding:5px 7px;color:#fff;font-size:12px}
 .panel .mode-row{display:flex;align-items:center;gap:7px;font-size:11px;color:#dce2dc;cursor:pointer}
 .panel .mode-row input{accent-color:#baf2a4}
+.panel #api-friendly-row[hidden]{display:none}
 .divider{height:1px;background:#8ba6b33d;margin:15px 0}
 #table{font-size:10px;margin:8px 0 11px}
 .rank{display:grid;grid-template-columns:1fr 25px 25px 25px;gap:4px;padding:6px 5px;border-bottom:1px solid #c3d9dd22}
