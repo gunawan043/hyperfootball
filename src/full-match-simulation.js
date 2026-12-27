@@ -2,7 +2,8 @@ import { FULL_FIELD, demoFullMatchSetup, fullFormationPosition, canOccupyFullSlo
 import {computeFullMatchClock,normaliseAddedTime} from './full-match-clock.js';
 import { checkOffside, evaluateTackle, applyCard, checkSubstitution,
   keeperInsideOwnPenaltyArea, goalkeeperEightSecondCorner,
-  shouldPlayAdvantage, assessFoulOpportunity, directRestartGoalDecision, goalkeeperHandDecision,
+  shouldPlayAdvantage, assessFoulOpportunity, decideOpportunityCard,
+  FULL_RULES, directRestartGoalDecision, goalkeeperHandDecision,
   evaluateHandball, opponentTouchOffsideDecision,
   offsideInterferenceDecision } from './full-match-rules.js';
 
@@ -445,16 +446,13 @@ export class FullMatchSimulation {
       this._stop('direct-free-kick',pending.side,pending.spot,
         'Advantage recalled after losing possession');
   }
-  _tackle(player){
-    // Fair play: a substitute, dismissed player or an athlete at a dead ball
-    // cannot initiate a challenge, even through an internal/API call.
+  _tackle(player,{attemptToPlayBall=true}={}){
+    // A bench or dismissed player, or anyone during a dead ball, cannot foul.
     if(this.state.phase!=='playing'||!player?.active||player.discipline?.red)return;
     const owner=this._actor(this.state.ball.owner);
     if(!owner||owner.team===player.team)return;
     if(this.state.keeperControl?.keeperId===owner.id&&this.state.keeperControl.hands){
-      if(distance(player,owner)<=1.55){
-        // Contact on a keeper controlling the ball with the hands is a
-        // direct-free-kick offence. Merely approaching is not a foul.
+      if(distance(player,owner)<=FULL_RULES.tackleDistance){
         this.state.stats[player.team].fouls++;
         this._stop('direct-free-kick',owner.team,{x:owner.x,z:owner.z},
           'Illegal challenge against goalkeeper in hand control');
@@ -464,8 +462,14 @@ export class FullMatchSimulation {
     const v={x:player.vx-owner.vx,z:player.vz-owner.vz};
     const force=clamp(Math.hypot(v.x,v.z)/9,0,1);
     const fromBehind=(owner.z-player.z)*dirFor(owner.team,this.state.period)<-0.3;
+    // A pressing/tackle input is an observed attempt. A foul from a non-ball
+    // action must explicitly pass attemptToPlayBall:false. The ball must also
+    // be physically challengeable; near the opponent alone is not enough.
+    const ballChallenge=attemptToPlayBall===true
+      &&this.state.ball.owner===owner.id
+      &&distance(player,this.state.ball)<=FULL_RULES.tackleDistance;
     let result=evaluateTackle({tackler:player,victim:owner,ball:this.state.ball,
-      fromBehind,playedBall:distance(player,this.state.ball)<.6&&force<.5,
+      fromBehind,playedBall:ballChallenge&&distance(player,this.state.ball)<.6&&force<.5,
       force,field:FULL_FIELD,attackDirection:dirFor(owner.team,this.state.period)});
     if(result.foul && result.card!=='red'){
       const opportunity=assessFoulOpportunity({
@@ -473,14 +477,12 @@ export class FullMatchSimulation {
         field:FULL_FIELD,attackDirection:dirFor(owner.team,this.state.period),
         controlled:this.state.ball.owner===owner.id,
       });
-      // A genuine challenge for the ball in the penalty area would normally
-      // reduce DOGSO from red to yellow. This simplified engine cannot infer
-      // that from proximity alone, so it conservatively cautions in the area.
-      const sanction=opportunity.kind==='dogso'
-        ? (result.type==='penalty'?'yellow':'red')
-        : opportunity.kind==='spa'?'yellow':null;
-      if(sanction){
-        result={...result,card:sanction,opportunity:opportunity.kind};
+      const sanction=decideOpportunityCard({
+        decision:result,opportunity,attemptToPlayBall:ballChallenge,
+      });
+      if(opportunity.kind){
+        result={...result,card:sanction.card,
+          opportunity:opportunity.kind,cardReason:sanction.reason};
       }
     }
     if(result.foul){
@@ -494,7 +496,8 @@ export class FullMatchSimulation {
           player.active=false;player.bench=false;
           if(this._selected(player.team)?.id===player.id)this._switch(player.team);
         }
-        this._event('card',result.card+' for '+player.name,{playerId:player.id});
+        this._event('card',result.card+' for '+player.name,
+          {playerId:player.id,reason:result.cardReason??'contact-severity'});
       }
       if(!this.state.advantage && shouldPlayAdvantage({
         decision:result,victim:owner,ballOwnerId:this.state.ball.owner,
