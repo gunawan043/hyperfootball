@@ -456,3 +456,44 @@ test('renderer diagnostics reflect the latest real draw and are immutable', t =>
   assert.equal(view.diagnostics().disposed, true);
   assert.equal(gpuStub.disposals, 1);
 });
+
+
+test('browser zoom or monitor DPR changes update the framebuffer without redundant viewport reallocations', t => {
+  const previousDpr = window.devicePixelRatio;
+  t.after(() => { window.devicePixelRatio = previousDpr; });
+  window.devicePixelRatio = 1;
+  const { canvas, view, gpuStub } = harness(t, new FootballSimulation().state, { quality: 'medium' });
+  let sizeCalls = 0;
+  const originalSetSize = gpuStub.setSize.bind(gpuStub);
+  gpuStub.setSize = (...args) => { sizeCalls++; originalSetSize(...args); };
+
+  view.resize();
+  view.resize();
+  assert.equal(sizeCalls, 0, 'unchanged canvas dimensions must not reallocate WebGL drawing buffer');
+
+  window.devicePixelRatio = 2;
+  view.resize();
+  assert.equal(gpuStub.pixelRatio, 1.25, 'medium quality caps display DPR after monitor move');
+  assert.equal(sizeCalls, 0, 'DPR-only changes do not require a redundant CSS viewport resize');
+  view.resize();
+  assert.equal(sizeCalls, 0);
+
+  canvas.clientWidth = 390.9;
+  canvas.clientHeight = 844.7;
+  view.resize();
+  assert.deepEqual(gpuStub.size, { width: 390, height: 844 });
+  assert.equal(sizeCalls, 1);
+  view.resize();
+  assert.equal(sizeCalls, 1);
+
+  view.setQuality('high');
+  assert.equal(gpuStub.pixelRatio, 1.5);
+  window.devicePixelRatio = -2;
+  view.resize();
+  assert.equal(gpuStub.pixelRatio, 1, 'invalid DPR must fall back to safe pixel ratio');
+  window.devicePixelRatio = Number.POSITIVE_INFINITY;
+  view.resize();
+  assert.equal(gpuStub.pixelRatio, 1, 'nonfinite DPR must fall back to safe pixel ratio');
+  view.setQuality('low');
+  assert.equal(gpuStub.pixelRatio, 1);
+});
