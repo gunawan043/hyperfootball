@@ -113,8 +113,14 @@ export function createSquadUI({ container, onApply, onClose }) {
     const node = button(text, 'fc-source-badge', () => refreshSource());
     node.dataset.status = source.status;
     node.disabled = source.status === 'loading';
-    node.title = source.message + ' Klik untuk memeriksa sumber lagi.';
-    node.setAttribute('aria-label', text + '. ' + source.message + ' Tekan untuk memeriksa ulang.');
+    const lastSourceDate = source.oldestRetrievedAt
+      ? new Date(source.oldestRetrievedAt).toLocaleDateString('id-ID') : null;
+    const freshness = source.staleClubs
+      ? ' ' + source.staleClubs + ' klub menggunakan data cache lama.' : '';
+    const age = lastSourceDate ? ' Pengambilan tertua: ' + lastSourceDate + '.' : '';
+    node.title = source.message + freshness + age + ' Klik untuk memeriksa sumber lagi.';
+    node.setAttribute('aria-label', text + '. ' + source.message + freshness + age
+      + ' Tekan untuk memeriksa ulang.');
     return node;
   }
 
