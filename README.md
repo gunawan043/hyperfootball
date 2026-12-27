@@ -31,6 +31,25 @@ API-Football menggunakan header `x-apisports-key`, dan endpoint skuad
 lihat [dokumentasi resmi](https://www.api-football.com/documentation_v3).
 Key hanya digunakan dari Worker server, bukan browser.
 
+## DATA-08 — panel status cache dan kuota tanpa request provider
+
+Halaman pertandingan 11v11 menyediakan tombol
+**CEK STATUS API · TANPA KUOTA**. Tombol ini membaca
+`GET /api/roster-status` langsung dari Worker/D1 tanpa membuat
+request ke penyedia API-Football. Panel menampilkan klub terkonfigurasi,
+jumlah cache skuad segar/lama, penundaan percobaan ulang,
+pemakaian/sisa **anggaran Worker 80 request/hari**, anggaran
+8 request/menit, waktu cache terakhir dan reset UTC yang diperlihatkan
+dalam WITA.
+
+Nilai ini adalah **hanya counter lokal Worker**, bukan kuota total
+akun API-Football yang mungkin dipakai aplikasi lain.
+Status `configured` dan dua cache segar bukan bukti autentikasi
+provider saat ini atau bukti semua 22 pemain memenuhi syarat.
+Game tetap menegakkan validasi dua skuad API-Football berbeda untuk
+membuka pertandingan 11v11. Tidak ada secret atau ID klub
+ditampilkan pada status endpoint.
+
 ## DATA-07 — statistik musim pemain opsional, hemat API Free
 
 Layar 11v11 sekarang menyediakan pembaca **statistik performa musim pemain**
