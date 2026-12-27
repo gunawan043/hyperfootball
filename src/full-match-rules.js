@@ -257,6 +257,39 @@ export function assessFoulOpportunity({victim,offender,defenders,field,
   return none;
 }
 
+/**
+ * 2026/27 Law 12, simplified disciplinary priority for goal opportunities.
+ *
+ * Inside the box, DOGSO is a caution ONLY when an actual attempt / challenge
+ * for the ball was observed. Holding/pushing or an impossible ball challenge
+ * remains a sending-off. Outside the box DOGSO is a sending-off regardless.
+ * A penalty for an actual ball challenge also exempts a tactical SPA yellow.
+ * Independent excessive-force reds and reckless yellows are never reduced.
+ *
+ * `attemptToPlayBall` must come from the observed action; proximity by itself
+ * must not be mistaken for intent. This is a gameplay approximation.
+ */
+export function decideOpportunityCard({decision,opportunity,
+  attemptToPlayBall=false}={}) {
+  const existing=decision?.card??null;
+  if(![null,'yellow','red'].includes(existing))
+    throw new TypeError('Unknown underlying foul card');
+  const outcome=(card,reason)=>Object.freeze({card,reason});
+  if(!decision?.foul)return outcome(existing,'no-foul');
+  if(existing==='red')return outcome('red','independent-serious-foul-play');
+  if(opportunity?.kind==='dogso') {
+    if(decision.type==='penalty'&&attemptToPlayBall===true)
+      return outcome('yellow','dogso-penalty-genuine-ball-challenge');
+    return outcome('red','dogso-no-penalty-ball-exception');
+  }
+  if(opportunity?.kind==='spa') {
+    if(decision.type==='penalty'&&attemptToPlayBall===true)
+      return outcome(existing,'spa-penalty-ball-challenge-exception');
+    return outcome('yellow','stopping-promising-attack');
+  }
+  return outcome(existing,'no-extra-opportunity-sanction');
+}
+
 /** A foul only occurs on a *deliberate* tackle attempt in contact distance. */
 export function evaluateTackle({tackler,victim,ball,fromBehind=false,playedBall=false,
   force=0,field,attackDirection}={}) {
