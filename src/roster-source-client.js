@@ -35,6 +35,7 @@ export function applyRosterSource(currentCatalog, payload, { responseOK = true }
   const resolvedStatus = staleClubs && status === 'ready' ? 'partial' : status;
   return {
     status: resolvedStatus, catalog, importedClubs: imported.length,
+    importedClubIds: imported.map(club=>club.id),
     staleClubs, oldestRetrievedAt: dates[0] ?? null,
     message: safeMessage(payload.message, resolvedStatus),
     retrievedAt: typeof payload.catalog.source?.retrievedAt === 'string'
