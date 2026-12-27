@@ -5,7 +5,7 @@ import { createFrameMetrics } from '../src/frame-metrics.js';
 test('measures browser frame cadence and preserves real WebGL counters', () => {
   const meter = createFrameMetrics({ windowMs: 100 });
   assert.equal(meter.sample(0, 0, {}), null);
-  for (let i = 1; i < 6; i++) meter.sample(i * 20, 20, {});
+  for (let i = 1; i < 5; i++) meter.sample(i * 20, 20, {});
   const s = meter.sample(100, 20, { drawCalls: 42, triangles: 12345, visibleAthletes: 10 });
   assert.equal(s.fps, 50);
   assert.equal(s.frameP95Ms, 20);
