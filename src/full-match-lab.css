@@ -45,6 +45,14 @@ canvas{display:block;width:min(100%,830px);height:auto;max-height:min(70vh,690px
 .panel .hint{font-size:10px;color:#a7b9b9}
 .panel .club-meta{margin:2px 0 10px;color:#bfdac5;line-height:1.45;
   padding:6px 8px;border-left:2px solid #78a994;background:#142b2c;}
+.api-quota-box{border:1px solid #8cae9c55;background:#152d2d;
+  padding:8px 10px;margin:8px 0 10px;min-width:0;}
+.api-quota-box strong{font-size:10px;letter-spacing:.045em;color:#d7edce;}
+.api-quota-box #api-quota-status{margin:6px 0;font-size:10px;line-height:1.55;}
+.api-quota-box[data-state="paused"]{border-color:#e5a98580;}
+.api-quota-box progress{width:100%;height:8px;accent-color:#a7e4bd;}
+.api-quota-box progress[hidden]{display:none;}
+.api-quota-box #api-quota-refresh{font-size:10px;margin:7px 0 0;}
 
 .panel .practice-hint:not([hidden]){display:block;padding:10px 12px;background:#1e4038;color:#dbf4d5;border-left:3px solid #b2efab;line-height:1.5;font-size:11px}
 .panel label{display:grid;gap:6px;margin:10px 0;font-size:10px;font-weight:850;color:#b4d9c2}

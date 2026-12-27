@@ -29,6 +29,26 @@ Rujukan:
 - https://www.api-football.com/news/post/how-ratelimit-works
 - https://www.api-football.com/news/post/how-to-get-all-data-from-a-league-with-api-football
 
+## Pemantauan pemakaian pada layar 11v11 dan 5v5
+
+- `/full-match-lab.html?mode=real` menampilkan ringkasan
+  `GET /api/roster-status` di panel API. Tombol pemeriksaan
+  manual tidak memanggil penyedia dan tidak mengubah cache.
+- `/?practice=5v5` menunjukkan ringkasan yang sama setelah
+  mencoba memuat klub. Cache roster tetap digunakan dan game
+  dapat bermain dengan tim demo saat provider tidak siap.
+- `workerRequestsToday` adalah **jumlah reservasi outbound Worker**,
+  bukan sisa kuota akun API-Football; penghitungan ini tidak bisa
+  mendeteksi aplikasi lain yang memakai kunci sama.
+- Kuota internal habis, batas per menit sementara, atau sinyal
+  `providerNearLimit` menghasilkan pesan berbeda. Status
+  `liveVerified:false` tetap berarti autentikasi penyedia tidak
+  diuji oleh endpoint status.
+- Respons lama tanpa field `quota`, field yang tidak konsisten,
+  atau database yang tidak terhubung menampilkan informasi
+  `belum tersedia`, **bukan** 100 request gratis yang diduga tersisa.
+  Manual refresh hanya memperbarui tampilan.
+
 ## Batas internal baru, lebih aman daripada paket Free
 
 | Batas | Provider Free | Hyperfootball Worker |

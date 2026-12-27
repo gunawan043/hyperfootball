@@ -836,6 +836,20 @@ try {
 
   // Direct 5v5 practice: real API-club data is fetched by the same-origin
   // Worker, but not persisted just by visiting the training shortcut.
+  // Quota telemetry comes from a public, cache-only Worker diagnostic.
+  const freeStatus={status:'configured',liveVerified:false,
+    clubsConfigured:2,selectionMode:'allowlisted-ids',
+    cache:{cachedClubs:2,freshClubs:2,staleClubs:0},
+    quota:{workerRequestsToday:4,workerDailyLimit:80,
+      workerRemainingToday:76,workerRequestsThisMinute:2,
+      workerMinuteLimit:8,workerRemainingThisMinute:6,
+      providerNearLimit:false,source:'worker-local-reservations',
+      nextDailyResetAt:'2026-12-28T00:00:00.000Z'},
+  };
+  await page.route('**/api/roster-status',route=>route.fulfill({
+    status:200,contentType:'application/json',
+    body:JSON.stringify(freeStatus),
+  }));
   await page.route('**/api/squads', sourceRoute);
   await page.goto('http://127.0.0.1:4173/?practice=5v5', {
     waitUntil:'domcontentloaded',
@@ -844,6 +858,10 @@ try {
     ?.textContent?.includes('KLUB API:'),null,{timeout:15000});
   check(await page.locator('#practice-api').isVisible(),
     'Direct 5v5 practice must surface verified API data and a fallback status');
+  await page.waitForFunction(()=>document.getElementById('practice-api-quota')
+    ?.textContent?.includes('Worker 4/80'),null,{timeout:15000});
+  check((await page.locator('#practice-api-quota').innerText()).includes('BUKAN sisa kuota total akun'),
+    '5v5 shows local Worker quota, not an invented API-Football provider balance');
   check((await page.locator('#menu-home-team').innerText()).toUpperCase().includes('BROWSER'),
     'API training must show the real club identity from the mock');
   check((await page.locator('#start-button-label').innerText())==='MULAI LATIHAN 5V5',
@@ -853,6 +871,7 @@ try {
     &&document.body.classList.contains('is-match')),
     '5v5 practice must start the full match, not the focused 2v1 drill');
   await page.unroute('**/api/squads',sourceRoute);
+  await page.unroute('**/api/roster-status');
 
   // Direct 11v11 practice: real clubs automatically select a non-career
   // friendly, and the competition ledger cannot be updated.
@@ -920,12 +939,19 @@ try {
     'Demo preview must never become a false real match');
   await page.waitForFunction(()=>document.getElementById('api-status')
     ?.textContent?.includes('API_FOOTBALL_KEY'),null,{timeout:15000});
+  await page.waitForFunction(()=>document.getElementById('api-quota-status')
+    ?.textContent?.includes('API-Football belum dikonfigurasi'),null,{timeout:15000});
+  check(await page.locator('#api-quota-progress').isHidden(),
+    'An unconfigured provider must never show a fabricated remaining balance');
   await page.unroute('**/api/roster-status');
-  await page.route('**/api/roster-status',route=>route.fulfill({
-    status:200,contentType:'application/json',
-    body:JSON.stringify({status:'configured',clubsConfigured:2,
-      selectionMode:'allowlisted-ids',liveVerified:false}),
-  }));
+  let quotaStatusRequests=0;
+  await page.route('**/api/roster-status',route=>{
+    quotaStatusRequests++;
+    return route.fulfill({
+      status:200,contentType:'application/json',
+      body:JSON.stringify(freeStatus),
+    });
+  });
   await page.locator('#lab-heading').click();
   await page.keyboard.press('Enter');
   check(await page.evaluate(()=>window.__E11_DIAG__.snapshot().phase)==='ready',
@@ -965,6 +991,19 @@ try {
   check((await page.locator('#api-home-info').innerText()).includes('Fixture Arena')
     &&(await page.locator('#api-away-info').innerText()).includes('Second Arena'),
     '11v11 real-club picker renders both sourced stadium profiles');
+  await page.waitForFunction(()=>document.getElementById('api-quota-status')
+    ?.textContent?.includes('Worker 4/80'),null,{timeout:15000});
+  check(await page.locator('#api-quota-progress').isVisible()
+    && Number(await page.locator('#api-quota-progress').getAttribute('value'))===4,
+    'Main 11v11 shows real numeric Worker-local quota');
+  const priorQuotaCalls=quotaStatusRequests;
+  await page.locator('#api-quota-refresh').click();
+  await page.waitForFunction(expected=>document.getElementById('api-quota-refresh')
+    &&window.__E11_DIAG__?.realReady()===true
+    &&document.getElementById('api-quota-refresh').disabled===false,
+    priorQuotaCalls,{timeout:15000});
+  check(quotaStatusRequests>priorQuotaCalls,
+    'Manual quota refresh must read the same-origin status without touching provider quota');
   // Optional season stats are NEVER loaded merely by opening a 11v11 match.
   // The player explicitly opens a Free-plan page and may request page 2.
   let statsRequests=0;

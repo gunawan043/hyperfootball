@@ -15,6 +15,7 @@ import { createDemoCatalog, mergeCatalog, createDefaultLineup, createMatchSetup 
 import { createSquadUI } from './fc-squad-ui.js';
 import { readKeyboardAxes } from './local-keyboard.js';
 import { fetchRosterSource } from './roster-source-client.js';
+import {fetchApiUsageStatus} from './api-usage-status.js';
 import { practiceEntry, practiceFiveSelection } from './practice-entry.js';
 
 const $ = id => document.getElementById(id);
@@ -368,6 +369,23 @@ function chooseMode(mode) {
  * A validated new setup is committed atomically only in local session memory.
  * Failure keeps the previous demo / user-provided roster untouched.
  */
+/**
+ * Status-only read: no quota is consumed by this check, and the result is
+ * the Worker reservation ledger, not the provider's complete account usage.
+ */
+async function refreshPracticeQuota() {
+  const indicator=$('practice-api-quota');
+  if(!indicator)return;
+  try {
+    const info=await fetchApiUsageStatus({signal:AbortSignal.timeout(10000)});
+    indicator.textContent=info.available?info.detail
+      :info.headline+' '+info.detail;
+    indicator.dataset.state=info.state;
+  }catch {
+    indicator.textContent='Pemakaian API belum dapat diperiksa; sumber lokal tetap aman.';
+    indicator.dataset.state='unavailable';
+  }
+}
 async function loadPracticeFive() {
   if (!practiceFive || selectedMode !== 'match' || started || activeModal
     || practiceLoading) return;
@@ -413,6 +431,7 @@ async function loadPracticeFive() {
   } finally {
     practiceLoading=false;
     syncModeUI();
+    if(practiceFive)void refreshPracticeQuota();
   }
 }
 

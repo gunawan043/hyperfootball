@@ -61,6 +61,12 @@
     <p class="hint">Dua klub nyata dibutuhkan untuk pertandingan 11v11 utama. API-Football menyediakan identitas dan skuad; penempatan posisi bersifat sementara, OVR dan model atlet belum diverifikasi. Mode demo dan karier tersedia di layar terpisah.</p>
     <button id="api-load" type="button" class="secondary">MUAT KLUB API</button>
     <p id="api-status" class="hint" role="status">Belum memeriksa sumber API.</p>
+    <section class="api-quota-box" aria-label="Penggunaan kuota API-Football">
+      <strong>PEMAKAIAN API · PAKET GRATIS</strong>
+      <p id="api-quota-status" role="status" class="hint">Belum memeriksa penggunaan Worker.</p>
+      <progress id="api-quota-progress" max="80" value="0" hidden aria-label="Request Worker yang dipakai hari ini"></progress>
+      <button type="button" class="secondary" id="api-quota-refresh">CEK KUOTA · TANPA REQUEST PENYEDIA</button>
+    </section>
     <label class="mode-row" id="api-friendly-row"><input type="checkbox" id="api-friendly" disabled> LAGA PERSAHABATAN API</label>
     <label>HOME · KLUB
       <select id="api-home" disabled></select>
