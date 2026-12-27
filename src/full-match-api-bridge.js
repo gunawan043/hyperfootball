@@ -31,3 +31,23 @@ export function buildApiFriendlySetup({
   // Slot assignment is provisional, not a provider claim of playing position.
   return fullMatchSetup({home,away,homeFormation,awayFormation});
 }
+
+/**
+ * Main 11v11 MATCH mode: never substitute fictional opponents for a
+ * supposedly real fixture. Both sides must come from the current validated
+ * API response and pass the eleven-player / goalkeeper requirements.
+ * Ratings, faces and precise positions remain unverified.
+ */
+export function buildRealMatchSetup({
+  catalog, homeId, awayId, homeFormation='4-3-3',awayFormation='4-3-3',
+}={}) {
+  const clubs=apiFriendlyClubs(catalog);
+  if(typeof homeId!=='string'||typeof awayId!=='string'
+    ||homeId===awayId)
+    throw new TypeError('Pertandingan 11v11 membutuhkan dua klub API berbeda.');
+  const home=clubs.find(club=>club.id===homeId);
+  const away=clubs.find(club=>club.id===awayId);
+  if(!home||!away)throw new RangeError(
+    'Pilih dua klub nyata yang tersedia dari respons API saat ini.');
+  return fullMatchSetup({home,away,homeFormation,awayFormation});
+}

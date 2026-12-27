@@ -24,6 +24,14 @@ button.secondary{background:#263e43;color:#e8f1ee;border-color:#718b9177;width:1
 .scoreboard #score{font-size:25px;font-weight:900;white-space:nowrap;color:#f8ffe9}
 .scoreboard .clock{font-size:13px;color:#c4e6b5;min-width:50px}
 .canvas-wrap{min-width:0;position:relative;display:grid;place-items:center;background:#0d1c24;overflow:hidden;border:1px solid #aac6cd48;min-height:0}
+.real-match-gate:not([hidden]){position:absolute;inset:0;background:#071720e8;display:flex;
+  flex-direction:column;justify-content:center;align-items:center;text-align:center;
+  gap:15px;padding:22px;z-index:3;color:#e8f9e9}
+.real-match-gate strong{font-size:clamp(15px,2.5vw,27px);letter-spacing:.07em}
+.real-match-gate span{max-width:410px;line-height:1.5;font-size:12px;color:#c5d9d5}
+.real-match-gate a{display:inline-flex;padding:10px 15px;border:1px solid #aac9b7a0;
+  color:#d8ffcd;font-weight:800;text-decoration:none;font-size:11px}
+
 canvas{display:block;width:min(100%,830px);height:auto;max-height:min(70vh,690px);aspect-ratio:880/660;object-fit:contain}
 .event{padding:9px 15px;background:#122330;min-height:37px;font-size:12px;color:#dbe2da;border-left:3px solid #b4ee9d}
 .referee-review:not([hidden]){display:block;background:#23302f;padding:8px 12px;border-left:3px solid #efc588;font-size:10px;line-height:1.4;color:#f6e8c7}
@@ -35,10 +43,12 @@ canvas{display:block;width:min(100%,830px);height:auto;max-height:min(70vh,690px
 .panel h2{font-size:12px;letter-spacing:.055em;color:#ceecc4;margin:13px 0 7px}
 .panel p{font-size:11px;color:#b1c1c9;line-height:1.46;margin:0 0 12px}
 .panel .hint{font-size:10px;color:#a7b9b9}
+.panel .practice-hint:not([hidden]){display:block;padding:10px 12px;background:#1e4038;color:#dbf4d5;border-left:3px solid #b2efab;line-height:1.5;font-size:11px}
 .panel label{display:grid;gap:6px;margin:10px 0;font-size:10px;font-weight:850;color:#b4d9c2}
 .panel select{width:100%;min-height:32px;background:#101f2b;border:1px solid #a1abb56b;border-radius:2px;padding:5px 7px;color:#fff;font-size:12px}
 .panel .mode-row{display:flex;align-items:center;gap:7px;font-size:11px;color:#dce2dc;cursor:pointer}
 .panel .mode-row input{accent-color:#baf2a4}
+.panel #api-friendly-row[hidden]{display:none}
 .divider{height:1px;background:#8ba6b33d;margin:15px 0}
 #table{font-size:10px;margin:8px 0 11px}
 .rank{display:grid;grid-template-columns:1fr 25px 25px 25px;gap:4px;padding:6px 5px;border-bottom:1px solid #c3d9dd22}

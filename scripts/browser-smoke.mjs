@@ -821,6 +821,139 @@ try {
     window.__E11_DIAG__.career().league.fixtures[0].result.home === 2),
     'Legacy league-only results must migrate to the single career save without disappearing');
 
+  // Direct 5v5 practice: real API-club data is fetched by the same-origin
+  // Worker, but not persisted just by visiting the training shortcut.
+  await page.route('**/api/squads', sourceRoute);
+  await page.goto('http://127.0.0.1:4173/?practice=5v5', {
+    waitUntil:'domcontentloaded',
+  });
+  await page.waitForFunction(()=>document.getElementById('practice-api-status')
+    ?.textContent?.includes('KLUB API:'),null,{timeout:15000});
+  check(await page.locator('#practice-api').isVisible(),
+    'Direct 5v5 practice must surface verified API data and a fallback status');
+  check((await page.locator('#menu-home-team').innerText()).toUpperCase().includes('BROWSER'),
+    'API training must show the real club identity from the mock');
+  check((await page.locator('#start-button-label').innerText())==='MULAI LATIHAN 5V5',
+    'Direct 5v5 shortcut must use the complete 5v5 sparring match engine');
+  await page.locator('#start-button').click();
+  check(await page.evaluate(()=>document.body.classList.contains('is-playing')
+    &&document.body.classList.contains('is-match')),
+    '5v5 practice must start the full match, not the focused 2v1 drill');
+  await page.unroute('**/api/squads',sourceRoute);
+
+  // Direct 11v11 practice: real clubs automatically select a non-career
+  // friendly, and the competition ledger cannot be updated.
+  await page.route('**/api/squads',route=>route.fulfill({
+    status:200,contentType:'application/json',
+    body:JSON.stringify({status:'ready',catalog:fixtureCatalog,
+      message:'Verified training fixture'}),
+  }));
+  await page.goto('http://127.0.0.1:4173/full-match-lab.html?practice=11v11',
+    {waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>document.getElementById('api-friendly')?.checked,
+    null,{timeout:15000});
+  check(await page.locator('#lab-heading').innerText()==='LATIHAN 11V11',
+    '11v11 practice deep link must be visibly labeled as training');
+  check(await page.locator('#lab-competition').isHidden()
+    &&await page.locator('#record-result').isDisabled(),
+    '11v11 training must hide career controls and cannot record a season result');
+  const practiceBefore=await page.evaluate(()=>({
+    roster:window.__E11_DIAG__.roster(),
+    fixture:window.__E11_DIAG__.fixture(),
+    career:window.__E11_DIAG__.career(),
+    teams:window.__E11_DIAG__.snapshot().teams,
+  }));
+  check(practiceBefore.roster.active===22 && practiceBefore.fixture===null
+    &&practiceBefore.teams.home.id==='api-football:team:810'
+    &&practiceBefore.teams.away.id==='api-football:team:820',
+    'Direct 11v11 training must use two verified real clubs with 22 players');
+  await page.locator('#start').click();
+  check(await page.evaluate(()=>window.__E11_DIAG__.snapshot().phase)==='playing',
+    'Full 11v11 practice must kick off successfully');
+  check(JSON.stringify(await page.evaluate(()=>window.__E11_DIAG__.career()))
+    ===JSON.stringify(practiceBefore.career),
+    'Playing an API practice must not update the offline career');
+  await page.unroute('**/api/squads');
+
+  // Even when the deployed Site has no key, the 11v11 shortcut should remain
+  // immediately playable with honest demo teams and no fixture binding.
+  await page.goto('http://127.0.0.1:4173/full-match-lab.html?practice=11v11',
+    {waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.__E11_DIAG__?.roster()?.active===22);
+  check(await page.evaluate(()=>window.__E11_DIAG__.fixture())===null
+    &&(await page.locator('#fixture-status').innerText()).includes('TIM DEMO'),
+    'No-API 11v11 practice must use demo teams and remain outside career');
+  await page.locator('#start').click();
+  check(await page.evaluate(()=>window.__E11_DIAG__.snapshot().phase)==='playing',
+    'Offline demo fallback 11v11 practice must be playable');
+
+  // User-approved destination: MAIN 11v11 with two genuine API clubs.
+  // The game must never silently fall back to a demo opponent while calling
+  // the match real. A separate demo link is offered instead.
+  await page.goto('http://127.0.0.1:4173/full-match-lab.html?mode=real',
+    {waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.__E11_DIAG__?.realMatch()===true);
+  check(await page.locator('#start').isDisabled()
+    && await page.locator('#real-match-gate').isVisible()
+    && await page.locator('#lab-competition').isHidden(),
+    'Unconfigured API must lock the REAL 11v11 mode and hide demo-career controls');
+  check(await page.evaluate(()=>window.__E11_DIAG__.realReady())===false,
+    'Demo preview must never become a false real match');
+  await page.locator('#lab-heading').click();
+  await page.keyboard.press('Enter');
+  check(await page.evaluate(()=>window.__E11_DIAG__.snapshot().phase)==='ready',
+    'Keyboard Enter must not bypass the real-data validation lock');
+
+  await page.route('**/api/squads',route=>route.fulfill({
+    status:200,contentType:'application/json',
+    body:JSON.stringify({status:'ready',catalog:sourceFixture,
+      message:'Only one provider team'}),
+  }));
+  await page.goto('http://127.0.0.1:4173/full-match-lab.html?mode=real',
+    {waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>document.getElementById('api-status')
+    ?.textContent?.includes('dua klub'),null,{timeout:15000});
+  check(await page.locator('#start').isDisabled()
+    &&await page.locator('#real-match-gate').isVisible(),
+    'A single real club must not be pitted against an invented opponent in main 11v11');
+  await page.locator('#lab-heading').click();
+  await page.keyboard.press('Enter');
+  check(await page.evaluate(()=>window.__E11_DIAG__.snapshot().phase)==='ready',
+    'One-club API response must also fail closed for keyboard kickoff');
+  await page.unroute('**/api/squads');
+
+  await page.route('**/api/squads',route=>route.fulfill({
+    status:200,contentType:'application/json',
+    body:JSON.stringify({status:'ready',catalog:fixtureCatalog,
+      message:'Two provider-club roster fixtures'}),
+  }));
+  await page.goto('http://127.0.0.1:4173/full-match-lab.html?mode=real',
+    {waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.__E11_DIAG__?.realReady()===true,
+    null,{timeout:15000});
+  check(await page.locator('#start').isEnabled()
+    && await page.locator('#real-match-gate').isHidden()
+    && (await page.locator('#lab-heading').innerText()).includes('PERTANDINGAN 11V11'),
+    'Two valid API teams unlock the main real 11v11 kickoff');
+  const mainEleven=await page.evaluate(()=>({
+    roster:window.__E11_DIAG__.roster(),
+    teams:window.__E11_DIAG__.snapshot().teams,
+    fixture:window.__E11_DIAG__.fixture(),
+    career:window.__E11_DIAG__.career(),
+  }));
+  check(mainEleven.roster.active===22
+    &&mainEleven.teams.home.id==='api-football:team:810'
+    &&mainEleven.teams.away.id==='api-football:team:820'
+    &&mainEleven.fixture===null,
+    'Main 11v11 must field 22 verified real-club players without binding a demo career');
+  await page.locator('#start').click();
+  check(await page.evaluate(()=>window.__E11_DIAG__.snapshot().phase)==='playing',
+    'The main 11v11 real-club match must start correctly');
+  check(JSON.stringify(await page.evaluate(()=>window.__E11_DIAG__.career()))
+    ===JSON.stringify(mainEleven.career),
+    'A real friendly fixture cannot corrupt the offline demo career');
+  await page.unroute('**/api/squads');
+
   check(pageErrors.length === 0, 'Browser exception(s): ' + pageErrors.join(' | '));
   await writeFile(new URL('result.json', out), JSON.stringify({
     passed: true, webgl, matchClockStart: clockStart, pageErrors, userAgent: await page.evaluate(() => navigator.userAgent),
