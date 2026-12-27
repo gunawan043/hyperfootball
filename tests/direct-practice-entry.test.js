@@ -74,7 +74,7 @@ test('no newly imported API clubs, invalid goalkeepers and locally persisted old
   const choice=practiceFiveSelection(second.catalog,second.importedClubIds);
   assert.equal(choice.homeClubId,'api-football:team:90',
     'old locally stored real teams must never impersonate newly fetched data');
-  const missingKeeper=feed([provider(91,'Goalkeeper Missing')]);
+  const missingKeeper=structuredClone(feed([provider(91,'Goalkeeper Missing')]));
   missingKeeper.clubs[0].players.forEach(p=>{p.positionGroup='attacker';});
   assert.throws(()=>practiceFiveSelection({
     ...second.catalog,clubs:missingKeeper.clubs,
