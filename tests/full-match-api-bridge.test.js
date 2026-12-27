@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseRosterImport,createDemoCatalog,mergeCatalog} from '../src/roster.js';
-import {apiFriendlyClubs,buildApiFriendlySetup}
+import {apiFriendlyClubs,buildApiFriendlySetup,buildRealMatchSetup}
   from '../src/full-match-api-bridge.js';
 import {demoFullMatchSetup} from '../src/full-match-formations.js';
 import {FullMatchSimulation} from '../src/full-match-simulation.js';
@@ -103,4 +103,48 @@ test('new provider squad changes names and membership only at the next friendly 
   assert.ok(!first.teams.home.starters.some(p=>p.name==='Updated Defender'));
   assert.equal(first.teams.home.id,second.teams.home.id);
   assert.equal(first.teams.home.starters.length,11);
+});
+
+test('main 11v11 real mode requires two distinct currently verified API clubs, no demo substitution',()=>{
+  const catalog=base(), before=structuredClone(catalog);
+  const args={
+    catalog,homeId:'api-football:team:40',awayId:'api-football:team:42',
+    homeFormation:'4-2-3-1',awayFormation:'4-4-2',
+  };
+  const setup=buildRealMatchSetup(args);
+  assert.equal(setup.teams.home.formation,'4-2-3-1');
+  assert.equal(setup.teams.away.formation,'4-4-2');
+  assert.equal(setup.teams.home.id,'api-football:team:40');
+  assert.equal(setup.teams.away.id,'api-football:team:42');
+  const active=setup.teams.home.starters.concat(setup.teams.away.starters);
+  assert.equal(active.length,22);
+  assert.ok(active.every(p=>p.id.startsWith('api-football:player:')));
+  assert.ok(active.every(p=>p.primaryPosition===null));
+  const sim=new FullMatchSimulation({setup});
+  assert.equal(sim.start(),true);
+  assert.equal(sim.activePlayers.length,22);
+  assert.deepEqual(catalog,before,'main real setup must not mutate data or career');
+  for(const invalid of [
+    {awayId:offlineAway.id},
+    {homeId:offlineHome.id},
+    {awayId:'api-football:team:40'},
+    {awayId:'api-football:team:999'},
+  ]) assert.throws(()=>buildRealMatchSetup({...args,...invalid}),Error);
+});
+
+test('main real mode fails closed if provider only supplies one 11v11 club',()=>{
+  const data=parseRosterImport(raw([providerFixture(40,'Single Real')]),{
+    now:'2026-12-27T00:00:00Z',
+  });
+  assert.equal(apiFriendlyClubs(data).length,1);
+  assert.throws(()=>buildRealMatchSetup({
+    catalog:data,homeId:'api-football:team:40',awayId:offlineAway.id,
+  }),RangeError);
+  assert.throws(()=>buildRealMatchSetup({
+    catalog:data,homeId:offlineHome.id,awayId:offlineAway.id,
+  }),RangeError);
+  assert.throws(()=>buildRealMatchSetup({
+    catalog:base(),homeId:'api-football:team:40',
+    awayId:'api-football:team:40',
+  }),TypeError);
 });
