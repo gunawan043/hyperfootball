@@ -291,6 +291,12 @@ export class FullMatchSimulation {
       spot=pending.spot;
       text='Advantage recalled: direct free kick for '+pending.side;
     }
+    // Optional corner review is strictly pre-restart; capture before the
+    // whistle changes the ball and player state.
+    const cornerEvidence=type==='corner'
+      ?captureRefereeEvidence({
+        state:this.state,incident:'corner',spot,
+      }):null;
     this.state.advantage=null;
     this.state.refereeReviewCandidate=null;
     this.state.phase='stoppage';
@@ -309,6 +315,10 @@ export class FullMatchSimulation {
     this._passCandidate=null;
     this._openWindow={home:false,away:false};
     this._event(type,text,{side});
+    if(cornerEvidence)this._setRefereeReviewCandidate({
+      incident:'corner',awardedTo:side,foulSpot:spot,
+      evidence:cornerEvidence,
+    });
   }
   _switch(side){
     const current=this._selected(side), ball=this.state.ball;
@@ -830,9 +840,17 @@ export class FullMatchSimulation {
             {x:x<0?-W+.7:W-.7,z:sign*(H-.5)},
             'Direct own-goal from '+direct.type+': corner kick');
         }else{
+          const goalSpot={x,z:sign*H};
+          const evidence=captureRefereeEvidence({
+            state:this.state,incident:'goal',spot:goalSpot,
+          });
           this.state.score[attacking]++;
           this._stop('kickoff',other(attacking),{x:0,z:0},'GOAL for '+attacking);
           this._event('goal','GOAL for '+attacking,{scoringTeam:attacking});
+          this._setRefereeReviewCandidate({
+            incident:'goal',awardedTo:attacking,
+            foulSpot:goalSpot,evidence,
+          });
         }
       }else{
         const touched=this._actor(ball.lastTouched)?.team;
