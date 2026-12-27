@@ -62,6 +62,12 @@ export async function reserveProviderRequest(db,now=Date.now()) {
     'INSERT OR IGNORE INTO roster_cache (cache_key, fetched_at, expires_at) VALUES (?, 0, ?)',
   ).bind(key,expires).run();
   await Promise.all([init(slots.minute,slots.nextMinute),init(slots.day,slots.nextDay)]);
+  // Fast reject: a closed daily budget must not use up a minute slot when
+  // no upstream request will be made. Atomic UPDATE predicates below remain
+  // authoritative if several Worker isolates arrive at once.
+  const dayState=await read(db,slots.day);
+  if(count(dayState)>=APP_DAY_LIMIT||Number(dayState?.retry_after)>now)
+    return {allowed:false,reason:'daily-budget'};
   const claim=async(key,limit)=>db.prepare(
     'UPDATE roster_cache SET fetched_at = fetched_at + 1 '+
     'WHERE cache_key = ? AND fetched_at < ? AND retry_after <= ?',
