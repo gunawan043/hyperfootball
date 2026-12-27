@@ -27,6 +27,7 @@ const mockSite=({configuration='configured',rosterStatus='ready',revision=REV}={
     assert.equal(u.origin,'https://hyperfootball.example');
     assert.equal(options.method,'GET');
     assert.equal(options.cache,'no-store');
+    assert.equal(options.redirect,'error');
     assert.equal(options.headers.Accept,'application/json');
     assert.equal(options.headers['x-apisports-key'],undefined);
     if(u.pathname==='/api/version')return reply({revision});
