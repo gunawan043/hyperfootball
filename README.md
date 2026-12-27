@@ -31,6 +31,24 @@ API-Football menggunakan header `x-apisports-key`, dan endpoint skuad
 lihat [dokumentasi resmi](https://www.api-football.com/documentation_v3).
 Key hanya digunakan dari Worker server, bukan browser.
 
+## DATA-08 — penghitung kuota Worker pada pertandingan dan latihan
+
+Layar pertandingan 11v11 dan shortcut latihan 5v5 kini menampilkan
+**jumlah request Worker hari ini, sisa anggaran internal, status cache klub,
+sisa jatah per menit dan jadwal reset 00.00 UTC (08.00 WITA)**.
+Periksa ulang di 11v11 memakai tombol **CEK KUOTA · TANPA REQUEST
+PENYEDIA**. Tombol ini hanya membaca
+`GET /api/roster-status`, tanpa mengurangi kuota API-Football.
+
+Informasi ini berasal dari penghitung **Worker Hyperfootball (80/hari,
+8/menit)**, bukan jaminan sisa kuota total akun penyedia (100/hari,
+10/menit). Pemakaian penyedia oleh aplikasi lain tidak tercatat di D1.
+Jika provider melaporkan sisa 20 atau kurang, UI memberi
+peringatan bahwa Worker menahan request baru. Metadata cache
+yang lama tetap dapat dibaca selama data terakhirnya valid.
+Jika Site menjalankan versi lama atau D1 tidak siap, angka kuota
+**tidak dibuat-buat**. Kunci API tidak pernah dikirim ke browser.
+
 ## DATA-07 — statistik musim pemain opsional, hemat API Free
 
 Layar 11v11 sekarang menyediakan pembaca **statistik performa musim pemain**
