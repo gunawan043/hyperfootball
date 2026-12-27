@@ -279,6 +279,7 @@ export function createGameRenderer(canvas, labelContainer, state, preferences) {
     resize();
   }
 
+  let drawingWidth = 0, drawingHeight = 0;
   function resize() {
     if (disposed) return;
     // Hidden/mobile viewports may temporarily report zero or invalid sizes.
@@ -286,8 +287,19 @@ export function createGameRenderer(canvas, labelContainer, state, preferences) {
     const safeDimension = (value, fallback) =>
       Number.isFinite(value) && value > 0 ? Math.max(1, Math.floor(value)) :
         Number.isFinite(fallback) && fallback > 0 ? Math.max(1, Math.floor(fallback)) : 1;
-    width = safeDimension(canvas.clientWidth, window.innerWidth);
-    height = safeDimension(canvas.clientHeight, window.innerHeight);
+    const nextWidth = safeDimension(canvas.clientWidth, window.innerWidth);
+    const nextHeight = safeDimension(canvas.clientHeight, window.innerHeight);
+    // A browser zoom or a move to a different-DPR display can change the
+    // required drawing buffer without changing canvas CSS dimensions.
+    const desiredRatio = Math.min(window.devicePixelRatio || 1,
+      qualityLevel === 'high' ? 1.5 : qualityLevel === 'medium' ? 1.25 : 1);
+    if (renderer.getPixelRatio() !== desiredRatio) renderer.setPixelRatio(desiredRatio);
+    const changed = nextWidth !== drawingWidth || nextHeight !== drawingHeight;
+    width = nextWidth;
+    height = nextHeight;
+    if (!changed) return;
+    drawingWidth = width;
+    drawingHeight = height;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
