@@ -3,6 +3,13 @@ name: VISUAL-01 WebGL diagnostic
 on:
   pull_request:
     paths:
+      - 'src/renderer.js'
+      - 'src/main.js'
+      - 'src/frame-clock.js'
+      - 'tests/frame-clock.test.js'
+      - 'tests/render-scene.test.js'
+      - 'src/stadium.js'
+      - 'src/lighting.js'
       - 'src/footballer.js'
       - 'src/player-motion.js'
       - 'src/player-materials.js'
