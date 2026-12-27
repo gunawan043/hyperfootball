@@ -2,6 +2,16 @@
 
 Prototipe **v0.7.2** untuk proyek **Fifa Game**: pertandingan sepak bola **5 lawan 5** dan latihan serangan 3D di browser, menggunakan Three.js. Arah pengembangannya adalah *Hyperrealistic Simulation*, dengan PES/eFootball sebagai referensi tempo, bobot gerakan, kontrol bola, dan pentingnya posisi. Model, jersey, lingkungan, dan skuad demo dibuat secara orisinal; identitas klub/pemain dari impor disertai sumbernya.
 
+## Langsung latihan pertandingan 5v5 dan 11v11
+
+Dari menu utama **Kick Off**, gunakan tautan **LATIHAN 5V5** atau **LATIHAN 11V11**. Pada Site yang telah memasang game, keduanya dapat dibuka langsung:
+
+- **5v5 3D:** `/?practice=5v5` — sparing penuh lima lawan lima memakai engine pertandingan, replay gol, satu pemain melawan CPU atau dua pemain lokal. Ini **bukan** mode latihan teknik 2v1 yang tersedia terpisah. Layar mencoba memuat skuad klub nyata dari API-Football melalui `/api/squads`, lalu memilih dua klub nyata terverifikasi bila tersedia, atau satu klub nyata melawan klub demo. Pengguna tetap dapat membuka **Team Management** untuk mengganti pilihan dan formasi sebelum bermain.
+- **11v11 2D:** `/full-match-lab.html?practice=11v11` — sparing 22 atlet dengan offside, kartu, pergantian, formasi dan kontrol 1/2 pemain lokal. Jika klub API tersedia, mode sparing API otomatis dipilih; jika tidak, laga demo tetap dapat dimainkan. **Tidak ada catatan hasil ke liga atau karier** dari tautan latihan.
+- Keduanya aman saat kunci API belum terpasang: status menunjukkan data tidak tersedia, sedangkan tim demo dan skuad offline tidak hilang. Klub nyata dan nama pemain hanya ditampilkan bila dapat diperoleh dari data penyedia yang lolos validasi atau salinan lokal yang sudah disimpan sebelumnya; status cache lama ditandai. Pengunduhan API menggunakan endpoint server yang sama, tanpa kunci API di browser.
+- **Kualitas saat ini:** 5v5 menggunakan WebGL/3D generik; 11v11 masih *prototype* 2D top-down. Keaslian profil/identitas tidak berarti OVR, atribut, wajah/model 3D, transfer atau lisensi resmi sudah terverifikasi. Pengujian Node dan Browser Smoke GitHub tidak menggantikan pemeriksaan deployment produksi.
+- Untuk membuka dari browser umum, URL latihan harus dipasangkan ke **alamat Site Hyperfootball yang sudah dideploy**, bukan ke halaman repository GitHub. Project ini belum menyediakan URL deployment publik yang terverifikasi dalam dokumentasi.
+
 ## DATA-04 — audit kesegaran cache dan pembacaan aman (27 Desember 2026)
 
 Sesudah DATA-03, lapisan API-Football diperkuat tanpa menambah kuota provider:
