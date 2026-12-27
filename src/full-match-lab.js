@@ -501,8 +501,11 @@ window.addEventListener('keydown',event=>{
     return;
   if(watched.has(event.code))event.preventDefault();
   if(event.code==='Enter'&&!event.repeat){
-    if(sim.state.phase==='ready')sim.start();
-    else sim.continuePlay();
+    // Keyboard kickoff must honor exactly the same real-data gate as the
+    // disabled start button. A preview with fictional teams is never real.
+    if(sim.state.phase==='ready'){
+      if(!realMatch||realReady)sim.start();
+    } else sim.continuePlay();
   }
   if(!event.repeat&&actions[event.code]){
     const [side,key]=actions[event.code];
