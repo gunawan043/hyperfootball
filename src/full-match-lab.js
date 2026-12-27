@@ -8,6 +8,7 @@ import {nextCareerMatch,recordPlayedCareerMatch,finishCareerSeason} from './full
 import {createDemoCatalog} from './roster.js';
 import {fetchRosterSource} from './roster-source-client.js';
 import {apiFriendlyClubs,buildApiFriendlySetup,buildRealMatchSetup} from './full-match-api-bridge.js';
+import {fetchElevenReadiness} from './eleven-live-readiness.js';
 import {practiceEntry} from './practice-entry.js';
 
 const $=id=>document.getElementById(id);
@@ -117,6 +118,19 @@ const loadApiClubs=async()=>{
   $('api-status').textContent='Memeriksa skuad klub melalui server. Kunci API tidak dikirim ke browser.';
   try {
     const signal=AbortSignal.timeout(22000);
+    if(realMatch){
+      // This inexpensive readiness request reports exact missing hosting
+      // configuration WITHOUT touching API-Football quota. It is not proof
+      // of upstream auth; the subsequent roster read still validates both.
+      const readiness=await fetchElevenReadiness({signal});
+      if(!readiness.canFetch){
+        $('api-status').textContent=readiness.message;
+        apiCatalog=null;apiClubs=[];realReady=false;
+        populateApiOptions();resetMatch();
+        return;
+      }
+      $('api-status').textContent=readiness.message+' Memeriksa skuad...';
+    }
     const result=await fetchRosterSource(createDemoCatalog(),{signal});
     if(result.status!=='ready'&&result.status!=='partial'){
       throw new Error(result.message);
