@@ -6,6 +6,8 @@ on:
       - 'src/renderer.js'
       - 'src/main.js'
       - 'src/frame-clock.js'
+      - 'src/frame-metrics.js'
+      - 'tests/frame-metrics.test.js'
       - 'tests/frame-clock.test.js'
       - 'tests/render-scene.test.js'
       - 'src/stadium.js'
