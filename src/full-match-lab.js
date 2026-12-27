@@ -10,6 +10,7 @@ import {fetchRosterSource,readBoundedSourceBody} from './roster-source-client.js
 import {apiFriendlyClubs,buildApiFriendlySetup,buildRealMatchSetup} from './full-match-api-bridge.js';
 import {describeTeamProfile} from './api-club-profile.js';
 import {fetchElevenReadiness} from './eleven-live-readiness.js';
+import {fetchApiHealth} from './api-health.js';
 import {practiceEntry} from './practice-entry.js';
 
 const $=id=>document.getElementById(id);
@@ -63,6 +64,7 @@ let apiClubs=[];
 let apiLoading=false;
 let realReady=false;
 let statsLoading=false;
+let apiHealthLoading=false;
 let statsPage=0;
 let statsAvailablePages=0;
 let sim;
@@ -218,6 +220,38 @@ const populateApiOptions=()=>{
   renderClubProfiles();
   updateStatsTeamLabels();
   resetStats();
+};
+/**
+ * Read-only Site health: this endpoint checks D1 only, without consuming an
+ * API-Football provider request. Show local Worker counters explicitly.
+ */
+const loadApiHealth=async()=>{
+  if(apiHealthLoading)return;
+  apiHealthLoading=true;
+  $('api-health-check').disabled=true;
+  $('api-health-summary').textContent='Memeriksa cache dan kuota lokal server...';
+  try{
+    const health=await fetchApiHealth({signal:AbortSignal.timeout(12000)});
+    const values=$('api-health-values');
+    values.replaceChildren();
+    for(const [label,value] of health.fields){
+      const dt=document.createElement('dt');
+      dt.textContent=label;
+      const dd=document.createElement('dd');
+      dd.textContent=value;
+      values.append(dt,dd);
+    }
+    $('api-health-summary').textContent=health.summary;
+    $('api-health-note').textContent=health.note??'Pemeriksaan status tidak menghubungi penyedia API.';
+    $('api-health-summary').closest('.api-health-panel').dataset.status=health.state;
+  }catch{
+    $('api-health-values').replaceChildren();
+    $('api-health-summary').textContent='Status server belum dapat dibaca; tidak ada permintaan ke penyedia API.';
+    $('api-health-summary').closest('.api-health-panel').dataset.status='unavailable';
+  }finally{
+    apiHealthLoading=false;
+    $('api-health-check').disabled=false;
+  }
 };
 const loadApiClubs=async()=>{
   if(!sim||sim.state.phase!=='ready'||apiLoading)return;
@@ -568,6 +602,7 @@ $('home-formation').addEventListener('change',resetMatch);
 $('away-formation').addEventListener('change',resetMatch);
 $('two-player').addEventListener('change',resetMatch);
 $('api-load').addEventListener('click',loadApiClubs);
+$('api-health-check').addEventListener('click',loadApiHealth);
 $('api-friendly').addEventListener('change',resetMatch);
 $('api-home').addEventListener('change',()=>{
   renderClubProfiles();updateStatsTeamLabels();resetStats();resetMatch();
