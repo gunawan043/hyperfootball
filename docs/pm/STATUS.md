@@ -1,5 +1,25 @@
 # PM Status — 2026-12-27
 
+## DATA-08 — pemantauan kuota pada 11v11 dan 5v5 (27 Desember 2026)
+
+- Menambahkan `src/api-usage-status.js`: normalisasi ketat
+  status server `/api/roster-status` dan pemisahan
+  angka **Worker lokal** dari kuota total API-Football.
+- Panel 11v11 menampilkan penggunaan Worker, sisa budget,
+  waktu reset UTC/WITA, serta jumlah klub cache segar/lama;
+  tombol refresh status tidak memanggil penyedia.
+- Shortcut latihan 5v5 menampilkan informasi kuota yang sama
+  setelah membaca skuad via Worker, tanpa memodifikasi game.
+- Kuota internal habis, cap per menit dan sinyal provider hampir
+  habis dibedakan. Missing/legacy fields fail-closed.
+- Tes unit, browser dan build wajib lulus di SHA final sebelum
+  integrasi `main`. Tidak ada klaim bahwa secret live sudah
+  diverifikasi oleh endpoint diagnostik.
+
+---
+
+
+
 ## DATA-07 — statistik musim terbatas, sesuai permintaan (27 Desember 2026)
 
 - Menambahkan route server-only `GET /api/player-stats?team=ID&page=1..3`
