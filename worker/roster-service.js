@@ -337,7 +337,7 @@ export async function playerStatsResponse(env,{
   if(!env.DB?.prepare)
     return json({status:'unavailable',message:'Database statistik belum siap.'},503);
   const seasonText=String(env.FOOTBALL_STATS_SEASON??'').trim();
-  if(!/^20\\d{2}$/.test(seasonText))
+  if(!/^20\d{2}$/.test(seasonText))
     return json({status:'unconfigured',message:'Atur FOOTBALL_STATS_SEASON di server menjadi tahun musim empat digit.'});
   const season=Number(seasonText);
   let teams;
@@ -350,7 +350,7 @@ export async function playerStatsResponse(env,{
   try {params=new URL(url).searchParams;}
   catch {return json({status:'invalid-request',message:'Permintaan statistik tidak valid.'},400);}
   const teamRaw=params.get('team'),pageRaw=params.get('page')??'1';
-  const team=/^[1-9]\\d{0,8}$/.test(teamRaw??'')?Number(teamRaw):null;
+  const team=/^[1-9]\d{0,8}$/.test(teamRaw??'')?Number(teamRaw):null;
   const page=/^[1-3]$/.test(pageRaw)?Number(pageRaw):null;
   if([...params.keys()].some(key=>key!=='team'&&key!=='page')
     ||params.getAll('team').length!==1||params.getAll('page').length>1
