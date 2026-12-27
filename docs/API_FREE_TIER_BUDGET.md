@@ -60,6 +60,34 @@ status ini **hanya membaca D1 dan tidak menghabiskan request**.
 `liveVerified:false` tetap berarti status tidak menguji autentikasi
 langsung.
 
+## Pengumpulan statistik pemain sesuai permintaan
+
+Untuk data pertandingan, `/players/squads` tetap pilihan utama (1 request
+per klub/7 hari). Statistik musim dapat dilihat secara **opsional** melalui
+`GET /api/player-stats?team=ID&page=1..3` setelah pengelola memasang:
+
+```env
+FOOTBALL_ENRICH_PLAYER_STATS=1
+FOOTBALL_STATS_SEASON=2024
+```
+
+Musim tersebut adalah contoh konfigurasi, bukan janji bahwa seluruh
+musim tersedia bagi paket Free. ID klub dibatasi `FOOTBALL_TEAM_IDS`
+di server. Browser tidak boleh memilih musim atau URL provider sendiri.
+Tiap halaman di-cache 7 hari pada key D1 berbeda, memakai lease dan
+anggaran global quota yang sama; request baru **hanya dibuat ketika
+pengguna menekan tombol statistik**. Halaman pertama menampilkan
+`paging.total`, tetapi Free membatasi pengambilan sampai halaman 3
+(20 pemain per halaman); jika lebih banyak, UI menjelaskan bahwa
+statistik belum lengkap.
+
+Klaim data dibatasi pada musim, klub, kompetisi, menit bermain, jumlah
+penampilan, gol, assist dan kartu yang dikembalikan provider.
+Penilaian performa `games.rating` **tidak dijadikan OVR** atau
+atribut gameplay. Player ID diformat dengan namespace yang sama
+dengan skuad, tetapi statistik musim historis tidak otomatis mengubah
+keanggotaan skuad terkini atau transfer/karier.
+
 ## Profil klub yang diperoleh dalam request yang sama
 
 Ketika `FOOTBALL_ENRICH_TEAM_METADATA=1`, respons `/teams?id`
