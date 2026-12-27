@@ -1,5 +1,19 @@
 # PM Status — 2026-12-27
 
+## API-05 — gate produksi dua klub nyata (2026-12-27)
+
+Melanjutkan Fase API setelah [PR #50](https://github.com/gunawan043/hyperfootball/pull/50), agar pembagian mode terbaru benar-benar terjaga: pertandingan utama **11v11 klub nyata**, latihan **5v5**.
+
+- `/full-match-lab.html?mode=real` kini melakukan preflight baca-saja `/api/roster-status`. Pengguna menerima pesan pasti jika secret `API_FOOTBALL_KEY` belum dikonfigurasi, binding/migrasi D1 gagal, atau daftar `FOOTBALL_TEAM_IDS` kurang dari dua klub resmi. Preflight tidak memakai kuota penyedia dan tidak memperlihatkan secret atau ID klub.
+- Setelah preflight lolos, game tetap membutuhkan dua skuad unik API yang masing-masing cukup untuk 11v11 sebelum membuka kickoff; tim demo tidak boleh disamarkan sebagai sumber nyata. `npm run check:live-api` juga menolak Site yang konfigurasi timnya kurang dari dua atau hasil impor skuadnya hanya satu klub/kurang dari sebelas pemain.
+- Ditambahkan tes deterministik untuk preflight, error 503 cache dan CLI acceptance; Browser Smoke memeriksa indikator *secret missing*, blokir tanpa skuad dan mulai pertandingan dua tim.
+- Pemeriksaan repository GitHub publik menunjukkan `.openai/hosting.json` menyatakan binding `DB`, tetapi **tidak menyediakan nilai secret maupun URL deployment yang sudah terverifikasi**. Endpoint GitHub untuk membaca metadata secret/deploy tidak tersedia melalui konektor ini. Tidak ada klaim bahwa key sudah didapat atau bahwa Site live bisa melakukan autentikasi.
+- Penerimaan akhir wajib CI tes/build dan Browser Smoke di SHA PR yang sama; status merge ditentukan oleh hasil aktual, bukan dokumen ini.
+
+---
+
+
+
 ## Pemisahan mode sesuai koreksi pemilik proyek — 27 Desember 2026
 
 Perubahan pada [PR #50](https://github.com/gunawan043/hyperfootball/pull/50) telah disesuaikan: **11v11 adalah pertandingan utama dengan klub dan pemain nyata dari API**; **5v5 adalah latihan (sparing 3D)**, bukan pertandingan kompetisi utama. Jalur utama `/full-match-lab.html?mode=real` hanya membuka kickoff ketika **dua klub nyata** dengan roster 11v11 valid telah diterima dari server. Tidak boleh diam-diam memakai tim demo dengan label *real*; jika sumber belum tersedia, tersedia link demo terpisah, dan tombol real dikunci.

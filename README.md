@@ -12,6 +12,25 @@ Prototipe **v0.7.2** untuk proyek **Fifa Game**: pertandingan sepak bola **5 law
 - **Batas data:** data API yang terverifikasi di sini adalah identitas/skuad klub dan pemain dari penyedia. Ini **bukan** bukti atribut OVR, wajah, model 3D, transfer, scouting/lisensi resmi, atau keberhasilan autentikasi API produksi. Tampilan pertandingan 11v11 masih **2D top-down** dan membutuhkan `API_FOOTBALL_KEY` sebagai secret hosting dan binding D1 yang benar untuk benar-benar bermain menggunakan klub nyata.
 - Gunakan path di atas dengan **URL Site yang sudah dideploy**, bukan alamat repository GitHub. CI, build, dan tes dengan mock API tidak membuktikan deployment dan ketersediaan data pemain live.
 
+## Aktivasi data pertandingan 11v11 nyata — pemeriksaan yang aman
+
+Dua komponen berbeda diperlukan: **kode integrasi** (sudah ada) dan
+**kunci API-Football yang diterbitkan untuk akun pengelola** (harus disetel
+pada hosting; tidak bisa didapat dari commit atau tes mock). Daftar ID klub
+dan cache D1 tidak membuktikan kunci benar-benar aktif saat ini.
+
+1. Buat/akses akun pada [dashboard API-Football](https://dashboard.api-football.com/) dan dapatkan kunci API pribadi dari penyedia. Jangan pernah menaruh key di Git, URL, tangkapan layar, issue, atau chat.
+2. Pada secret environment Site/Worker, atur **`API_FOOTBALL_KEY`**. Pastikan D1 terhubung menggunakan binding **`DB`** dan tabel dalam `drizzle/0000_roster_cache.sql` sudah dimigrasikan.
+3. Setel **`FOOTBALL_TEAM_IDS`** di konfigurasi **server** menjadi **dua hingga delapan ID klub resmi yang berbeda**, misalnya dua ID valid yang diperoleh dari dashboard penyedia. Tanpa allowlist, implementasi default hanya mengambil satu klub dan pertandingan utama 11v11 tetap terkunci.
+4. Deploy aplikasi. Endpoint publik **`GET /api/roster-status`** hanya memeriksa konfigurasi/cache server, tanpa panggilan ke API-Football. Mode 11v11 menampilkan petunjuk yang berbeda untuk secret tidak ada, database belum siap, daftar ID tidak valid, atau jumlah klub kurang dari dua.
+5. Setelah status server **`configured`** dan sedikitnya dua klub diizinkan, game membaca **`GET /api/squads`**. Tombol **MAIN 11V11** hanya terbuka bila respons berisi **dua klub berbeda yang valid dengan minimal 11 pemain dan kiper**. Kegagalan API tidak boleh disamarkan sebagai pertandingan klub nyata.
+6. Verifikasi Site yang sudah dideploy tanpa membawa secret ke komputer klien: `npm run check:live-api -- https://url-site-anda.example`. Perintah ini juga menolak Site yang hanya mengembalikan satu klub. Pemeriksaan tersebut dapat memicu pembaruan skuad apabila cache kedaluwarsa; **roster cache yang terbaca bukan bukti autentikasi provider saat ini**.
+
+API-Football menggunakan header `x-apisports-key`, dan endpoint skuad
+`/players/squads?team=...` direkomendasikan diperbarui secara berkala;
+lihat [dokumentasi resmi](https://www.api-football.com/documentation_v3).
+Key hanya digunakan dari Worker server, bukan browser.
+
 ## DATA-04 — audit kesegaran cache dan pembacaan aman (27 Desember 2026)
 
 Sesudah DATA-03, lapisan API-Football diperkuat tanpa menambah kuota provider:

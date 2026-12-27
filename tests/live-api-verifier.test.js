@@ -4,22 +4,23 @@ import {parseRosterImport} from '../src/roster.js';
 import {verifyLiveApiSite} from '../scripts/check-live-api.mjs';
 
 const REV='abcdef1234567890abcdef1234567890abcdef12';
+const providerTeam=(id,name)=>({
+  team:{id,name},
+  players:Array.from({length:12},(_,index)=>({
+    id:id*1000+index,name:name+' Player '+index,
+    number:index+1,age:25,position:index===0?'Goalkeeper'
+      :index<5?'Defender':index<9?'Midfielder':'Attacker',
+  })),
+});
 const raw={
-  get:'players/squads',errors:[],results:1,paging:{current:1,total:1},
-  response:[{
-    team:{id:33,name:'Fixture Club'},
-    players:Array.from({length:11},(_,index)=>({
-      id:33000+index,name:'Fixture Player '+index,
-      number:index+1,age:25,position:index===0?'Goalkeeper'
-        :index<5?'Defender':index<9?'Midfielder':'Attacker',
-    })),
-  }],
+  get:'players/squads',errors:[],results:2,paging:{current:1,total:1},
+  response:[providerTeam(33,'Fixture Club'),providerTeam(34,'Second Club')],
 };
 const catalog=parseRosterImport(raw,{now:'2026-12-27T04:00:00Z'});
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{
   status,headers:{'content-type':'application/json'},
 });
-const mockSite=({configuration='configured',rosterStatus='ready',revision=REV}={})=>{
+const mockSite=({configuration='configured',rosterStatus='ready',revision=REV,configuredClubs=2,clubCount=2}={})=>{
   const paths=[];
   const fetcher=async(url,options)=>{
     const u=new URL(url);
@@ -31,9 +32,12 @@ const mockSite=({configuration='configured',rosterStatus='ready',revision=REV}={
     assert.equal(options.headers.Accept,'application/json');
     assert.equal(options.headers['x-apisports-key'],undefined);
     if(u.pathname==='/api/version')return reply({revision});
-    if(u.pathname==='/api/roster-status')return reply({status:configuration});
+    if(u.pathname==='/api/roster-status')return reply({status:configuration,
+      clubsConfigured:configuredClubs,selectionMode:'allowlisted-ids'},
+      configuration==='storage-unavailable'||configuration==='invalid-configuration'?503:200);
     if(u.pathname==='/api/squads')
-      return reply({status:rosterStatus,catalog,
+      return reply({status:rosterStatus,catalog:clubCount===1
+          ?{...catalog,clubs:catalog.clubs.slice(0,1)}:catalog,
         message:'Provider roster fixture'},rosterStatus==='unavailable'?503:200);
     return reply({status:'error'},404);
   };
@@ -49,7 +53,10 @@ test('live Site CLI validates the deployed revision, readiness and real-club ros
   assert.deepEqual(paths,['/api/version','/api/roster-status','/api/squads']);
   assert.equal(result.deployRevision,REV);
   assert.equal(result.rosterStatus,'ready');
-  assert.equal(result.importedClubs,1);
+  assert.equal(result.importedClubs,2);
+  assert.equal(result.elevenMatchReady,true);
+  assert.equal(result.eligibleElevenClubs,2);
+  assert.equal(result.clubsConfigured,2);
   assert.equal(result.staleClubs,0);
   assert.equal(result.siteResponding,true);
   assert.equal(result.rosterReadable,true);
@@ -63,7 +70,7 @@ test('live verifier reports partial/stale data transparently without modifying s
     siteUrl:'https://hyperfootball.example',fetcher,
   });
   assert.equal(result.rosterStatus,'partial');
-  assert.equal(result.importedClubs,1);
+  assert.equal(result.importedClubs,2);
 });
 
 test('live verifier rejects unconfigured Site and mismatched deployment before fetching squads',async()=>{
@@ -101,4 +108,28 @@ test('live verifier refuses URLs that could leak keys, HTTP and fake statuses',a
   await assert.rejects(verifyLiveApiSite({
     siteUrl:'https://hyperfootball.example',fetcher:noRoster.fetcher,
   }),/skuad API valid/);
+});
+
+test('11v11 deployed-site check blocks one configured club before using provider quota',async()=>{
+  const one=mockSite({configuredClubs:1});
+  await assert.rejects(verifyLiveApiSite({
+    siteUrl:'https://hyperfootball.example',fetcher:one.fetcher,
+  }),/minimal dua klub/);
+  assert.deepEqual(one.paths,['/api/version','/api/roster-status']);
+});
+
+test('11v11 deployed-site check blocks one imported club even when server allows two',async()=>{
+  const one=mockSite({configuredClubs:2,clubCount:1});
+  await assert.rejects(verifyLiveApiSite({
+    siteUrl:'https://hyperfootball.example',fetcher:one.fetcher,
+  }),/dua klub API berbeda/);
+  assert.deepEqual(one.paths,['/api/version','/api/roster-status','/api/squads']);
+});
+
+test('live check reports a D1 migration or binding problem from HTTP 503 without importing',async()=>{
+  const storage=mockSite({configuration:'storage-unavailable'});
+  await assert.rejects(verifyLiveApiSite({
+    siteUrl:'https://hyperfootball.example',fetcher:storage.fetcher,
+  }),/binding D1/);
+  assert.deepEqual(storage.paths,['/api/version','/api/roster-status']);
 });
