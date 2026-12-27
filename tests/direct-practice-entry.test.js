@@ -57,7 +57,7 @@ test('one verified club selects a demo opponent, still with ten players',()=>{
   const selection=practiceFiveSelection(real.catalog,real.importedClubIds);
   const setup=createMatchSetup(real.catalog,selection);
   assert.equal(setup.teams.home.id,'api-football:team:80');
-  assert.ok(setup.teams.away.id.startsWith('prototype:'));
+  assert.ok(setup.teams.away.id.startsWith('demo:club:'));
   assert.equal(setup.lineups.home.length+setup.lineups.away.length,10);
 });
 
