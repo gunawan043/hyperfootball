@@ -8,6 +8,7 @@ import {nextCareerMatch,recordPlayedCareerMatch,finishCareerSeason} from './full
 import {createDemoCatalog} from './roster.js';
 import {fetchRosterSource} from './roster-source-client.js';
 import {apiFriendlyClubs,buildApiFriendlySetup,buildRealMatchSetup} from './full-match-api-bridge.js';
+import {describeTeamProfile} from './api-club-profile.js';
 import {fetchElevenReadiness} from './eleven-live-readiness.js';
 import {practiceEntry} from './practice-entry.js';
 
@@ -94,6 +95,17 @@ const selectionInput=()=>{
 };
 
 const apiOfflineHome=clubFor('home'),apiOfflineAway=clubFor('away');
+const renderClubProfiles=()=>{
+  const available=realMatch?apiClubs:[apiOfflineHome,apiOfflineAway,...apiClubs];
+  for(const side of ['home','away']){
+    const club=available.find(item=>item.id===$('api-'+side).value);
+    const official=club?.source?.provider==='api-football';
+    $('api-'+side+'-info').textContent=club
+      ?(official?'KLUB API · ':'KLUB DEMO · ')
+        +describeTeamProfile(club)+' · '+club.players.length+' pemain dalam skuad'
+      :'Profil klub belum tersedia.';
+  }
+};
 const populateApiOptions=()=>{
   const available=realMatch?apiClubs:[apiOfflineHome,apiOfflineAway,...apiClubs];
   for(const side of ['home','away']){
@@ -111,6 +123,7 @@ const populateApiOptions=()=>{
     const fallback=side==='home'?apiClubs[0]?.id:apiClubs[1]?.id??(realMatch?'':apiOfflineAway.id);
     select.value=available.some(c=>c.id===previous)?previous:fallback;
   }
+  renderClubProfiles();
 };
 const loadApiClubs=async()=>{
   if(!sim||sim.state.phase!=='ready'||apiLoading)return;
@@ -458,8 +471,8 @@ $('away-formation').addEventListener('change',resetMatch);
 $('two-player').addEventListener('change',resetMatch);
 $('api-load').addEventListener('click',loadApiClubs);
 $('api-friendly').addEventListener('change',resetMatch);
-$('api-home').addEventListener('change',resetMatch);
-$('api-away').addEventListener('change',resetMatch);
+$('api-home').addEventListener('change',()=>{renderClubProfiles();resetMatch();});
+$('api-away').addEventListener('change',()=>{renderClubProfiles();resetMatch();});
 $('sub-team').addEventListener('change',refreshSubs);
 $('substitute').addEventListener('click',()=>{
   const result=sim.substitute($('sub-team').value,$('sub-out').value,$('sub-in').value);
