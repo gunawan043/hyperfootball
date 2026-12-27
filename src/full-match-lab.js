@@ -8,11 +8,13 @@ import {nextCareerMatch,recordPlayedCareerMatch,finishCareerSeason} from './full
 import {createDemoCatalog} from './roster.js';
 import {fetchRosterSource} from './roster-source-client.js';
 import {apiFriendlyClubs,buildApiFriendlySetup} from './full-match-api-bridge.js';
+import {practiceEntry} from './practice-entry.js';
 
 const $=id=>document.getElementById(id);
 const canvas=$('field'),ctx=canvas.getContext('2d',{alpha:false});
 const saveKey='hyperfootball.e3.league.v1';
 const careerKey='hyperfootball.e3.career.v1';
+const practiceEleven=practiceEntry(window.location.search,'11v11');
 const localTeams=demoFullMatchSetup();
 const clubFor=side=>{
   const club=localTeams.teams[side];
@@ -126,7 +128,9 @@ const loadApiClubs=async()=>{
     $('api-status').textContent=clubs.length+' klub API siap untuk laga persahabatan.'
       +(result.status==='partial'?' Sebagian data masih menggunakan cache.':'')
       +' Pemilihan posisi hanya perkiraan formasi, bukan scouting resmi.';
-    if($('api-friendly').checked)resetMatch();
+    if(practiceEleven&&sim.state.phase==='ready')
+      $('api-friendly').checked=true;
+    if($('api-friendly').checked&&sim.state.phase==='ready')resetMatch();
   }catch(error){
     $('api-status').textContent=error?.name==='TimeoutError'
       ?'Sumber API tidak merespons. Liga demo tidak diubah.'
@@ -155,15 +159,17 @@ const resetMatch=()=>{
     }
   }
   if(!friendly){
-    try {bound=nextCareerMatch(league,career);}
-    catch(error){fixtureProblem=error.message;}
+    if(!practiceEleven){
+      try {bound=nextCareerMatch(league,career);}
+      catch(error){fixtureProblem=error.message;}
+    }
     setup=fullMatchSetup({
       home:bound?.home||clubFor('home'),away:bound?.away||clubFor('away'),
       homeFormation:$('home-formation').value,
       awayFormation:$('away-formation').value,
     });
   }
-  fixtureBinding=friendly?null:bound;
+  fixtureBinding=friendly||practiceEleven?null:bound;
   matchRecorded=false;
   sim=new FullMatchSimulation({setup,duration:540,
     localMultiplayer:$('two-player').checked});
@@ -171,9 +177,13 @@ const resetMatch=()=>{
   pressed.clear();edges.home={};edges.away={};
   syncTeamNames();
   refreshSubs();
-  $('fixture-status').textContent=friendly
-    ?'PERSAHABATAN API: '+setup.teams.home.name+' vs '+setup.teams.away.name+
-      ' · tidak memengaruhi hasil liga atau karier.'
+  $('fixture-status').textContent=practiceEleven
+    ?'LATIHAN 11V11 · '+(friendly?'KLUB API':'TIM DEMO')+': '+
+      setup.teams.home.name+' vs '+setup.teams.away.name+
+      ' · tanpa mencatat hasil ke liga atau karier.'
+    :friendly
+      ?'PERSAHABATAN API: '+setup.teams.home.name+' vs '+setup.teams.away.name+
+        ' · tidak memengaruhi hasil liga atau karier.'
     :fixtureProblem
       ?'CATATAN: '+fixtureProblem+' · hasil pertandingan tidak dapat dicatat.'
       :bound
@@ -366,7 +376,7 @@ const show=()=>{
   $('api-friendly').disabled=!idle||!apiClubs.length;
   $('api-home').disabled=!idle||!$('api-friendly').checked;
   $('api-away').disabled=!idle||!$('api-friendly').checked;
-  $('record-result').disabled=state.phase!=='finished'
+  $('record-result').disabled=practiceEleven||state.phase!=='finished'
     ||!fixtureBinding||matchRecorded||Boolean(fixtureProblem);
   const candidate=state.phase==='stoppage'?state.refereeReviewCandidate:null;
   const review=$('referee-review');
@@ -482,6 +492,12 @@ const tick=now=>{
   show();
   requestAnimationFrame(tick);
 };
+if(practiceEleven){
+  $('lab-heading').textContent='LATIHAN 11V11';
+  $('lab-practice-hint').hidden=false;
+  $('lab-competition').hidden=true;
+  $('start').textContent='MULAI LATIHAN 11V11';
+}
 window.__E11_DIAG__=Object.freeze({
   snapshot:()=>sim?.snapshot(),
   roster:()=>({active:sim?.activePlayers.length,bench:sim?.state.players.filter(p=>p.bench).length}),
@@ -493,3 +509,4 @@ resetMatch();
 table();
 renderCareer();
 requestAnimationFrame(tick);
+if(practiceEleven)void loadApiClubs();
