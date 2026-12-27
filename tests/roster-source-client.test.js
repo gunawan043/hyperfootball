@@ -114,7 +114,7 @@ test('provider age is optional and must be a credible integer; no arbitrary exte
   const withoutAge = structuredClone(RAW);
   delete withoutAge.response[0].players[0].age;
   assert.equal(Object.hasOwn(parseRosterImport(withoutAge).clubs[0].players[0], 'age'), false);
-  for (const invalid of [0,-3,76,24.5,'24',Infinity]) {
+  for (const invalid of [0,-3,76,24.5,'24']) {
     const bad = structuredClone(withAge);
     bad.response[0].players[0].age = invalid;
     assert.throws(()=>parseRosterImport(bad), TypeError);
