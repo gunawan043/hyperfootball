@@ -1,3 +1,18 @@
+# Fair Play consolidated integration — 2026-12-27
+
+Implementation branch: `feat/fairplay-handball-replay-integrated`. This update is intended as **one cohesive change** following merged #45 and #46.
+
+- Adds deliberate versus non-deliberate observed handball cards for DOGSO and SPA, including the special yellow / no-yellow distinctions for penalty kicks and straight-red distinctions outside the box.
+- Integrates discipline into `observeHandContact` for outfield players and keepers attempting to catch outside the box while keeping legal keeper catches and restricted back-pass IFKs without cards.
+- Unifies yellow/red/second-yellow ledger updates; the 11v11 tackling and handball paths both preserve correct send-offs and owner team statistics.
+- Captures immutable incident-time player/ball snapshots for penalties, dismissals, goals and optional corner reviews. Read-only review access **does not overturn** refereeing decisions or imply actual video coverage.
+- Adds a passive referee-review evidence notice to 11v11 LAB while retaining all existing 5v5 controls and solo/two-local-human UX.
+- Adds substantial unit/integration coverage including both halves, both sides, goal/corner windows, post-restart immutability and 30/60 Hz determinism.
+- Full feature contract and IFAB reference links: [FAIR_PLAY_IMPLEMENTATION.md](../../FAIR_PLAY_IMPLEMENTATION.md).
+- Do not claim merged or passed until the final GitHub CI, browser smoke and branch merge are confirmed.
+
+---
+
 # Referee Phase II — penalty DOGSO, SPA and review eligibility (2026-12-27)
 
 Implementation branch: `feat/referee-dogso-var-phase2`.
