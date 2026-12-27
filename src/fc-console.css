@@ -387,3 +387,57 @@
 @media(max-width:560px){
  .fc-source-badge {font-size:8px;max-width:110px;}
 }
+
+
+/*
+ * Team Management layout contract: the formation pitch contains STARTERS
+ * only, and the adjacent scrollable RIGHT column contains SUBSTITUTES only.
+ * Each local human sees their own pitch + bench in the same screen.
+ */
+.fc-team-body .fc-pitch-column{flex:1 1 auto;min-width:0;}
+.fc-team-body .fc-pitch-column .fc-pitch{width:100%;}
+.fc-team-body .fc-bench{
+  flex:0 0 clamp(175px,22%,220px);
+  height:calc(clamp(285px,48vh,580px) + 25px);
+  min-width:0;min-height:0;overflow-y:auto;scrollbar-width:thin;
+  border-radius:4px;padding:10px 9px;
+  overscroll-behavior:contain;
+}
+.fc-team-body .fc-bench-grid{
+  grid-template-columns:minmax(0,1fr);gap:4px;
+}
+.fc-team-body .fc-bench-title{position:sticky;top:-10px;z-index:2;
+  padding:6px 2px;margin:-4px 0 5px;background:#242633;}
+.fc-team-body .fc-reserve{width:100%;padding:4px;}
+.fc-team-body .fc-reserve-name{max-width:100%;}
+.fc-editor-root[data-editor-mode="local"] .fc-team-body .fc-bench{
+  flex-basis:170px;height:calc(clamp(280px,43vh,510px) + 25px);
+  min-height:0;overflow-y:auto;
+}
+@media(max-height:820px) and (min-width:901px){
+  .fc-team-body .fc-bench{height:calc(clamp(360px,55vh,430px) + 25px);}
+  .fc-editor-root[data-editor-mode="local"] .fc-team-body .fc-bench{
+    height:calc(clamp(315px,47vh,375px) + 25px);
+  }
+}
+@media(max-width:900px){
+  .fc-editor-root[data-editor-mode="local"] .fc-team-body .fc-bench{height:405px;}
+}
+@media(max-width:560px){
+  .fc-team-body{flex-direction:row;gap:6px;}
+  .fc-team-body .fc-bench,
+  .fc-editor-root[data-editor-mode="local"] .fc-team-body .fc-bench{
+    flex:0 0 114px;height:375px;padding:6px 4px;
+  }
+  .fc-team-body .fc-bench-title{font-size:9px;letter-spacing:0;}
+  .fc-team-body .fc-reserve-body{gap:3px;}
+  .fc-team-body .fc-reserve{padding:4px 1px;}
+  .fc-team-body .fc-reserve .fc-portrait{width:22px;height:25px;}
+  .fc-team-body .fc-reserve .fc-face{left:7px;top:4px;}
+  .fc-team-body .fc-reserve .fc-kit{left:2px;width:17px;}
+  .fc-team-body .fc-reserve-position{font-size:8px;}
+  .fc-team-body .fc-reserve-name{font-size:9px;}
+  .fc-team-body .fc-reserve-rating{font-size:10px;}
+  .fc-pitch-column .fc-player{width:62px;}
+  .fc-pitch-column .fc-player-name{font-size:8px;}
+}
