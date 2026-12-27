@@ -79,7 +79,7 @@ export async function reserveProviderRequest(db,now=Date.now()) {
  * Store only the pause deadline, never the API credential or raw response.
  */
 export async function observeProviderRemaining(db,now,rawRemaining) {
-  if(rawRemaining==null||!/^\\d+$/.test(String(rawRemaining)))return false;
+  if(rawRemaining==null||!/^\d+$/.test(String(rawRemaining)))return false;
   const remaining=Number(rawRemaining);
   if(!Number.isSafeInteger(remaining)||remaining>PROVIDER_DAY_RESERVE)return false;
   const slots=keys(now);
