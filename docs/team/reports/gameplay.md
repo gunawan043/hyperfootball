@@ -1,3 +1,19 @@
+# Referee Phase II — penalty DOGSO, SPA and review eligibility (2026-12-27)
+
+Implementation branch: `feat/referee-dogso-var-phase2`.
+
+- Foul discipline now uses the observed tackle action plus a reachable ball to identify a possible genuine ball challenge. The same geometric foul can instead be modelled as a non-ball action by explicitly passing `attemptToPlayBall:false`. Mere proximity does not establish intent.
+- DOGSO in the penalty area: observed attempt/challenge for the ball -> yellow; non-ball denial -> straight red. Outside the area DOGSO -> straight red. Independently excessive-force red is never reduced.
+- Promising-attack denial (SPA): inside-box ball challenges do not add a *tactical* yellow; outside or non-ball SPA does. Independent reckless yellows still apply. Two cautions still dismiss an athlete.
+- `refereeReviewEligibility` recognises 2026/27 goal, penalty, direct red and mistaken-identity categories; clearly incorrect second cautions and optional immediately correctable corner decisions are guarded separately. It **does not** see video or decide that an error occurred.
+- A deterministic `refereeReviewCandidate` is recorded only for penalty or dismissal stoppages. `reviewRefereeDecision()` returns non-mutating review eligibility, including any explicitly supplied error evidence, and the candidate is cleared when play restarts.
+- This is a prototype groundwork for future replay-assisted review; **there is no automated VAR overturn, independent video observer, referee on-field review animation, or FIFA-certified officiating**.
+- Regression coverage includes DOGSO/SPA decision priority, second cautions, the stoppage review lifecycle, and non-reviewable ordinary fouls. Full CI and browser smoke must be green before merge.
+
+References: IFAB 2026/27 Law 12 and VAR protocol: https://www.theifab.com/laws/latest/fouls-and-misconduct/ and https://www.theifab.com/laws/latest/video-assistant-referee-var-protocol/
+
+---
+
 # Referee fair-play extension (2026-12-27)
 
 Implementation branch: `improve/referee-fairplay-tackle-guards` (PR #45).
