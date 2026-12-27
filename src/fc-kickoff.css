@@ -72,6 +72,14 @@ body:not(.is-playing) .top-center {display:none;}
   border:1px solid #a9dfbc70;background:#173b3a98;color:#ecffe9;font-size:10px;font-weight:850;letter-spacing:.03em;
   text-decoration:none;border-radius:3px;}
 .fc-kickoff .practice-quickplay a span{color:#b7d1cc;font-size:9px;font-weight:600;white-space:nowrap;}
+/* The full 11v11 real-club match is the main destination. 5v5 below is training. */
+.fc-kickoff .practice-quickplay a:first-child{background:#b7f4b0;border-color:#d5ffce;color:#17332f;font-weight:950;}
+.fc-kickoff .practice-quickplay a:first-child span{color:#315a43;}
+.fc-kickoff .practice-quickplay a:first-child:hover{background:#d5ffd1;color:#143128;}
+.fc-kickoff .primary-button.start-button{background:#264344;border-color:#82aa99;color:#edfff3;}
+.fc-kickoff .primary-button.start-button:hover{background:#315451;color:#fff;}
+.fc-kickoff .start-button svg{color:#d2efde;}
+.fc-kickoff .key-hint{border-color:#b5e8c94d;}
 .fc-kickoff .practice-quickplay a:hover,.fc-kickoff .practice-quickplay a:focus-visible{background:#286453c2;outline:2px solid #b5f2b0;}
 .fc-kickoff .practice-api:not(.hidden){display:flex;align-items:center;justify-content:space-between;gap:8px;margin:5px 0 10px;
   color:#c7e1d4;font-size:10px;line-height:1.4;padding:7px 9px;border-left:2px solid #b4e8bd;background:#152b2bdf;}
