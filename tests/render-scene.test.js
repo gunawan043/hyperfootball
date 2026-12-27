@@ -399,3 +399,29 @@ test('inspection orbits the named athlete, frames boots and head above controls,
   view.setCamera('tactical'); view.snapCamera(); view.update(state, 0, { inspection: { playerId: subject.id, orbit: 0, distance: 2.4 } });
   assert.ok(gpuStub.camera.position.y > 60, 'inspection options are only active while the menu is open');
 });
+
+
+test('viewport resize is safe for hidden zero-sized and fractional canvas dimensions', t => {
+  const state = new FootballSimulation().state;
+  const { canvas, view, gpuStub, dispose } = harness(t, state);
+  canvas.clientWidth = 0;
+  canvas.clientHeight = 0;
+  globalThis.window.innerWidth = 0;
+  globalThis.window.innerHeight = 0;
+  try {
+    view.resize();
+    assert.deepEqual(gpuStub.size, { width: 1, height: 1 });
+    assert.equal(gpuStub.camera.aspect, 1);
+    canvas.clientWidth = 390.6;
+    canvas.clientHeight = 844.9;
+    view.resize();
+    assert.deepEqual(gpuStub.size, { width: 390, height: 844 });
+    assert.ok(Number.isFinite(gpuStub.camera.aspect));
+    dispose();
+    view.resize();
+    assert.deepEqual(gpuStub.size, { width: 390, height: 844 }, 'disposed view must not resize GPU canvas');
+  } finally {
+    globalThis.window.innerWidth = 1280;
+    globalThis.window.innerHeight = 720;
+  }
+});

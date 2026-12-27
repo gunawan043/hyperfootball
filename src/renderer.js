@@ -280,8 +280,14 @@ export function createGameRenderer(canvas, labelContainer, state, preferences) {
   }
 
   function resize() {
-    width = canvas.clientWidth || window.innerWidth;
-    height = canvas.clientHeight || window.innerHeight;
+    if (disposed) return;
+    // Hidden/mobile viewports may temporarily report zero or invalid sizes.
+    // Never pass a zero-sized drawing buffer or NaN camera aspect to WebGL.
+    const safeDimension = (value, fallback) =>
+      Number.isFinite(value) && value > 0 ? Math.max(1, Math.floor(value)) :
+        Number.isFinite(fallback) && fallback > 0 ? Math.max(1, Math.floor(fallback)) : 1;
+    width = safeDimension(canvas.clientWidth, window.innerWidth);
+    height = safeDimension(canvas.clientHeight, window.innerHeight);
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
