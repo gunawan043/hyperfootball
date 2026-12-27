@@ -27,12 +27,13 @@ export async function verifyLiveApiSite({
     && !(typeof expectedRevision==='string'
       && /^[0-9a-f]{7,40}$/i.test(expectedRevision)))
     throw new TypeError('Revisi yang diharapkan harus commit SHA heksadesimal.');
-  const get=async path=>{
+  const get=async(path,{allow503=false}={})=>{
     const response=await fetcher(origin+path,{
       method:'GET',headers:{Accept:'application/json'},
       cache:'no-store',redirect:'error',signal:AbortSignal.timeout(22000),
     });
-    if(!response.ok)throw new Error(path+' mengembalikan HTTP '+response.status);
+    if(!response.ok&&!(allow503&&response.status===503))
+      throw new Error(path+' mengembalikan HTTP '+response.status);
     const text=await readBoundedSourceBody(response);
     try {return JSON.parse(text);}
     catch {throw new TypeError(path+' tidak mengembalikan JSON valid.');}
@@ -43,7 +44,7 @@ export async function verifyLiveApiSite({
     throw new TypeError('Revisi deployment tidak valid.');
   if(expectedRevision && !version.revision.startsWith(expectedRevision.toLowerCase()))
     throw new Error('Revisi situs tidak sesuai commit yang diharapkan.');
-  const readiness=await get('/api/roster-status');
+  const readiness=await get('/api/roster-status',{allow503:true});
   const gate=evaluateElevenReadiness(readiness);
   if(!gate.canFetch)
     throw new Error('Konfigurasi server data belum siap: '+gate.message);
