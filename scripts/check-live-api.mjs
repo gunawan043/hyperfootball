@@ -28,7 +28,7 @@ export async function verifyLiveApiSite({
   const get=async path=>{
     const response=await fetcher(origin+path,{
       method:'GET',headers:{Accept:'application/json'},
-      cache:'no-store',signal:AbortSignal.timeout(22000),
+      cache:'no-store',redirect:'error',signal:AbortSignal.timeout(22000),
     });
     if(!response.ok)throw new Error(path+' mengembalikan HTTP '+response.status);
     const text=await readBoundedSourceBody(response);
