@@ -290,6 +290,19 @@ const show=()=>{
   $('two-player').disabled=!idle;
   $('record-result').disabled=state.phase!=='finished'
     ||!fixtureBinding||matchRecorded||Boolean(fixtureProblem);
+  const candidate=state.phase==='stoppage'?state.refereeReviewCandidate:null;
+  const review=$('referee-review');
+  review.hidden=!candidate;
+  if(candidate){
+    const categories={
+      'goal':'gol','penalty':'penalti','direct-red':'kartu merah',
+      'second-caution':'kartu kuning kedua','corner':'tendangan sudut',
+    };
+    const label=categories[candidate.incident]||'keputusan wasit';
+    review.textContent='BUKTI POSISI TERSIMPAN · '+label.toUpperCase()
+      +' · '+(candidate.evidence?.players.length??0)
+      +' pemain terekam · simulasi replay, BUKAN keputusan VAR otomatis.';
+  }
   if(state.lastEvent.id!==lastEventId){
     lastEventId=state.lastEvent.id;
     $('event').textContent=state.lastEvent.text+' · '+state.phase.toUpperCase();
