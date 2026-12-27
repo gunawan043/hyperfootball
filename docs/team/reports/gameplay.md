@@ -1,3 +1,14 @@
+# Fair Play integrated release check — 2026-12-27
+
+**Integrated on `main`** through [PR #47](https://github.com/gunawan043/hyperfootball/pull/47), squash commit [`a5dbed4`](https://github.com/gunawan043/hyperfootball/commit/a5dbed43107c5355039cedeadee8e67e1571ce67).
+
+- [Hyperfootball CI run 52030389054](https://github.com/gunawan043/hyperfootball/actions/runs/52030389054): `npm ci`, **427/427 tests passed**, `npm run build` succeeded.
+- [Browser Smoke run 52030389068](https://github.com/gunawan043/hyperfootball/actions/runs/52030389068): **passed** (browser game, controls and training/11v11 lab exercised).
+- This completion applies to the consolidated *11v11 fair-play* scope below; it does **not** claim actual VAR video analysis, licensed players, online multiplayer, or real-GPU FPS profiling.
+- Release status: merged to source control only; this report does not claim an external production deployment.
+
+---
+
 # Fair Play consolidated integration — 2026-12-27
 
 Implementation branch: `feat/fairplay-handball-replay-integrated`. This update is intended as **one cohesive change** following merged #45 and #46.
@@ -9,7 +20,7 @@ Implementation branch: `feat/fairplay-handball-replay-integrated`. This update i
 - Adds a passive referee-review evidence notice to 11v11 LAB while retaining all existing 5v5 controls and solo/two-local-human UX.
 - Adds substantial unit/integration coverage including both halves, both sides, goal/corner windows, post-restart immutability and 30/60 Hz determinism.
 - Full feature contract and IFAB reference links: [FAIR_PLAY_IMPLEMENTATION.md](../../FAIR_PLAY_IMPLEMENTATION.md).
-- Do not claim merged or passed until the final GitHub CI, browser smoke and branch merge are confirmed.
+- Verified and merged as documented in the integration release check above.
 
 ---
 
