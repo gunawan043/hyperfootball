@@ -14,6 +14,7 @@ Prototipe **v0.7.2** untuk proyek **Fifa Game**: pertandingan sepak bola **5 law
 4. (Opsional) Isi `FOOTBALL_ENRICH_TEAM_METADATA=1` bila ingin filter negara klub. Ini meminta `/teams?id=...` **sekali per klub dalam 30 hari** menggunakan cache D1; nilainya `0` secara default untuk menghemat kuota.
 5. Deploy Worker dengan binding tersebut. Buka **GET `/api/roster-status`**: `configured` berarti secret, konfigurasi, binding dan tabel cache ada, **bukan** bukti provider dapat diakses. `unconfigured`, `invalid-configuration`, atau `storage-unavailable` menjelaskan hambatan tanpa mengungkap kunci.
 6. Buka Team Management pada 5v5 sehingga **GET `/api/squads`** dipanggil oleh klien. Hanya respons `ready`/`partial` dengan katalog sesuai identitas API yang menunjukkan data sungguhan diterima. Periksa nama klub, player ID, tanggal fetch dan status stale sebelum mengklaim sinkronisasi produksi selesai.
+7. Buka **11v11 LAB** dan tekan **MUAT KLUB API**. Bila ada setidaknya satu skuad asli dengan 11 pemain dan penjaga gawang, mode **LAGA PERSAHABATAN API** terbuka. Pilih klub nyata melawan klub nyata kedua (jika tersedia) atau klub demo. Match ini sengaja terpisah dari liga dan karier offline, dan hasilnya tidak tersimpan di ledger musim.
 
 ### Jaminan data
 
@@ -21,7 +22,7 @@ Prototipe **v0.7.2** untuk proyek **Fifa Game**: pertandingan sepak bola **5 law
 - Metadata negara opsional berasal dari **`/teams?id=...` dengan ID yang cocok persis**; liga tidak diisi tanpa bukti. Nilai posisi umum seperti `Defender` tidak dianggap sebagai posisi scouting spesifik.
 - Angka OVR dan atribut kemampuan tetap tidak dinilai (`—`) sampai ada penilaian yang berizin dan terverifikasi. Foto pemain tidak otomatis dimuat; model 3D tetap generik.
 - Cache skuad 7 hari, metadata negara 30 hari, refresh menggunakan lease D1 serta backoff 30 menit. Kegagalan metadata tetap mengembalikan skuad yang valid sebagai `partial`; kegagalan feed utama tidak boleh mengganti roster lokal.
-- Endpoint publik tidak menyediakan `force refresh`, arbitrary team ID, API key, atau proxy umum; quota ditahan pada allowlist server. **Belum ada sinkronisasi API ke karier/11v11 LAB**: modul 11v11 masih memakai klub demo, sedangkan data API dikonsumsi di Team Management 5v5.
+- Endpoint publik tidak menyediakan `force refresh`, arbitrary team ID, API key, atau proxy umum; quota ditahan pada allowlist server. **API tersedia di Team Management 5v5 dan laga persahabatan terpisah di 11v11 LAB** setelah sumber siap. Liga/karier 11v11 tetap memakai klub fiktif agar transfer dan hasil historis tidak tertimpa roster live tanpa migrasi yang aman.
 - Tidak ada kredensial produksi yang disimpan di repository atau diunggah ke tes. Pengujian unit menggunakan penyedia tiruan; pemeriksaan langsung membutuhkan pengaturan secret dan Site yang sesungguhnya.
 
 Acuan resmi: [API-Football v3](https://www.api-football.com/documentation-v3) (Authentication, Teams, Players/Squads).
