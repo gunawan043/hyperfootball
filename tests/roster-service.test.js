@@ -801,11 +801,13 @@ test('season statistics are only fetched for configured clubs, bounded Free page
   }
   assert.equal(mock.calls.length,0);
   const path='https://site.test/api/player-stats?team=40&page=1';
+  const diagnoses=[];
   const first=await (await playerStatsResponse(env,{
     url:path,fetcher:mock.fetcher,now:T0,
+    diagnose:error=>diagnoses.push(error?.message??String(error)),
   })).json();
   assert.equal(first.status,'ready',
-    JSON.stringify(sqlite.prepare('SELECT cache_key,error_code,fetched_at FROM roster_cache').all()));
+    JSON.stringify({failures:diagnoses,rows:sqlite.prepare('SELECT cache_key,error_code,fetched_at FROM roster_cache').all()}));
   assert.equal(first.season,2024);
   assert.equal(first.page,1);
   assert.equal(first.totalPages,4);
