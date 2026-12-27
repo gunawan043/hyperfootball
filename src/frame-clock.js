@@ -11,7 +11,9 @@ export function createFrameClock({ step = 1 / 60, maxDelta = 0.075, maxSteps = 5
     advance(now, running, tick) {
       if (!Number.isFinite(now)) throw new TypeError('Frame timestamp must be finite');
       const gapMs = previous === null ? 0 : Math.max(0, now - previous);
-      previous = now;
+      // A regressing clock must not move the reference backward: doing so
+      // would produce a fictitious oversized catch-up step on the next frame.
+      previous = previous === null ? now : Math.max(previous, now);
       const delta = Math.min(gapMs / 1000, maxDelta);
       if (!running) {
         accumulator = 0;
