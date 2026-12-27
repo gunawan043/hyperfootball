@@ -25,12 +25,63 @@ export function applyRosterSource(currentCatalog, payload, { responseOK = true }
   // The existing atomic merge validates all identities, duplicates, rating
   // provenance, membership and the entire catalog before anything changes.
   const catalog = mergeCatalog(currentCatalog, payload.catalog);
+  const importedIds = new Set(payload.catalog.clubs.map(club => club.id));
+  const imported = catalog.clubs.filter(club => importedIds.has(club.id));
+  const staleClubs = imported.filter(club => club.source?.stale === true).length;
+  const dates = imported.map(club => club.source?.retrievedAt)
+    .filter(value => typeof value === 'string')
+    .sort((a, b) => a.localeCompare(b));
+  // An inconsistent ready status cannot erase a validated stale warning.
+  const resolvedStatus = staleClubs && status === 'ready' ? 'partial' : status;
   return {
-    status, catalog, importedClubs: payload.catalog.clubs.length,
-    message: safeMessage(payload.message, status),
+    status: resolvedStatus, catalog, importedClubs: imported.length,
+    staleClubs, oldestRetrievedAt: dates[0] ?? null,
+    message: safeMessage(payload.message, resolvedStatus),
     retrievedAt: typeof payload.catalog.source?.retrievedAt === 'string'
       ? payload.catalog.source.retrievedAt : null,
   };
+}
+
+
+/**
+ * Bound the response WHILE reading, not after response.text() has already
+ * allocated an arbitrary body. Uses a streaming reader on browsers/Workers.
+ * The fallback covers small test doubles or response types without streams.
+ */
+export async function readBoundedSourceBody(response) {
+  const announced = response.headers?.get?.('content-length');
+  const tooLarge = () => new RangeError('Respons sumber skuad melebihi 2 MB.');
+  if (announced != null && /^\d+$/.test(announced)
+    && Number(announced) > MAX_SOURCE_BYTES) throw tooLarge();
+  if (!response.body?.getReader) {
+    const text = await response.text();
+    if (new TextEncoder().encode(text).byteLength > MAX_SOURCE_BYTES) throw tooLarge();
+    return text;
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_SOURCE_BYTES) {
+        try { await reader.cancel(); } catch { /* limit failure still wins */ }
+        throw tooLarge();
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
 }
 
 /**
@@ -41,14 +92,9 @@ export function applyRosterSource(currentCatalog, payload, { responseOK = true }
 export async function fetchRosterSource(currentCatalog, { fetcher = fetch, signal } = {}) {
   const response = await fetcher('/api/squads', {
     method: 'GET', headers: { Accept: 'application/json' },
-    cache: 'no-store', signal,
+    cache: 'no-store', signal, redirect: 'error',
   });
-  const length = response.headers?.get?.('content-length');
-  if (length != null && Number.isFinite(Number(length))
-    && Number(length) > MAX_SOURCE_BYTES) throw new RangeError('Respons sumber skuad melebihi 2 MB.');
-  const body = await response.text();
-  if (new TextEncoder().encode(body).byteLength > MAX_SOURCE_BYTES)
-    throw new RangeError('Respons sumber skuad melebihi 2 MB.');
+  const body = await readBoundedSourceBody(response);
   let payload;
   try { payload = JSON.parse(body); }
   catch { throw new TypeError('Respons sumber skuad bukan JSON.'); }

@@ -2,6 +2,26 @@
 
 Prototipe **v0.7.2** untuk proyek **Fifa Game**: pertandingan sepak bola **5 lawan 5** dan latihan serangan 3D di browser, menggunakan Three.js. Arah pengembangannya adalah *Hyperrealistic Simulation*, dengan PES/eFootball sebagai referensi tempo, bobot gerakan, kontrol bola, dan pentingnya posisi. Model, jersey, lingkungan, dan skuad demo dibuat secara orisinal; identitas klub/pemain dari impor disertai sumbernya.
 
+## DATA-04 — audit kesegaran cache dan pembacaan aman (27 Desember 2026)
+
+Sesudah DATA-03, lapisan API-Football diperkuat tanpa menambah kuota provider:
+
+- **GET `/api/roster-status`** kini mengembalikan `cache.cachedClubs`, `freshClubs`, `staleClubs`, `retryingClubs`, dan `lastFetchedAt` dari cache D1 yang sudah ada. Endpoint ini hanya membaca database, tidak menggunakan key untuk memanggil provider, dan tidak membocorkan ID klub, nilai secret, atau respons upstream. Status `configured` dan `lastFetchedAt` **bukan** jaminan autentikasi API masih berlaku saat ini.
+- Flag `source.stale` dari Worker kini **dipertahankan** lewat validasi, penggabungan katalog, penyimpanan, dan pemuatan kembali. Sebelumnya metadata normalisasi menghapus flag tersebut, sehingga pengguna kehilangan informasi bahwa data memakai cache lama.
+- Antarmuka Team Management menampilkan jumlah klub stale dan tanggal pengambilan tertua. Sumber yang gagal tidak mengganti draft; status `unavailable` dipertahankan sebagai respons yang aman.
+- Pembacaan `/api/squads` pada antarmuka utama dan Advanced memakai satu klien bersama yang membatasi **2 MiB saat streaming**, bukan sesudah seluruh payload dialokasikan oleh `response.text()`. Respons terlalu besar, rusak, atau bukan JSON ditolak tanpa memodifikasi roster lokal.
+- Perilaku sinkronisasi tetap berdasarkan menu dibuka, dengan 7 hari TTL skuad dan backoff 30 menit. Tidak ada biaya API tambahan dari endpoint diagnostik ini.
+
+Untuk memeriksa Site yang sudah dideploy **tanpa pernah mengirim secret**, jalankan dari repository:
+
+```sh
+npm run check:live-api -- https://alamat-site-anda.example
+```
+
+Opsional, setel `HYPERFOOTBALL_EXPECT_REVISION` ke awalan SHA commit `main` yang hendak diperiksa. Pemeriksaan memvalidasi `/api/version`, kesiapan `/api/roster-status` dan katalog `/api/squads` melalui HTTPS, serta melaporkan jumlah klub, status kedaluwarsa, dan tanggal sumber tanpa menampilkan nama pemain, ID klub, atau API key. **Pemeriksaan roster dapat menghabiskan satu panggilan provider jika cache sudah kedaluwarsa; status konfigurasi saja tidak menambah kuota.** Output `providerCurrentAuthVerified:false` disengaja: memperoleh katalog cache bukan bukti bahwa token masih berhasil digunakan saat ini.
+
+**Penerimaan live tetap terpisah:** setelah secret `API_FOOTBALL_KEY`, binding D1, dan Site deployment disiapkan, panggil `/api/roster-status` untuk melihat kesiapan & kesegaran cache, lalu panggil `/api/squads` untuk menguji autentikasi/data terkini secara nyata. Tanpa itu, tes mock/CI tidak boleh dipakai untuk mengklaim sudah terhubung ke provider produksi.
+
 ## DATA-03 — aktivasi aman API-Football (27 Desember 2026)
 
 **Status implementasi:** Worker/D1 dan Team Management memakai arsitektur yang sudah terintegrasi; fase ini menambahkan pemeriksaan kesiapan konfigurasi, metadata negara klub berdasarkan ID penyedia, dan usia pemain nyata yang benar-benar dilaporkan. **Panggilan live belum dinyatakan berhasil hanya karena tes mock dan build lulus.**

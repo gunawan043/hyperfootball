@@ -46,11 +46,17 @@ function timestamp(value, label, nullable = true) {
 function sourceMetadata(value, fallback, now) {
   if (value != null && !record(value)) fail('Sumber skuad harus berupa objek.');
   const source = value ?? fallback ?? {};
+  // A Worker may serve a validated last-good squad after an upstream error.
+  // Preserve that warning through imports, merges and browser persistence.
+  // Never silently coerce a malformed or attacker-supplied stale flag.
+  if (Object.hasOwn(source, 'stale') && typeof source.stale !== 'boolean')
+    fail('Status cache sumber harus benar atau salah.');
   return {
     provider: identifier(source.provider ?? 'custom-import', 'Penyedia data', false),
     label: text(source.label ?? 'Impor skuad', 'Nama sumber'),
     retrievedAt: timestamp(Object.hasOwn(source, 'retrievedAt') ? source.retrievedAt : now, 'Waktu pengambilan'),
     sourceUpdatedAt: timestamp(source.sourceUpdatedAt, 'Waktu pembaruan sumber'),
+    ...(Object.hasOwn(source, 'stale') ? { stale: source.stale } : {}),
   };
 }
 

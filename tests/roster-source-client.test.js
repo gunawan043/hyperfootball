@@ -33,6 +33,7 @@ test('ready API catalog adds real clubs without losing fictional offline squads 
   assert.equal(result.importedClubs, 1);
   assert.deepEqual(calls.map(x => x.url), ['/api/squads']);
   assert.equal(calls[0].options.cache, 'no-store');
+  assert.equal(calls[0].options.redirect, 'error');
   assert.equal(calls[0].options.headers.Accept, 'application/json');
   assert.equal(result.catalog.clubs.length, 3);
   assert.deepEqual(result.catalog.clubs.slice(0,2).map(club => club.id),
@@ -119,4 +120,62 @@ test('provider age is optional and must be a credible integer; no arbitrary exte
     bad.response[0].players[0].age = invalid;
     assert.throws(()=>parseRosterImport(bad), TypeError);
   }
+});
+
+test('stale server-club provenance survives merge, persistence and a new roundtrip', () => {
+  const original = createDemoCatalog();
+  const stale = structuredClone(incoming);
+  stale.clubs[0].source.stale = true;
+  const result = applyRosterSource(original, {
+    ...payload('ready'), catalog:stale,
+  });
+  assert.equal(result.status,'partial','an inconsistent ready label must not hide stale data');
+  assert.equal(result.staleClubs,1);
+  assert.equal(result.importedClubs,1);
+  assert.equal(result.oldestRetrievedAt,incoming.source.retrievedAt);
+  const club=result.catalog.clubs.find(x=>x.id==='api-football:team:4040');
+  assert.equal(club.source.stale,true);
+  const restored=parseRosterImport(JSON.stringify(result.catalog));
+  assert.equal(restored.clubs.find(x=>x.id===club.id).source.stale,true);
+  assert.equal(original.clubs.length,2);
+  stale.clubs[0].source.stale='true';
+  assert.throws(()=>applyRosterSource(original,{...payload(),catalog:stale}), TypeError);
+  assert.equal(original.clubs.length,2);
+});
+
+test('the stream reader rejects an oversized unannounced chunk and cancels early', async () => {
+  const original=createDemoCatalog();
+  let reads=0,cancelled=false;
+  const stream=new ReadableStream({
+    pull(controller) {
+      reads++;
+      controller.enqueue(new Uint8Array(600*1024));
+    },
+    cancel() { cancelled=true; },
+  });
+  await assert.rejects(fetchRosterSource(original,{
+    fetcher:async()=>new Response(stream,{status:200}),
+  }),{name:'RangeError'});
+  assert.equal(cancelled,true,'underlying stream must be cancelled at the bound');
+  assert.ok(reads<=6,'reader must not buffer an unbounded response');
+  assert.equal(original.clubs.length,2);
+});
+
+test('strict byte bound supports streaming JSON and refuses malformed UTF-8', async () => {
+  const original=createDemoCatalog();
+  const encoded=new TextEncoder().encode(JSON.stringify(payload()));
+  const chunks=[encoded.slice(0,19),encoded.slice(19,37),encoded.slice(37)];
+  const stream=new ReadableStream({
+    start(controller) {
+      chunks.forEach(chunk=>controller.enqueue(chunk));
+      controller.close();
+    },
+  });
+  const ready=await fetchRosterSource(original,{
+    fetcher:async()=>new Response(stream,{status:200}),
+  });
+  assert.equal(ready.status,'ready');
+  assert.equal(ready.importedClubs,1);
+  const bad=new Response(new Uint8Array([0xff,0xfe,0xfd]),{status:200});
+  await assert.rejects(fetchRosterSource(original,{fetcher:async()=>bad}),TypeError);
 });

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { configuredTeamIds, rosterResponse, ROSTER_TTL_MS } from '../worker/roster-service.js';
+import { configuredTeamIds, rosterResponse, rosterStatusResponse, ROSTER_TTL_MS } from '../worker/roster-service.js';
 import { createWorker } from '../worker/app.js';
 
 const T0 = Date.UTC(2026, 0, 1);
@@ -521,4 +521,72 @@ test('country metadata failure leaves valid squads usable and respects retry bac
   const cached=await (await rosterResponse(env,{fetcher:mock.fetcher,now:T0+60000})).json();
   assert.equal(cached.status,'partial');
   assert.equal(metadataRequests,1,'failed metadata refresh backs off');
+});
+
+test('read-only readiness lists validated D1 cache counts without exposing club IDs or secrets', async t => {
+  const { DB, sqlite } = database(t);
+  const env={DB,API_FOOTBALL_KEY:TEST_KEY,FOOTBALL_TEAM_IDS:'40,42'};
+  const initial=await (await rosterStatusResponse(env,{now:T0})).json();
+  assert.equal(initial.status,'configured');
+  assert.deepEqual(initial.cache,{
+    cachedClubs:0,freshClubs:0,staleClubs:0,retryingClubs:0,lastFetchedAt:null,
+  });
+  let providerCalls=0;
+  const source=provider(url=>{
+    providerCalls++;
+    return json(squad(Number(url.searchParams.get('team'))));
+  });
+  const synced=await (await rosterResponse(env,{
+    fetcher:source.fetcher,now:T0,
+  })).json();
+  assert.equal(synced.status,'ready');
+  assert.equal(providerCalls,2);
+  const response=await rosterStatusResponse(env,{now:T0+60000});
+  const status=await response.json();
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('cache-control'),'no-store');
+  assert.equal(status.liveVerified,false,'cached provider imports do not prove current authentication');
+  assert.equal(status.clubsConfigured,2);
+  assert.equal(status.cache.cachedClubs,2);
+  assert.equal(status.cache.freshClubs,2);
+  assert.equal(status.cache.staleClubs,0);
+  assert.equal(status.cache.lastFetchedAt,new Date(T0).toISOString());
+  assert.equal(providerCalls,2,'status must not call the provider');
+  assert.ok(!JSON.stringify(status).includes(TEST_KEY));
+  assert.ok(!JSON.stringify(status).includes('api-football:team:40'));
+  assert.ok(!JSON.stringify(status).includes('api-football:team:42'));
+
+  sqlite.prepare('UPDATE roster_cache SET expires_at = ?, retry_after = ? WHERE cache_key = ?')
+    .run(T0-1,T0+90000,'squad:40');
+  const stale=await (await rosterStatusResponse(env,{now:T0+60000})).json();
+  assert.equal(stale.cache.freshClubs,1);
+  assert.equal(stale.cache.staleClubs,1);
+  assert.equal(stale.cache.retryingClubs,1);
+  sqlite.prepare('UPDATE roster_cache SET payload = ? WHERE cache_key = ?')
+    .run('corrupted-json','squad:42');
+  const corrupted=await (await rosterStatusResponse(env,{now:T0+60000})).json();
+  assert.equal(corrupted.cache.cachedClubs,1);
+  assert.equal(corrupted.cache.staleClubs,1);
+  assert.equal(corrupted.cache.freshClubs,0);
+});
+
+test('default searched club has zero verified cache until lookup and squad refresh succeed', async t=>{
+  const {DB}=database(t);
+  const env={DB,API_FOOTBALL_KEY:TEST_KEY};
+  const before=await (await rosterStatusResponse(env,{now:T0})).json();
+  assert.equal(before.status,'configured');
+  assert.equal(before.cache.cachedClubs,0);
+  assert.equal(before.clubsConfigured,1);
+  const mock=provider(url=> url.pathname==='/teams'
+    ?json({get:'teams',errors:[],results:1,
+      response:[{team:{id:40,name:'Al Nassr',country:'Saudi Arabia'}}]})
+    :json(squad(40,'Al Nassr')));
+  const roster=await (await rosterResponse(env,{now:T0,fetcher:mock.fetcher})).json();
+  assert.equal(roster.status,'ready');
+  const after=await (await rosterStatusResponse(env,{now:T0+2000})).json();
+  assert.equal(after.selectionMode,'verified-default-search');
+  assert.equal(after.cache.cachedClubs,1);
+  assert.equal(after.cache.freshClubs,1);
+  assert.equal(after.cache.lastFetchedAt,new Date(T0).toISOString());
+  assert.equal(mock.calls.length,2,'status performs no lookup/refetch');
 });
