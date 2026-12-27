@@ -61,7 +61,7 @@ async function providerJson(path, key, fetcher) {
   return data;
 }
 
-async function cached(db, cacheKey, now, ttl, loader, onFailure = null) {
+async function cached(db, cacheKey, now, ttl, loader) {
   const read = () => db.prepare('SELECT payload, fetched_at, expires_at, retry_after, lock_until FROM roster_cache WHERE cache_key = ?').bind(cacheKey).first();
   const row = await read();
   const decode = item => { try { return item?.payload ? JSON.parse(item.payload) : null; } catch { return null; } };
@@ -92,7 +92,6 @@ async function cached(db, cacheKey, now, ttl, loader, onFailure = null) {
     if (!write.meta?.changes) return current();
     return { value, fetchedAt: now, stale: false };
   } catch (error) {
-    if(typeof onFailure==='function') onFailure(error);
     const code = error instanceof FeedError ? error.code : 'invalid-data';
     const write = await db.prepare('UPDATE roster_cache SET retry_after = ?, lock_until = 0, error_code = ? WHERE cache_key = ? AND lock_until = ?')
       .bind(now + RETRY_MS, code, cacheKey, lease).run();
@@ -329,7 +328,7 @@ export async function rosterResponse(env, { fetcher = fetch, now = Date.now() } 
  */
 export async function playerStatsResponse(env,{
   url='https://hyperfootball.test/api/player-stats',fetcher=fetch,
-  now=Date.now(),diagnose=null,
+  now=Date.now(),
 }={}) {
   if(env?.FOOTBALL_ENRICH_PLAYER_STATS!=='1')
     return json({status:'disabled',message:'Statistik musim opsional belum diaktifkan oleh pengelola Site.'});
@@ -361,13 +360,13 @@ export async function playerStatsResponse(env,{
   try {
     const key='player-stats:'+season+':'+team+':'+page;
     const budgeted=providerBudgetFetcher(env.DB,now,fetcher);
-    const entry=await cached(env.DB,key,ROSTER_TTL_MS,async()=>{
+    const entry=await cached(env.DB,key,now,ROSTER_TTL_MS,async()=>{
       const raw=await providerJson(
         '/players?team='+team+'&season='+season+'&page='+page,
         env.API_FOOTBALL_KEY.trim(),budgeted);
       try {return parsePlayerSeasonPage(raw,{teamId:team,season,page});}
       catch {throw new FeedError('invalid-data');}
-    },diagnose);
+    });
     if(!entry.value)return json({
       status:'unavailable',message:'Statistik belum dapat diambil. Coba lagi setelah jeda cache; skuad tetap aman.',
     },503);
