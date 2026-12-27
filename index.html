@@ -43,6 +43,14 @@
             <button type="button" data-player-mode="local" class="human-mode-button" aria-pressed="false"><strong>2 PEMAIN</strong><span>MULTIPLAYER LOKAL</span></button>
           </div>
           <p class="local-controls-note hidden" id="local-controls-note">Satu keyboard: Pemain 1 = WASD, J/K/Q/F; Pemain 2 = panah, U/I/O/P. Setiap pemain mengendalikan timnya sendiri.</p>
+          <div class="practice-quickplay" role="navigation" aria-label="Latihan pertandingan cepat">
+            <a id="practice-five-link" href="/?practice=5v5">LATIHAN 5V5 <span>3D · SPARING</span></a>
+            <a id="practice-eleven-link" href="/full-match-lab.html?practice=11v11">LATIHAN 11V11 <span>2D · SPARING</span></a>
+          </div>
+          <div id="practice-api" class="practice-api hidden" role="status" aria-live="polite">
+            <span id="practice-api-status">Memeriksa klub API-Football. Jika belum terhubung, tim demo tetap bisa dimainkan.</span>
+            <button id="practice-api-refresh" type="button">MUAT ULANG KLUB API</button>
+          </div>
           <div class="intro-detail"><span class="detail-icon"><svg viewBox="0 0 20 20"><path d="M2 3h16v14H2zM10 3v14M2 7h4v6H2m16-6h-4v6h4"/><circle cx="10" cy="10" r="2.5"/></svg></span><span id="mode-format">5 lawan 5 · 3 menit · Nusa FC vs Samudra</span></div>
           <button class="primary-button start-button" id="start-button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 3 11 7-11 7Z" fill="currentColor"/></svg><span id="start-button-label">MULAI PERTANDINGAN</span><span class="key-hint">ENTER</span></button>
           <p class="squad-save-note hidden" id="squad-save-note" role="status">Skuad aktif untuk sesi ini. Ekspor dari Atur skuad untuk menyimpannya karena penyimpanan browser tidak tersedia atau penuh.</p>
