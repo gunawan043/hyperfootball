@@ -1,5 +1,19 @@
 # PM Status — 2026-12-27
 
+## DATA-04 — diagnostics & stable stale information (2026-12-27)
+
+Source branch: `feat/api-roster-freshness-diagnostics`.
+
+- Preserve provider `source.stale` through normalized data and catalog persistence. The source import reports the count of stale clubs and oldest fetch time; a misleading `ready` with stale data is conservatively displayed as `partial`.
+- Share a 2 MiB streaming response-bound implementation across compact and advanced Team Management. Oversize / invalid streamed bodies cannot replace a user draft.
+- Add a read-only no-upstream status with D1 cache freshness, retrying and last successful cached fetch counters. No secret, club ID or provider raw errors in public JSON; `liveVerified` remains false.
+- Regression tests include corrupt payloads, stale-to-fresh transitions, transfer-safe imports, streamed overrun cancellation, cached default club lookup, and no additional API calls.
+- The complete game CI/build and browser smoke on the latest PR head are acceptance gates. Successful tests cannot substitute for deploying and testing a live `API_FOOTBALL_KEY` in the hosting environment.
+
+---
+
+
+
 ## DATA-03 — rilis integrasi kode API (27 Desember 2026)
 
 [PR #48](https://github.com/gunawan043/hyperfootball/pull/48) **merged** ke `main` sebagai [`463b583`](https://github.com/gunawan043/hyperfootball/commit/463b583af824cbdd6f89f28d5ea68f8d9db9ae2c).
