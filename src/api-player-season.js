@@ -20,7 +20,9 @@ export function parsePlayerSeasonPage(raw,{teamId,season,page}={}) {
   if(raw?.get!=='players'||!Array.isArray(raw.response)
     ||raw.response.length>20||!Number.isSafeInteger(raw.paging?.current)
     ||raw.paging.current!==page||!Number.isSafeInteger(raw.paging?.total)
-    ||raw.paging.total<page||raw.paging.total>10000)
+    ||(raw.paging.total<page
+      &&!(page===1&&raw.paging.total===0&&raw.response.length===0))
+    ||raw.paging.total>10000)
     throw new TypeError('Invalid player statistics pagination.');
   const seen=new Set();
   const players=raw.response.map(item=>{
