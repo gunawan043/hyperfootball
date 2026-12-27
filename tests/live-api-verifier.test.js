@@ -33,7 +33,8 @@ const mockSite=({configuration='configured',rosterStatus='ready',revision=REV,co
     assert.equal(options.headers['x-apisports-key'],undefined);
     if(u.pathname==='/api/version')return reply({revision});
     if(u.pathname==='/api/roster-status')return reply({status:configuration,
-      clubsConfigured:configuredClubs,selectionMode:'allowlisted-ids'});
+      clubsConfigured:configuredClubs,selectionMode:'allowlisted-ids'},
+      configuration==='storage-unavailable'||configuration==='invalid-configuration'?503:200);
     if(u.pathname==='/api/squads')
       return reply({status:rosterStatus,catalog:clubCount===1
           ?{...catalog,clubs:catalog.clubs.slice(0,1)}:catalog,
@@ -123,4 +124,12 @@ test('11v11 deployed-site check blocks one imported club even when server allows
     siteUrl:'https://hyperfootball.example',fetcher:one.fetcher,
   }),/dua klub API berbeda/);
   assert.deepEqual(one.paths,['/api/version','/api/roster-status','/api/squads']);
+});
+
+test('live check reports a D1 migration or binding problem from HTTP 503 without importing',async()=>{
+  const storage=mockSite({configuration:'storage-unavailable'});
+  await assert.rejects(verifyLiveApiSite({
+    siteUrl:'https://hyperfootball.example',fetcher:storage.fetcher,
+  }),/binding D1/);
+  assert.deepEqual(storage.paths,['/api/version','/api/roster-status']);
 });
