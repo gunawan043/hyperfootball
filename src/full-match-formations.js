@@ -124,6 +124,17 @@ export function fullMatchSetup({home,away,homeFormation='4-3-3',awayFormation='4
   homeLineup,awayLineup}={}) {
   if(!safeId(home?.id)||!safeId(away?.id)||home.id===away.id)
     throw new TypeError('Two distinct stable club IDs required');
+  // Validate the entire matchday squads, not only the 22 starters. A
+  // collision on the bench could otherwise enter play after a substitution.
+  const squadIds=new Set();
+  for(const club of [home,away]){
+    if(!Array.isArray(club.players))throw new TypeError('Missing matchday squad');
+    for(const player of club.players){
+      if(!safeId(player?.id)||squadIds.has(player.id))
+        throw new TypeError('Duplicate or invalid player ID in matchday squads');
+      squadIds.add(player.id);
+    }
+  }
   const result={schemaVersion:2,format:'11v11',field:FULL_FIELD,teams:{}};
   const identifiers=new Set();
   for(const [side,club,formationId,draft] of [

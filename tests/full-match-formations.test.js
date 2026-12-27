@@ -76,6 +76,28 @@ test('E1 rejects duplicate, goalie shortage, forged player and overlapping club 
   assert.throws(()=>fullMatchSetup({home,away:stolen}),TypeError);
 });
 
+test('E1 blocks duplicate IDs anywhere on either 11v11 bench before kickoff',()=>{
+  const setup=demoFullMatchSetup();
+  const home={id:setup.teams.home.id,name:'home',
+    players:[...setup.teams.home.starters,...setup.teams.home.bench].map(p=>({...p}))};
+  const away={id:setup.teams.away.id,name:'away',
+    players:[...setup.teams.away.starters,...setup.teams.away.bench].map(p=>({...p}))};
+  const unaffected=fullMatchSetup({home,away});
+  assert.equal(unaffected.teams.home.starters.length,11);
+  assert.equal(unaffected.teams.away.starters.length,11);
+  const source=JSON.stringify({home,away});
+  const overlap={...away,players:away.players.map((p,i)=>
+    i===away.players.length-1?{...p,id:home.players.at(-1).id}:p)};
+  assert.throws(()=>fullMatchSetup({home,away:overlap}),
+    /Duplicate or invalid player ID/);
+  const intra={...home,players:home.players.map((p,i)=>
+    i===home.players.length-1?{...p,id:home.players[0].id}:p)};
+  assert.throws(()=>fullMatchSetup({home:intra,away}),
+    /Duplicate or invalid player ID/);
+  assert.equal(JSON.stringify({home,away}),source,
+    'rejected match setup must never alter original teams');
+});
+
 test('E1 never mutates or replaces the existing 5v5 match simulator',()=>{
   const sim=new MatchSimulation();
   sim.start();
