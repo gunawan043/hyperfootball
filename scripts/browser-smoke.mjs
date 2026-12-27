@@ -714,6 +714,27 @@ try {
     && !document.body.classList.contains('is-match'), null, { timeout: 10000 });
   await screenshot('05-training.png');
 
+  // CORE-06: exercise an actual WebGL driver loss during an active match.
+  // Losing the context must suspend rendering/input and provide an explicit
+  // recovery action rather than silently continuing a broken scene.
+  const contextLossAvailable = await page.evaluate(() => {
+    const gl = document.querySelector('#game')?.getContext('webgl2');
+    return Boolean(gl?.getExtension('WEBGL_lose_context'));
+  });
+  check(contextLossAvailable, 'WebGL context-loss extension missing in the Chromium test environment');
+  await page.evaluate(() => {
+    document.querySelector('#game').getContext('webgl2')
+      .getExtension('WEBGL_lose_context').loseContext();
+  });
+  await page.waitForFunction(() => document.querySelector('#loading-screen')?.classList.contains('error'),
+    null, { timeout: 10000 });
+  check((await page.locator('#loading-screen h2').innerText()) === 'Koneksi grafis terhenti.',
+    'WebGL loss must explicitly report that rendering has stopped');
+  check(await page.locator('#retry-button').isVisible(),
+    'WebGL loss must show a reload recovery action');
+  await page.waitForTimeout(250);
+  check(pageErrors.length === 0, 'WebGL loss produced an uncaught page exception: ' + pageErrors.join(' | '));
+
   // E2 isolated 11v11 laboratory: 5v5 remains the normal Kick Off route.
   await page.goto('http://127.0.0.1:4173/full-match-lab.html', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__E11_DIAG__?.roster()?.active === 22);
