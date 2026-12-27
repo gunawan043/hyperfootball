@@ -63,6 +63,10 @@ assert.equal(version.headers.get('cache-control'), 'no-store');
 assert.deepEqual(await version.json(), { revision: buildRevision });
 const unavailable = await module.default.fetch(new Request('https://hyperfootball.test/api/squads'), {});
 assert.equal((await unavailable.json()).status, 'unconfigured');
+const rosterStatus = await module.default.fetch(new Request('https://hyperfootball.test/api/roster-status'), {});
+assert.equal(rosterStatus.status, 200);
+assert.equal(rosterStatus.headers.get('cache-control'), 'no-store');
+assert.deepEqual((await rosterStatus.json()).status, 'unconfigured');
 for (const [path, asset] of Object.entries(assets)) {
   const response = await module.default.fetch(new Request(`https://hyperfootball.test${path}`), {});
   assert.equal(response.status, 200);

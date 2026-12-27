@@ -1,5 +1,15 @@
 # Hyperfootball — Roadmap Pengembangan Terpadu
 
+## Pembaruan arah 27 Desember 2026 — Fase B/API dilanjutkan
+
+Instruksi terbaru dari pemilik proyek **mengakhiri penundaan pengembangan Fase B** setelah progres Fair Play; catatan historis di bawah tentang API ditahan mencerminkan keputusan 26 Desember dan tidak berlaku sebagai prioritas terkini. Pekerjaan implementasi DATA-03 pada [PR #48](https://github.com/gunawan043/hyperfootball/pull/48) menghubungkan lapisan backend D1/Worker yang aman dengan data skuad asli di 5v5 serta laga persahabatan 11v11, meliputi metadata negara dan usia pemain jika tersedia.
+
+**Batas aktif:** tanpa server secret `API_FOOTBALL_KEY` dan verifikasi deployment, data resmi live **belum dapat diklaim aktif**. Karier/kompetisi 11v11 belum dimigrasikan ke roster live; tata kelola transfer, kontrak, scouting dan OVR berizin tetap backlog. Fase D masih ditunda sampai aset pemain/data yang sah siap; E4 online networking belum tersedia.
+
+---
+
+
+
 ## Prioritas baru — Fase E, Fase D ditunda (26 Desember 2026)
 
 Atas arahan pemilik proyek: **Fase D (grafis/model pemain) ditunda sampai kebutuhan dari data API asli tersedia**; aktivasi API B2 juga ditunda. Fokus aktif sekarang adalah **Fase E**. Modul eksperimental E1–E4 dan tautan browser LAB dijelaskan secara terpisah di [PHASE_E.md](PHASE_E.md).

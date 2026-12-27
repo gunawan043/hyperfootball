@@ -417,3 +417,108 @@ test('deployment revision is traceable and invalid revision strings are not refl
     assert.equal(version.headers.get('cache-control'), 'no-store');
   }
 });
+
+
+test('readiness endpoint checks secret and D1 schema without consuming provider quota', async t => {
+  const { DB } = database(t);
+  const worker = createWorker({ '/index.html': { type:'text/html', body:'Game' } });
+  const request = (env, method='GET') => worker.fetch(
+    new Request('https://hyperfootball.test/api/roster-status', { method }), env);
+  const missing = await request({});
+  assert.equal(missing.status, 200);
+  assert.equal((await missing.json()).status, 'unconfigured');
+  const configured = await request({
+    DB, API_FOOTBALL_KEY: TEST_KEY, FOOTBALL_TEAM_IDS:'40,42,40',
+    FOOTBALL_ENRICH_TEAM_METADATA:'1',
+  });
+  const body = await configured.json();
+  assert.equal(body.status, 'configured');
+  assert.equal(body.liveVerified, false);
+  assert.equal(body.metadataEnabled, true);
+  assert.equal(body.clubsConfigured, 2);
+  assert.equal(body.selectionMode, 'allowlisted-ids');
+  assert.equal(configured.headers.get('cache-control'), 'no-store');
+  assert.equal(configured.headers.get('x-content-type-options'), 'nosniff');
+  assert.ok(!JSON.stringify(body).includes(TEST_KEY));
+  assert.ok(!JSON.stringify(body).includes('40,42,40'));
+  assert.equal((await request({ DB, API_FOOTBALL_KEY:TEST_KEY })).json instanceof Function, true);
+  assert.equal((await (await request({ DB, API_FOOTBALL_KEY:TEST_KEY })).json()).selectionMode,
+    'verified-default-search');
+  assert.equal((await request({ API_FOOTBALL_KEY:TEST_KEY })).status, 503);
+  const invalid = await request({ DB, API_FOOTBALL_KEY:TEST_KEY, FOOTBALL_TEAM_IDS:'40,bad' });
+  assert.equal((await invalid.json()).status, 'invalid-configuration');
+  const schemaMissing = await request({
+    DB:{ prepare(){throw new Error('SQLite no such table: roster_cache');} },
+    API_FOOTBALL_KEY:TEST_KEY,
+  });
+  assert.equal((await schemaMissing.json()).status, 'storage-unavailable');
+  assert.equal((await request({}, 'HEAD')).status, 405);
+});
+
+test('opt-in real team country metadata is allowlisted, cached 30 days, and does not fake league/OVR', async t => {
+  const { DB } = database(t);
+  const env = {
+    DB, API_FOOTBALL_KEY: TEST_KEY, FOOTBALL_TEAM_IDS:'40,42',
+    FOOTBALL_ENRICH_TEAM_METADATA:'1',
+  };
+  const mock = provider(url => {
+    const id=Number(url.searchParams.get(url.pathname === '/teams'?'id':'team'));
+    if(url.pathname === '/teams')return json({
+      get:'teams',errors:[],results:1,
+      response:[{team:{id,name:'Fixture '+id,
+        country:id===40?'England':'Indonesia'}}],
+    });
+    if(url.pathname === '/players/squads'){
+      const data=squad(id);
+      data.response[0].players[0].age=26;
+      return json(data);
+    }
+    assert.fail('Only the two documented allowlisted upstream paths are permitted');
+  });
+  const first = await (await rosterResponse(env, {fetcher:mock.fetcher,now:T0})).json();
+  assert.equal(first.status, 'ready');
+  assert.deepEqual(first.catalog.clubs.map(x=>x.country), ['England','Indonesia']);
+  assert.equal(first.catalog.clubs[0].league, undefined, 'never invent a competition');
+  assert.equal(first.catalog.clubs[0].players[0].age, 26);
+  assert.equal(first.catalog.clubs[0].players[0].profile.overall, null);
+  assert.equal(mock.calls.filter(x=>x.includes('/teams?')).length,2);
+  const cached = await (await rosterResponse(env, {
+    fetcher:mock.fetcher,now:T0+ROSTER_TTL_MS-1,
+  })).json();
+  assert.equal(cached.status,'ready');
+  assert.equal(mock.calls.length,4,'both weekly squads and monthly team metadata use cache');
+  const afterWeek = await (await rosterResponse(env, {
+    fetcher:mock.fetcher,now:T0+ROSTER_TTL_MS+1,
+  })).json();
+  assert.equal(afterWeek.status,'ready');
+  assert.equal(mock.calls.length,6,'only the two squads refresh after seven days');
+  const afterMonth=await (await rosterResponse(env, {
+    fetcher:mock.fetcher,now:T0+31*86400000,
+  })).json();
+  assert.equal(afterMonth.status,'ready');
+  assert.equal(mock.calls.length,10,'both monthly metadata and squads refresh');
+  assert.ok(mock.calls.every(url=>/\/teams\?id=(?:40|42)$|\/players\/squads\?team=(?:40|42)$/.test(url)));
+});
+
+test('country metadata failure leaves valid squads usable and respects retry backoff', async t => {
+  const { DB } = database(t);
+  const env={ DB, API_FOOTBALL_KEY:TEST_KEY, FOOTBALL_TEAM_IDS:'40',
+    FOOTBALL_ENRICH_TEAM_METADATA:'1' };
+  let metadataRequests=0;
+  const mock=provider(url=>{
+    if(url.pathname === '/teams'){
+      metadataRequests++;
+      return json({error:'SECRET_UPSTREAM_DETAILS'},429);
+    }
+    return json(squad(40));
+  });
+  const first=await (await rosterResponse(env,{fetcher:mock.fetcher,now:T0})).json();
+  assert.equal(first.status,'partial');
+  assert.equal(first.catalog.clubs[0].players.length,5);
+  assert.equal(first.catalog.clubs[0].country,undefined);
+  assert.ok(!JSON.stringify(first).includes('SECRET_UPSTREAM_DETAILS'));
+  assert.equal(metadataRequests,1);
+  const cached=await (await rosterResponse(env,{fetcher:mock.fetcher,now:T0+60000})).json();
+  assert.equal(cached.status,'partial');
+  assert.equal(metadataRequests,1,'failed metadata refresh backs off');
+});

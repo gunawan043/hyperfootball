@@ -2,6 +2,7 @@ import { parseRosterImport } from '../src/roster.js';
 
 export const ROSTER_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const LOOKUP_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const METADATA_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const RETRY_MS = 30 * 60 * 1000;
 const API_ORIGIN = 'https://v3.football.api-sports.io';
 const MAX_RESPONSE_BYTES = 1024 * 1024;
@@ -107,6 +108,61 @@ async function defaultClubId(db, now, key, fetcher) {
   return result;
 }
 
+
+/**
+ * A no-upstream diagnostic for site operators and clients. This deliberately
+ * reveals neither the API key nor any configured club identifiers. A working
+ * D1 binding/migration is checked without making a quota-consuming request.
+ * `configured` does NOT imply that the provider has authenticated.
+ */
+export async function rosterStatusResponse(env) {
+  const metaEnabled = env?.FOOTBALL_ENRICH_TEAM_METADATA === '1';
+  const base = {
+    provider: 'api-football', liveVerified: false,
+    metadataEnabled: metaEnabled, refreshIntervalDays: 7,
+  };
+  if (typeof env?.API_FOOTBALL_KEY !== 'string' || !env.API_FOOTBALL_KEY.trim())
+    return json({ ...base, status:'unconfigured',
+      message:'API_FOOTBALL_KEY belum dikonfigurasi di server.' });
+  let teamIds;
+  try { teamIds = configuredTeamIds(env.FOOTBALL_TEAM_IDS); }
+  catch { return json({ ...base, status:'invalid-configuration',
+    message:'FOOTBALL_TEAM_IDS harus berisi hingga delapan ID valid.' }, 503); }
+  if (!env.DB?.prepare) return json({ ...base, status:'storage-unavailable',
+    message:'Binding DB untuk cache roster tidak tersedia.' }, 503);
+  try {
+    await env.DB.prepare('SELECT cache_key FROM roster_cache LIMIT 1').first();
+  } catch {
+    return json({ ...base, status:'storage-unavailable',
+      message:'Migrasi tabel roster_cache belum siap.' }, 503);
+  }
+  return json({
+    ...base, status:'configured',
+    clubsConfigured: teamIds?.length ?? 1,
+    selectionMode:teamIds?'allowlisted-ids':'verified-default-search',
+    message:'Konfigurasi siap diuji. Status ini belum memverifikasi panggilan API live.',
+  });
+}
+
+/**
+ * Optional and quota-controlled: /players/squads lacks team country. A single
+ * verified /teams?id= request per allowlisted team supplies an actual country
+ * facet without guessing its league or affecting stable player identity.
+ */
+async function teamCountry(db, teamId, now, key, fetcher) {
+  return cached(db, `team-meta:${teamId}`, now, METADATA_TTL_MS, async () => {
+    const data = await providerJson(`/teams?id=${teamId}`, key, fetcher);
+    if (data.get !== 'teams' || !Array.isArray(data.response)
+      || data.response.length !== 1 || data.response[0]?.team?.id !== teamId)
+      throw new FeedError('invalid-data');
+    const country = data.response[0].team.country;
+    if (typeof country !== 'string' || country.trim().length < 2
+      || country.trim().length > 70 || /[\u0000-\u001f\u007f<>]/u.test(country))
+      throw new FeedError('invalid-data');
+    return { country:country.trim() };
+  });
+}
+
 /** Public read endpoint; the set of upstream clubs is fixed by server config. */
 export async function rosterResponse(env, { fetcher = fetch, now = Date.now() } = {}) {
   if (typeof env?.API_FOOTBALL_KEY !== 'string' || !env.API_FOOTBALL_KEY.trim()) {
@@ -133,7 +189,8 @@ export async function rosterResponse(env, { fetcher = fetch, now = Date.now() } 
       if (catalog.clubs.length !== 1 || !catalog.clubs[0].players.length) throw new FeedError('invalid-data');
       return catalog.clubs[0];
     })));
-    const available = entries.filter(entry => entry.value);
+    const available = entries.map((entry, index) => ({ ...entry, teamId:teamIds[index] }))
+      .filter(entry => entry.value);
     if (!available.length) return json({ status: 'unavailable', catalog: null, message: 'Penyedia data belum mengirim skuad yang dapat digunakan. Skuad tersimpan tetap aman; coba lagi nanti.' }, 503);
     // Independent cache entries can disagree during a transfer. Do not
     // guess the destination or replace a playable catalog with a conflict.
@@ -147,16 +204,37 @@ export async function rosterResponse(env, { fetcher = fetch, now = Date.now() } 
         seen.add(player.id);
       }
     }
-    const partial = lookupStale || available.length !== teamIds.length || entries.some(entry => entry.stale);
+    // Team country is an optional enrichment, never a dependency for a
+    // playable roster. Each result has an independent 30-day D1 cache/lease.
+    // Even a failed metadata call must not remove existing players.
+    const enrich = env.FOOTBALL_ENRICH_TEAM_METADATA === '1';
+    const metadata = enrich
+      ? await Promise.all(available.map(entry =>
+        teamCountry(env.DB, entry.teamId, now, apiKey, fetcher)))
+      : [];
+    const metadataIncomplete = enrich && metadata.some(item => !item?.value || item.stale);
+    const partial = lookupStale || available.length !== teamIds.length
+      || entries.some(entry => entry.stale) || metadataIncomplete;
     const retrievedAt = new Date(Math.max(...available.map(entry => entry.fetchedAt))).toISOString();
     return json({
       status: partial ? 'partial' : 'ready',
-      message: lookupStale ? 'Identitas Al Nassr memakai hasil pencarian lama. Periksa tanggal skuad sebelum bermain.' : partial ? 'Sebagian data memakai salinan terakhir. Periksa tanggal sumber pada setiap klub.' : 'Skuad dari API-Football tersedia. Pembaruan berlaku untuk pertandingan berikutnya.',
+      message: lookupStale ? 'Identitas Al Nassr memakai hasil pencarian lama. Periksa tanggal skuad sebelum bermain.'
+        : metadataIncomplete ? 'Skuad tersedia, tetapi sebagian negara klub belum terverifikasi. Pemain tetap dapat digunakan.'
+          : partial ? 'Sebagian data memakai salinan terakhir. Periksa tanggal sumber pada setiap klub.'
+            : 'Skuad dari API-Football tersedia. Pembaruan berlaku untuk pertandingan berikutnya.',
       refreshIntervalDays: 7,
       catalog: {
         schemaVersion: 1, revision: Math.max(1, ...available.map(entry => entry.fetchedAt)),
         source: { provider: 'api-football', label: 'API-Football', retrievedAt, sourceUpdatedAt: null },
-        clubs: available.map(entry => ({ ...entry.value, source: { ...entry.value.source, retrievedAt: new Date(entry.fetchedAt).toISOString(), stale: Boolean(entry.stale) } })),
+        clubs: available.map((entry, index) => ({
+          ...entry.value,
+          ...(metadata[index]?.value?.country
+            ? { country:metadata[index].value.country } : {}),
+          source: { ...entry.value.source,
+            retrievedAt: new Date(entry.fetchedAt).toISOString(),
+            stale:Boolean(entry.stale),
+          },
+        })),
       },
     });
   } catch {

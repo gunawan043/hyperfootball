@@ -41,6 +41,7 @@ test('ready API catalog adds real clubs without losing fictional offline squads 
   assert.ok(realClub);
   assert.equal(realClub.identityKind, 'real');
   assert.equal(realClub.source.provider, 'api-football');
+  assert.equal(realClub.players[0].age, 24, 'real provider age persists without a synthetic OVR');
   assert.equal(realClub.players[0].profile.overall, null);
   assert.equal(validateLineup(realClub, createDefaultLineup(realClub)).valid, true);
   assert.equal(original.clubs.length, 2, 'must not mutate the persisted draft or original demo catalog');
@@ -102,4 +103,20 @@ test('source request passes cancellation and never sends API credentials to the 
   assert.equal(options.signal, controller.signal);
   assert.equal(Object.keys(options.headers).join(','), 'Accept');
   assert.equal(options.method, 'GET');
+});
+
+test('provider age is optional and must be a credible integer; no arbitrary external photos are loaded', () => {
+  const withAge = structuredClone(RAW);
+  withAge.response[0].players[0].age = 19;
+  const imported = parseRosterImport(withAge, { now: '2026-12-27T00:00:00Z' });
+  assert.equal(imported.clubs[0].players[0].age, 19);
+  assert.equal(imported.clubs[0].players[0].profile.overall, null);
+  const withoutAge = structuredClone(RAW);
+  delete withoutAge.response[0].players[0].age;
+  assert.equal(Object.hasOwn(parseRosterImport(withoutAge).clubs[0].players[0], 'age'), false);
+  for (const invalid of [0,-3,76,24.5,'24']) {
+    const bad = structuredClone(withAge);
+    bad.response[0].players[0].age = invalid;
+    assert.throws(()=>parseRosterImport(bad), TypeError);
+  }
 });

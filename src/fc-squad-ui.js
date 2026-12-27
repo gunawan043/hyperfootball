@@ -32,6 +32,7 @@ const button = (label, className, onClick) => {
 const title = side => side === 'home' ? 'PEMAIN 1' : 'PEMAIN 2';
 const score = player => Number.isFinite(player?.profile?.overall) ? String(player.profile.overall) : '—';
 const number = player => Number.isInteger(player?.number) ? String(player.number) : '—';
+const ageDetail = player => Number.isInteger(player?.age) ? ' · ' + player.age + ' tahun' : '';
 const clubs = (catalog, selection, side) => catalog.clubs.find(club => club.id === selection[side + 'ClubId']) || null;
 const initials = text => String(text || 'HF').trim().split(/\s+/).slice(0, 2).map(word => word[0] || '').join('').toUpperCase();
 
@@ -305,7 +306,7 @@ export function createSquadUI({ container, onApply, onClose }) {
       const group = create('optgroup');
       group.label = label;
       for (const row of rows) {
-        const opt = create('option', '', row.name);
+        const opt = create('option', '', row.country ? row.name + ' · ' + row.country : row.name);
         opt.value = row.id;
         group.append(opt);
       }
@@ -335,7 +336,9 @@ export function createSquadUI({ container, onApply, onClose }) {
       card.classList.toggle('is-selected', selectedSlot[side] === marker.slot);
       card.classList.toggle('out-of-position', marker.outOfPosition);
       card.setAttribute('aria-pressed', String(selectedSlot[side] === marker.slot));
-      card.setAttribute('aria-label', marker.slot + ' ' + marker.name + ' OVR ' + marker.overall);
+      card.setAttribute('aria-label', marker.slot + ' ' + marker.name
+        + ageDetail(player) + ' OVR ' + marker.overall);
+      card.title = marker.name + ageDetail(player);
       const head = create('span', 'fc-player-face-wrap');
       head.append(portrait(player, side), create('span', 'fc-player-rating', score(player)));
       const line = create('span', 'fc-player-name', marker.name);
@@ -374,7 +377,9 @@ export function createSquadUI({ container, onApply, onClose }) {
       tile.dataset.side = side;
       tile.classList.toggle('is-selected', chosenBench[side] === reserve.id);
       tile.setAttribute('aria-pressed', String(chosenBench[side] === reserve.id));
-      tile.setAttribute('aria-label', 'Cadangan ' + reserve.name + ' OVR ' + score(reserve));
+      tile.setAttribute('aria-label', 'Cadangan ' + reserve.name
+        + ageDetail(reserve) + ' OVR ' + score(reserve));
+      tile.title = reserve.name + ageDetail(reserve);
       const body = create('span', 'fc-reserve-body');
       body.append(portrait(reserve, side));
       const meta = create('span', 'fc-reserve-meta');
