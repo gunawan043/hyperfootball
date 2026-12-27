@@ -14,6 +14,8 @@ import { createPlayerProfileUI } from './player-profile-ui.js';
 import { createDemoCatalog, mergeCatalog, createDefaultLineup, createMatchSetup } from './roster.js';
 import { createSquadUI } from './fc-squad-ui.js';
 import { readKeyboardAxes } from './local-keyboard.js';
+import { fetchRosterSource } from './roster-source-client.js';
+import { practiceEntry, practiceFiveSelection } from './practice-entry.js';
 
 const $ = id => document.getElementById(id);
 const setText = (element, value) => { if (element.textContent !== String(value)) element.textContent = String(value); };
@@ -48,6 +50,8 @@ let rosterCatalog = initialSquad.catalog;
 let squadSelection = initialSquad.selection;
 let squadSaved = true;
 let matchSetup = createMatchSetup(rosterCatalog, squadSelection);
+const practiceFive = practiceEntry(window.location.search, '5v5');
+let practiceLoading = false;
 let selectedMode = 'match';
 let matchPlayerMode = 'single'; // Explicit: one human vs CPU, or two humans locally.
 let selectedTrainingScenario = 'combination';
@@ -294,6 +298,8 @@ function makeSession() {
 
 function syncModeUI() {
   const match = selectedMode === 'match';
+  $('practice-api').classList.toggle('hidden', !practiceFive || !match);
+  $('practice-api-refresh').disabled = !match || started || practiceLoading;
   syncTeamLabels();
   $('squad-button').classList.toggle('hidden', !match);
   $('welcome-tagline').classList.toggle('hidden', match);
@@ -317,13 +323,22 @@ function syncModeUI() {
     button.setAttribute('aria-pressed', String(active));
   }
   setText($('away-mode-label'), match && matchPlayerMode === 'local' ? 'PEMAIN 2' : 'LAWAN AI');
-  setText($('mode-header-tag'), match ? 'FIVE-A-SIDE' : 'TRAINING GROUND');
+  setText($('mode-header-tag'), match
+    ? practiceFive ? 'LATIHAN 5V5 · SPARING' : 'FIVE-A-SIDE'
+    : 'TRAINING GROUND');
   setText($('mode-description'), match
-    ? (matchPlayerMode === 'local' ? 'Dua pemain manusia, masing-masing satu tim, bertanding bersama dalam satu layar.' : `Dua tim. Satu lapangan. Bangun serangan, rebut kembali bola, dan tentukan hasil pertandingan bersama ${teamName('home')}.`)
+    ? practiceFive
+      ? 'Sparing 5 lawan 5 tanpa liga/karier. Skuad dari API-Football dipakai jika server tersedia; jika tidak, latihan demo tetap bisa dimainkan.'
+      : (matchPlayerMode === 'local' ? 'Dua pemain manusia, masing-masing satu tim, bertanding bersama dalam satu layar.' : `Dua tim. Satu lapangan. Bangun serangan, rebut kembali bola, dan tentukan hasil pertandingan bersama ${teamName('home')}.`)
     : 'Rasakan sentuhan pertama. Buka ruang, bangun kombinasi, lalu temukan penyelesaian terbaikmu.');
-  setText($('mode-format'), match ? `5v5 · 3 MENIT · ${matchPlayerMode === 'local' ? '2 PEMAIN' : 'VS CPU'} · ${teamName('home', simulation.state, true)} vs ${teamName('away', simulation.state, true)}` : '2v1 + KIPER');
-  setText($('start-button-label'), match ? 'MULAI PERTANDINGAN' : 'MASUK LAPANGAN');
-  setText($('active-scenario'), match ? (matchPlayerMode === 'local' ? 'Multiplayer Lokal · 5v5' : 'Pertandingan 5v5') : SCENARIOS[selectedTrainingScenario].title);
+  setText($('mode-format'), match ? `${practiceFive?'LATIHAN ':''}5v5 · 3 MENIT · ${matchPlayerMode === 'local' ? '2 PEMAIN' : 'VS CPU'} · ${teamName('home', simulation.state, true)} vs ${teamName('away', simulation.state, true)}` : '2v1 + KIPER');
+  setText($('start-button-label'), match
+    ? practiceFive ? 'MULAI LATIHAN 5V5' : 'MULAI PERTANDINGAN'
+    : 'MASUK LAPANGAN');
+  setText($('active-scenario'), match
+    ? practiceFive ? 'Latihan tanding 5v5'
+      : matchPlayerMode === 'local' ? 'Multiplayer Lokal · 5v5' : 'Pertandingan 5v5'
+    : SCENARIOS[selectedTrainingScenario].title);
   setText($('squad-button-label'), matchPlayerMode === 'local' ? 'Atur kedua tim' : 'Atur tim kamu');
   setText($('restart-label'), match ? 'Main ulang' : 'Ulangi');
   $('restart-button').title = match ? 'Mulai ulang pertandingan, skor dan waktu (R)' : 'Ulangi posisi latihan (R)';
@@ -346,6 +361,60 @@ function chooseMode(mode) {
   lastEventId = 0;
   syncModeUI();
   view?.snapCamera();
+}
+
+/**
+ * Opt-in practice fetch runs only while the 5v5 menu is open; API arrivals
+ * after kick-off or while the Team Management modal is editing are ignored.
+ * A validated new setup is committed atomically only in local session memory.
+ * Failure keeps the previous demo / user-provided roster untouched.
+ */
+async function loadPracticeFive() {
+  if (!practiceFive || selectedMode !== 'match' || started || activeModal
+    || practiceLoading) return;
+  practiceLoading = true;
+  $('practice-api-status').textContent =
+    'Memeriksa skuad API-Football melalui server. Jika belum tersedia, latihan demo tetap aktif.';
+  syncModeUI();
+  try {
+    const result=await fetchRosterSource(rosterCatalog,{
+      signal:AbortSignal.timeout(22000),
+    });
+    if (started || activeModal || selectedMode !== 'match') return;
+    if (!['ready','partial'].includes(result.status)) {
+      $('practice-api-status').textContent=result.message
+        +' Skuad lokal tetap bisa dimainkan.';
+      return;
+    }
+    const selection=practiceFiveSelection(result.catalog,result.importedClubIds);
+    const setup=createMatchSetup(result.catalog,selection);
+    // No localStorage write here. Only explicit Team Management Apply may
+    // persist this roster, and no career ledger is touched by 5v5 practice.
+    rosterCatalog=result.catalog;
+    squadSelection=structuredClone(selection);
+    matchSetup=setup;
+    squadSaved=false;
+    session=makeSession();
+    simulation=session.simulation;
+    lastEventId=0;
+    syncModeUI();
+    view?.snapCamera();
+    $('practice-api-status').textContent=
+      'KLUB API: '+teamName('home')+' vs '+teamName('away')
+      +(result.staleClubs?' · '+result.staleClubs+' klub memakai cache lama.':'')
+      +(result.status==='partial'?' Data sebagian tersedia.':'')
+      +' Rating asli yang belum tersedia tetap ditampilkan —.';
+  } catch(error) {
+    if (started || activeModal || selectedMode !== 'match') return;
+    $('practice-api-status').textContent=
+      error?.name==='TimeoutError' ? 'Server API tidak merespons. Latihan demo tetap bisa dimainkan.'
+      : error?.message==='Belum ada klub API dengan lima pemain yang sah.'
+        ? error.message+' Latihan demo tetap bisa dimainkan.'
+        : 'Data API belum siap. Latihan demo atau skuad lokal tetap bisa dimainkan.';
+  } finally {
+    practiceLoading=false;
+    syncModeUI();
+  }
 }
 
 function choosePlayerMode(mode) {
@@ -987,6 +1056,7 @@ function updateTouchToggles() {
 }
 
 $('start-button').addEventListener('click', startGame);
+$('practice-api-refresh').addEventListener('click', loadPracticeFive);
 $('squad-button').addEventListener('click', openSquad);
 $('fc-nav-squad').addEventListener('click', openSquad);
 $('fc-nav-settings').addEventListener('click', () => openModal('settings'));
@@ -1128,6 +1198,7 @@ try {
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+  if (practiceFive) void loadPracticeFive();
 } catch (error) {
   console.error('Hyperfootball initialization failed:', error);
   controls.loading.classList.add('error');
