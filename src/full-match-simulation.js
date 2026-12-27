@@ -1,11 +1,11 @@
-import {refereeReviewEligibility} from './full-match-referee-review.js';
+import {refereeReviewEligibility,captureRefereeEvidence} from './full-match-referee-review.js';
 import { FULL_FIELD, demoFullMatchSetup, fullFormationPosition, canOccupyFullSlot } from './full-match-formations.js';
 import {computeFullMatchClock,normaliseAddedTime} from './full-match-clock.js';
 import { checkOffside, evaluateTackle, applyCard, checkSubstitution,
   keeperInsideOwnPenaltyArea, goalkeeperEightSecondCorner,
   shouldPlayAdvantage, assessFoulOpportunity, decideOpportunityCard,
   FULL_RULES, directRestartGoalDecision, goalkeeperHandDecision,
-  evaluateHandball, opponentTouchOffsideDecision,
+  evaluateHandball, handballDisciplinaryDecision, opponentTouchOffsideDecision,
   offsideInterferenceDecision } from './full-match-rules.js';
 
 /**
@@ -90,6 +90,12 @@ export class FullMatchSimulation {
   get awayControlled(){return this.state.players.find(p=>p.id===this.state.awayControlledId);}
   get half(){return this.state.period;}
   snapshot(){return structuredClone(this.state);}
+  /** Incident-time positions for replay analysis (never video or an overturn). */
+  getRefereeReviewEvidence(){
+    const pending=this.state.refereeReviewCandidate;
+    return this.state.phase==='stoppage'&&pending?.evidence
+      ?structuredClone(pending.evidence):null;
+  }
   /**
    * Review ELIGIBILITY for the most recent penalty/dismissal while stopped.
    * This read-only hook cannot inspect footage or overturn a referee call.
@@ -469,6 +475,40 @@ export class FullMatchSimulation {
       this._stop('direct-free-kick',pending.side,pending.spot,
         'Advantage recalled after losing possession');
   }
+  /**
+   * Shared disciplinary ledger for tackle, handball and keeper offences.
+   * A second caution dismisses once, never as an extra straight-red card.
+   */
+  _issueCard(player,card,reason='contact-severity'){
+    if(!card)return null;
+    const priorRed=Boolean(player.discipline.red);
+    const record=applyCard(player.discipline,card);
+    player.discipline={yellow:record.yellow,red:record.red};
+    if(card==='yellow')this.state.stats[player.team].yellows++;
+    let cardIncident=null;
+    if(record.sentOff&&!priorRed){
+      cardIncident=record.reason==='second-yellow'?'second-caution':'direct-red';
+      this.state.stats[player.team].reds++;
+      player.active=false;player.bench=false;
+      if(this._selected(player.team)?.id===player.id)this._switch(player.team);
+    }
+    this._event('card',card+' for '+player.name,{playerId:player.id,reason});
+    return cardIncident;
+  }
+  /** Only the existing stoppage can be considered for referee review. */
+  _setRefereeReviewCandidate({
+    incident,cardIncident=null,offenderId=null,awardedTo=null,
+    originalCard=null,foulSpot,evidence,
+  }){
+    if(this.state.phase!=='stoppage'||!this.state.restart||!evidence)
+      return;
+    this.state.refereeReviewCandidate={
+      incident,cardIncident,offenderId,awardedTo,originalCard,
+      foulSpot:{x:foulSpot.x,z:foulSpot.z},
+      decisionEventId:this.state.lastEvent.id,
+      evidence,
+    };
+  }
   _tackle(player,{attemptToPlayBall=true}={}){
     // A bench or dismissed player, or anyone during a dead ball, cannot foul.
     if(this.state.phase!=='playing'||!player?.active||player.discipline?.red)return;
@@ -509,21 +549,12 @@ export class FullMatchSimulation {
       }
     }
     if(result.foul){
+      const evidence= captureRefereeEvidence({
+        state:this.state,incident:'tackle',offenderId:player.id,spot:result.spot,
+      });
       this.state.stats[player.team].fouls++;
-      let cardIncident=null;
-      if(result.card){
-        const record=applyCard(player.discipline,result.card);
-        player.discipline={yellow:record.yellow,red:record.red};
-        if(result.card==='yellow')this.state.stats[player.team].yellows++;
-        if(record.sentOff){
-          cardIncident=record.reason==='second-yellow'?'second-caution':'direct-red';
-          this.state.stats[player.team].reds++;
-          player.active=false;player.bench=false;
-          if(this._selected(player.team)?.id===player.id)this._switch(player.team);
-        }
-        this._event('card',result.card+' for '+player.name,
-          {playerId:player.id,reason:result.cardReason??'contact-severity'});
-      }
+      const cardIncident=this._issueCard(
+        player,result.card,result.cardReason??'contact-severity');
       if(!this.state.advantage && shouldPlayAdvantage({
         decision:result,victim:owner,ballOwnerId:this.state.ball.owner,
         direction:dirFor(owner.team,this.state.period),field:FULL_FIELD,
@@ -542,15 +573,12 @@ export class FullMatchSimulation {
         : result.spot;
       this._stop(result.type,owner.team,mark,
         result.type+' awarded to '+owner.team);
-      if(this.state.restart?.type==='penalty'||cardIncident){
-        this.state.refereeReviewCandidate={
+      if(this.state.restart?.type==='penalty'||cardIncident)
+        this._setRefereeReviewCandidate({
           incident:this.state.restart.type==='penalty'?'penalty':cardIncident,
           cardIncident,offenderId:player.id,awardedTo:owner.team,
-          originalCard:result.card??null,
-          foulSpot:{x:result.spot.x,z:result.spot.z},
-          decisionEventId:this.state.lastEvent.id,
-        };
-      }
+          originalCard:result.card??null,foulSpot:result.spot,evidence,
+        });
       return;
     }
     if(distance(player,owner)<1.4){
