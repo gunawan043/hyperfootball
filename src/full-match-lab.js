@@ -10,6 +10,7 @@ import {fetchRosterSource,readBoundedSourceBody} from './roster-source-client.js
 import {apiFriendlyClubs,buildApiFriendlySetup,buildRealMatchSetup} from './full-match-api-bridge.js';
 import {describeTeamProfile} from './api-club-profile.js';
 import {fetchElevenReadiness} from './eleven-live-readiness.js';
+import {fetchApiUsageStatus} from './api-usage-status.js';
 import {practiceEntry} from './practice-entry.js';
 
 const $=id=>document.getElementById(id);
@@ -61,6 +62,7 @@ let fixtureProblem='';
 let apiCatalog=null;
 let apiClubs=[];
 let apiLoading=false;
+let quotaLoading=false;
 let realReady=false;
 let statsLoading=false;
 let statsPage=0;
@@ -196,6 +198,7 @@ const fetchStatsPage=async page=>{
         :'Statistik belum tersedia atau server belum diaktifkan. Skuad tidak berubah.';
   }finally{
     statsLoading=false;show();
+    void refreshApiQuota();
   }
 };
 const populateApiOptions=()=>{
@@ -218,6 +221,31 @@ const populateApiOptions=()=>{
   renderClubProfiles();
   updateStatsTeamLabels();
   resetStats();
+};
+const refreshApiQuota=async()=>{
+  if(quotaLoading)return;
+  quotaLoading=true;
+  $('api-quota-refresh').disabled=true;
+  try{
+    const status=await fetchApiUsageStatus({signal:AbortSignal.timeout(10000)});
+    const panel=document.querySelector('.api-quota-box');
+    panel.dataset.state=status.state;
+    $('api-quota-status').textContent=status.headline+' '+status.detail;
+    const progress=$('api-quota-progress');
+    progress.hidden=!status.available;
+    if(status.available){
+      progress.max=status.limit;
+      progress.value=status.used;
+    }
+  }catch{
+    document.querySelector('.api-quota-box').dataset.state='unavailable';
+    $('api-quota-status').textContent=
+      'Pemeriksaan kuota belum berhasil. Data yang tersimpan tetap aman; status ini tidak menghabiskan kuota penyedia.';
+    $('api-quota-progress').hidden=true;
+  }finally{
+    quotaLoading=false;
+    $('api-quota-refresh').disabled=false;
+  }
 };
 const loadApiClubs=async()=>{
   if(!sim||sim.state.phase!=='ready'||apiLoading)return;
@@ -266,6 +294,9 @@ const loadApiClubs=async()=>{
     }
   }finally{
     apiLoading=false;show();
+    // Refresh quota readout only AFTER any real roster request has finished.
+    // /api/roster-status performs no outbound API-Football call.
+    void refreshApiQuota();
   }
 };
 
@@ -568,6 +599,7 @@ $('home-formation').addEventListener('change',resetMatch);
 $('away-formation').addEventListener('change',resetMatch);
 $('two-player').addEventListener('change',resetMatch);
 $('api-load').addEventListener('click',loadApiClubs);
+$('api-quota-refresh').addEventListener('click',refreshApiQuota);
 $('api-friendly').addEventListener('change',resetMatch);
 $('api-home').addEventListener('change',()=>{
   renderClubProfiles();updateStatsTeamLabels();resetStats();resetMatch();
