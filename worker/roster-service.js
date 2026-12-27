@@ -1,4 +1,7 @@
 import { parseRosterImport } from '../src/roster.js';
+import {
+  getProviderQuotaStatus,reserveProviderRequest,observeProviderRemaining,
+} from './api-quota.js';
 
 export const ROSTER_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const LOOKUP_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -169,8 +172,10 @@ export async function rosterStatusResponse(env, { now = Date.now() } = {}) {
       if (Number(row.expires_at) > now) freshClubs++;
       else staleClubs++;
     });
+    const quota=await getProviderQuotaStatus(db,now);
     return json({
       ...base, status:'configured',
+      quota,
       clubsConfigured:teamIds?.length ?? 1,
       selectionMode:teamIds?'allowlisted-ids':'verified-default-search',
       cache:{
@@ -213,20 +218,36 @@ export async function rosterResponse(env, { fetcher = fetch, now = Date.now() } 
   }
   if (!env.DB?.prepare) return json({ status: 'unavailable', catalog: null, message: 'Penyimpanan skuad belum siap. Skuad lokal tetap tersedia.' }, 503);
   const apiKey = env.API_FOOTBALL_KEY.trim();
+  // One D1-backed atomic reservation for EVERY upstream call, including
+  // failed calls. Cache hits never reserve quota and visitors share the
+  // same central counter. Respect real provider remaining-day headers.
+  const budgetedFetcher=async(url,options)=>{
+    const reserved=await reserveProviderRequest(env.DB,now);
+    if(!reserved.allowed)return new Response(null,{status:429});
+    const response=await fetcher(url,options);
+    try {
+      await observeProviderRemaining(env.DB,now,
+        response.headers?.get?.('x-ratelimit-requests-remaining'));
+    } catch {
+      // An optional quota telemetry write cannot turn a valid remote response
+      // into invalid roster data; the request itself was already reserved.
+    }
+    return response;
+  };
   let teamIds;
   try { teamIds = configuredTeamIds(env.FOOTBALL_TEAM_IDS); }
   catch { return json({ status: 'unavailable', catalog: null, message: 'Konfigurasi klub perlu diperiksa oleh pengelola situs.' }, 503); }
   try {
     let lookupStale = false;
     if (!teamIds) {
-      const lookup = await defaultClubId(env.DB, now, apiKey, fetcher);
+      const lookup = await defaultClubId(env.DB, now, apiKey, budgetedFetcher);
       const teamId = lookup.value?.teamId;
       lookupStale = lookup.stale;
       if (!teamId) return json({ status: 'unavailable', catalog: null, message: 'Al Nassr belum dapat dimuat. Periksa akses API-Football atau tetapkan ID klub di pengaturan server.' }, 503);
       teamIds = [teamId];
     }
     const entries = await Promise.all(teamIds.map(teamId => cached(env.DB, `squad:${teamId}`, now, ROSTER_TTL_MS, async () => {
-      const raw = await providerJson(`/players/squads?team=${teamId}`, apiKey, fetcher);
+      const raw = await providerJson(`/players/squads?team=${teamId}`, apiKey, budgetedFetcher);
       if (raw.get !== 'players/squads' || !Array.isArray(raw.response) || raw.response.length !== 1 || raw.response[0]?.team?.id !== teamId) throw new FeedError('invalid-data');
       const catalog = parseRosterImport(raw, { now });
       if (catalog.clubs.length !== 1 || !catalog.clubs[0].players.length) throw new FeedError('invalid-data');
@@ -253,7 +274,7 @@ export async function rosterResponse(env, { fetcher = fetch, now = Date.now() } 
     const enrich = env.FOOTBALL_ENRICH_TEAM_METADATA === '1';
     const metadata = enrich
       ? await Promise.all(available.map(entry =>
-        teamCountry(env.DB, entry.teamId, now, apiKey, fetcher)))
+        teamCountry(env.DB, entry.teamId, now, apiKey, budgetedFetcher)))
       : [];
     const metadataIncomplete = enrich && metadata.some(item => !item?.value || item.stale);
     const partial = lookupStale || available.length !== teamIds.length

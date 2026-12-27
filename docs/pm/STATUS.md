@@ -1,5 +1,27 @@
 # PM Status — 2026-12-27
 
+## DATA-05 — API Free tier 100 calls/day (2026-12-27)
+
+- Worker kini menahan permintaan upstream dengan reservasi D1 terpusat:
+  **80 request/hari UTC dan 8/menit**, memberi cadangan untuk batas
+  paket gratis 100/hari dan 10/menit.
+- Cache skuad 7 hari dan metadata negara klub opsional 30 hari tetap
+  digunakan. Pemain yang membuka halaman berulang memakai cache yang
+  sama tanpa quota tambahan. Ketika header `x-ratelimit-requests-remaining`
+  menunjuk 20 atau kurang, Worker menahan permintaan baru sampai reset UTC.
+- `/api/roster-status` menambahkan penghitung quota lokal Worker,
+  sisa anggaran, dan waktu reset. Tidak mengekspos API key atau ID klub.
+  Pengujian mengukur 8 per menit, 80 per hari, paralel, cache, dan header
+  provider. Rencana: [API_FREE_TIER_BUDGET.md](../../docs/API_FREE_TIER_BUDGET.md).
+- Batas cakupan: maksimal 8 klub nyata dalam allowlist saat ini; API Free
+  bukan jaminan semua statistik dunia, semua riwayat, atau OVR sah.
+- **Catatan:** sukses CI tidak membuktikan key produksi yang sudah dirotasi
+  telah aktif. Status deployment harus diperiksa terpisah.
+
+---
+
+
+
 ## API-05 — gate produksi dua klub nyata (2026-12-27)
 
 Melanjutkan Fase API setelah [PR #50](https://github.com/gunawan043/hyperfootball/pull/50), agar pembagian mode terbaru benar-benar terjaga: pertandingan utama **11v11 klub nyata**, latihan **5v5**.
