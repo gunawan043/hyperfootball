@@ -39,3 +39,13 @@ test('ignores invalid gaps and validates settings', () => {
   assert.equal(meter.sample(0, 0), null);
   assert.equal(meter.sample(10, 2000).fps, 0);
 });
+
+test('high refresh rate FPS counts all callbacks even when p95 storage is bounded', () => {
+  const meter = createFrameMetrics({ windowMs: 1000, maxSamples: 4 });
+  meter.sample(0, 0, {});
+  let final;
+  for (let i = 1; i <= 300; i++) final = meter.sample(i * (1000 / 300), 1000 / 300, {});
+  assert.ok(final, 'one-second sample should complete');
+  assert.equal(final.fps, 300, 'FPS must not be capped by percentile storage');
+  assert.equal(final.frameP95Ms, 3.3);
+});
