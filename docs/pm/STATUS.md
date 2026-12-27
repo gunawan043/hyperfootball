@@ -1,5 +1,21 @@
 # PM Status — 2026-12-27
 
+# DATA-03 — integrasi API diaktifkan kembali (27 Desember 2026)
+
+Pemilik proyek telah meminta melanjutkan Fase B setelah milestone Fair Play. Pengerjaan terkonsolidasi pada [PR #48](https://github.com/gunawan043/hyperfootball/pull/48).
+
+- Sistem Worker/D1 API-Football v3 yang sudah ada dipertahankan. Ditambahkan pemeriksaan kesiapan server tanpa mengungkap secret (`GET /api/roster-status`) serta pengayaan negara klub resmi melalui `/teams?id` dengan cache D1 30 hari, opsional karena kuota.
+- ID, nama, nomor dan usia valid berasal dari penyedia, tidak digunakan untuk mengarang atribut/OVR, posisi scouting tepat, wajah, atau lisensi.
+- Identitas skuad dari GET `/api/squads` kini dapat dipakai dalam **laga persahabatan 11v11 opsional**, dengan pilihan klub nyata vs klub nyata atau demo. Mode liga/karier offline tetap tidak berubah; pertandingan API tidak pernah dicatat sebagai hasil liga.
+- Pengujian Node dan browser mencakup metadata, backoff, ketidaktersediaan key, keamanan konfigurasi, 22 atlet nyata pada mock, dan isolasi karier.
+- **Aktivasi live masih memerlukan API_FOOTBALL_KEY pada secrets hosting, binding DB yang sudah dimigrasi, serta pengujian respons produksi.** Tes mock/CI hijau bukan bukti izin akses API produksi. Fase D masih ditunda, dan E3/E4 belum seluruhnya selesai.
+
+Dokumentasi operator: [README.md](../../README.md). Tidak boleh mengklaim API telah live atau hasil tersinkron resmi sampai pemeriksaan produksi.
+
+---
+
+
+
 ## E2 — Law 7 & 12: handball dan tambahan waktu (27 Desember 2026)
 
 - [PR #40](https://github.com/gunawan043/hyperfootball/pull/40) `6ff55088`: kiper membedakan umpan kaki sengaja dari rekan, throw-in langsung, kontrol kaki, tangkapan tidak sah, serta kontak lengan yang dilaporkan mesin. **376/376 tes, build, Chromium/WebGL lulus.**
