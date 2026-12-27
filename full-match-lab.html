@@ -70,6 +70,17 @@
       <select id="api-away" disabled></select>
     </label>
     <p id="api-away-info" class="hint club-meta" role="status">Profil klub belum tersedia.</p>
+    <section id="season-statistics" class="player-stats-panel">
+      <h2>STATISTIK PEMAIN · OPSIONAL</h2>
+      <p class="hint">Hanya dimuat setelah tombol ditekan. Statistik musim asli dari API; bukan OVR FIFA. Paket gratis maksimal 3 halaman per klub/musim.</p>
+      <label>KLUB UNTUK STATISTIK
+        <select id="stats-team"><option value="home">HOME</option><option value="away">AWAY</option></select>
+      </label>
+      <button id="stats-load" type="button" class="secondary" disabled>LIHAT STATISTIK MUSIM</button>
+      <p id="stats-status" class="hint" role="status">Statistik belum dimuat.</p>
+      <div id="stats-results" class="stats-results" role="list" aria-label="Statistik pemain yang dikembalikan API"></div>
+      <button id="stats-next" class="secondary" disabled>HALAMAN BERIKUTNYA</button>
+    </section>
     <div class="divider"></div>
     <h2>PERGANTIAN PEMAIN</h2>
     <p class="hint">Hanya saat bola mati atau jeda babak. Maksimal 5 pergantian/3 kesempatan.</p>
