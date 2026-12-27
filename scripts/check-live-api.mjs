@@ -2,6 +2,8 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {createDemoCatalog} from '../src/roster.js';
 import {fetchRosterSource,readBoundedSourceBody} from '../src/roster-source-client.js';
+import {evaluateElevenReadiness} from '../src/eleven-live-readiness.js';
+import {apiFriendlyClubs} from '../src/full-match-api-bridge.js';
 
 /**
  * Safe deployed-Site verification. This tests THE SITE's public endpoints,
@@ -42,20 +44,27 @@ export async function verifyLiveApiSite({
   if(expectedRevision && !version.revision.startsWith(expectedRevision.toLowerCase()))
     throw new Error('Revisi situs tidak sesuai commit yang diharapkan.');
   const readiness=await get('/api/roster-status');
-  if(readiness?.status!=='configured')
-    throw new Error('Konfigurasi server data belum siap: '+String(readiness?.status??'unknown'));
+  const gate=evaluateElevenReadiness(readiness);
+  if(!gate.canFetch)
+    throw new Error('Konfigurasi server data belum siap: '+gate.message);
   const roster=await fetchRosterSource(createDemoCatalog(),{
     fetcher:(path,options)=>fetcher(origin+path,options),
     signal:AbortSignal.timeout(22000),
   });
   if(!['ready','partial'].includes(roster.status)||roster.importedClubs<1)
     throw new Error('Situs belum menyediakan skuad API valid.');
+  const eligible=apiFriendlyClubs(roster.catalog);
+  if(eligible.length<2)
+    throw new Error('Pertandingan 11v11 membutuhkan dua klub API berbeda dengan minimal 11 pemain dan penjaga gawang.');
   return Object.freeze({
     deployRevision:version.revision,
     siteResponding:true,rosterReadable:true,
     // No direct auth attempt is made, and a fresh cache does not prove one.
     providerCurrentAuthVerified:false,
     rosterStatus:roster.status,
+    elevenMatchReady:true,
+    eligibleElevenClubs:eligible.length,
+    clubsConfigured:readiness.clubsConfigured,
     importedClubs:roster.importedClubs,
     staleClubs:roster.staleClubs,
     lastFetchedAt:roster.retrievedAt,
