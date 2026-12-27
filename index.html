@@ -4,9 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#101b22" />
-    <meta name="description" content="Hyperfootball: pertandingan sepak bola 5v5 dan lapangan latihan dalam browser. Bangun serangan, pertahankan gawang, dan putar ulang golmu." />
+    <meta name="description" content="Hyperfootball: pertandingan utama 11v11 dengan skuad klub nyata melalui API-Football bila tersedia, serta latihan 5v5 3D dan latihan teknik." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Hyperfootball — Matchday</title>
+    <title>Hyperfootball — Pertandingan 11v11 & Latihan 5v5</title>
   </head>
   <body class="is-match">
     <main id="app">
@@ -19,7 +19,7 @@
           <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 38"><path d="M2 2h28v23L16 36 2 25Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 10v16m12-16v16M10 18h12" fill="none" stroke="currentColor" stroke-width="3"/></svg></span>
           <span class="brand-type">HYPERFOOTBALL<span>THE BEAUTIFUL GAME, REIMAGINED.</span></span>
         </a>
-        <div class="top-center"><span class="session-tag" id="mode-header-tag">MATCHDAY · 5V5</span><span class="lighting-tag" id="lighting-label">Siang</span><span class="version">PROTOTIPE 0.7.2</span></div>
+        <div class="top-center"><span class="session-tag" id="mode-header-tag">LATIHAN · 5V5</span><span class="lighting-tag" id="lighting-label">Siang</span><span class="version">PROTOTIPE 0.7.2</span></div>
         <nav class="top-actions" aria-label="Pengaturan permainan">
           <button class="icon-button" id="help-button" aria-label="Panduan kontrol" title="Panduan kontrol (H)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 8.8a2.6 2.6 0 0 1 5 .9c0 2-2.5 2-2.5 4M12 17h.01"/></svg></button>
           <button class="icon-button" id="settings-button" aria-label="Pengaturan" title="Pengaturan"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M8 4v6M16 14v6"/></svg></button>
@@ -29,14 +29,14 @@
       </header>
 
       <section id="welcome" class="welcome fc-kickoff" aria-labelledby="welcome-title">
-        <nav class="fc-lobby-nav" aria-label="Navigasi Kick Off"><span class="fc-lobby-brand">KICK OFF</span><button type="button" class="fc-lobby-link active" id="fc-nav-preview" aria-current="page">MATCH PREVIEW</button><button type="button" class="fc-lobby-link" id="fc-nav-squad">TEAM MANAGEMENT</button><button type="button" class="fc-lobby-link" id="fc-nav-settings">GAME SETTINGS</button><a class="fc-lobby-link fc-11v11-link" href="/full-match-lab.html">11V11 LAB</a></nav>
+        <nav class="fc-lobby-nav" aria-label="Navigasi Kick Off"><span class="fc-lobby-brand">KICK OFF</span><button type="button" class="fc-lobby-link active" id="fc-nav-preview" aria-current="page">MATCH PREVIEW</button><button type="button" class="fc-lobby-link" id="fc-nav-squad">TEAM MANAGEMENT</button><button type="button" class="fc-lobby-link" id="fc-nav-settings">GAME SETTINGS</button><a class="fc-lobby-link fc-11v11-link" href="/full-match-lab.html?mode=real">MAIN 11V11 · REAL</a></nav>
         <div class="welcome-copy">
-          <div class="eyebrow"><span class="eyebrow-square"></span> PERTANDINGAN CEPAT</div>
+          <div class="eyebrow"><span class="eyebrow-square"></span> PERTANDINGAN 11V11 · LATIHAN 5V5</div>
           <h1 id="welcome-title">KICK<br><span>OFF.</span></h1>
-          <p class="intro-copy" id="mode-description">Pilih tim, atur susunan, lalu mulai pertandingan.</p>
+          <p class="intro-copy" id="mode-description">Pilih pertandingan utama 11v11 dengan klub nyata atau berlatih lewat game 5v5 3D.</p>
           <div class="mode-selector" role="group" aria-label="Pilih mode permainan">
-            <button type="button" class="mode-button active" data-mode="match" aria-pressed="true">PERTANDINGAN <span>5v5</span></button>
-            <button type="button" class="mode-button" data-mode="training" aria-pressed="false">LATIHAN</button>
+            <button type="button" class="mode-button active" data-mode="match" aria-pressed="true">LATIHAN <span>5v5</span></button>
+            <button type="button" class="mode-button" data-mode="training" aria-pressed="false">TEKNIK <span>2v1</span></button>
           </div>
           <div class="player-mode-selector" id="player-mode-selector" role="group" aria-label="Pilih jumlah pemain manusia">
             <button type="button" data-player-mode="single" class="human-mode-button active" aria-pressed="true"><strong>1 PEMAIN</strong><span>VS KOMPUTER</span></button>
@@ -44,20 +44,20 @@
           </div>
           <p class="local-controls-note hidden" id="local-controls-note">Satu keyboard: Pemain 1 = WASD, J/K/Q/F; Pemain 2 = panah, U/I/O/P. Setiap pemain mengendalikan timnya sendiri.</p>
           <div class="practice-quickplay" role="navigation" aria-label="Latihan pertandingan cepat">
+            <a id="practice-eleven-link" href="/full-match-lab.html?mode=real">MAIN 11V11 <span>KLUB NYATA · 2D</span></a>
             <a id="practice-five-link" href="/?practice=5v5">LATIHAN 5V5 <span>3D · SPARING</span></a>
-            <a id="practice-eleven-link" href="/full-match-lab.html?practice=11v11">LATIHAN 11V11 <span>2D · SPARING</span></a>
           </div>
           <div id="practice-api" class="practice-api hidden" role="status" aria-live="polite">
             <span id="practice-api-status">Memeriksa klub API-Football. Jika belum terhubung, tim demo tetap bisa dimainkan.</span>
             <button id="practice-api-refresh" type="button">MUAT ULANG KLUB API</button>
           </div>
           <div class="intro-detail"><span class="detail-icon"><svg viewBox="0 0 20 20"><path d="M2 3h16v14H2zM10 3v14M2 7h4v6H2m16-6h-4v6h4"/><circle cx="10" cy="10" r="2.5"/></svg></span><span id="mode-format">5 lawan 5 · 3 menit · Nusa FC vs Samudra</span></div>
-          <button class="primary-button start-button" id="start-button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 3 11 7-11 7Z" fill="currentColor"/></svg><span id="start-button-label">MULAI PERTANDINGAN</span><span class="key-hint">ENTER</span></button>
+          <button class="primary-button start-button" id="start-button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 3 11 7-11 7Z" fill="currentColor"/></svg><span id="start-button-label">MULAI LATIHAN 5V5</span><span class="key-hint">ENTER</span></button>
           <p class="squad-save-note hidden" id="squad-save-note" role="status">Skuad aktif untuk sesi ini. Ekspor dari Atur skuad untuk menyimpannya karena penyimpanan browser tidak tersedia atau penuh.</p>
           <div class="intro-note"><span class="keyboard-icon">⌨</span> Kontrol rapat <kbd>E</kbd><span class="match-only"> Rebut bola <kbd>F</kbd></span> Replay <kbd>V</kbd></div>
         </div>
         <aside class="session-card match-session-card" id="match-session-card" aria-label="Pertandingan Nusa FC melawan Samudra">
-          <div class="card-eyebrow">MATCH PREVIEW</div>
+          <div class="card-eyebrow">LATIHAN 5V5 · PREVIEW</div>
           <div class="match-card-format"><span>5V5</span><span>3 MENIT</span><span>1 BABAK</span></div>
           <h2 class="match-card-teams"><span id="menu-home-team">NUSA FC</span><i>vs</i><span id="menu-away-team">SAMUDRA</span></h2>
           <p>Bangun serangan bersama rekan. Saat kehilangan bola, tutup ruang dan pertahankan gawang.</p>
@@ -126,7 +126,7 @@
       <section id="hud" class="hud hidden" aria-label="Informasi permainan">
         <div class="scoreboard hidden" id="training-scoreboard"><div class="scoreboard-heading"><span class="mini-crest">H</span><span>LATIHAN SERANGAN</span><span id="session-time">00:00</span></div><div class="scoreboard-body"><div class="score-main"><strong id="goals">00</strong><span>GOL</span></div><div class="score-stat"><strong id="shots">0</strong><span>TEMBAKAN</span></div><div class="score-stat"><strong id="passes">0</strong><span>UMPAN SUKSES</span></div></div></div>
         <div class="match-scoreboard" id="match-scoreboard" aria-label="Papan skor pertandingan">
-          <div class="match-score-heading"><span>MATCHDAY · 5V5</span><span id="match-phase-label">1 BABAK</span><strong id="match-clock">03:00</strong></div>
+          <div class="match-score-heading"><span>LATIHAN · 5V5</span><span id="match-phase-label">1 BABAK</span><strong id="match-clock">03:00</strong></div>
           <div class="match-score-line"><span class="match-team home"><i class="team-dot home"></i><span class="match-team-name" id="match-home-team">NUSA FC</span></span><div class="match-score-result" aria-label="Skor"><strong id="match-home-score">0</strong><span>:</span><strong id="match-away-score">0</strong></div><span class="match-team away"><span class="match-team-name" id="match-away-team">SAMUDRA</span><i class="team-dot away"></i></span></div>
           <div class="match-stats-line"><span>Tembakan <strong><span id="match-home-shots">0</span><i>:</i><span id="match-away-shots">0</span></strong></span><span>Penguasaan <strong id="match-possession-value">50% – 50%</strong></span></div>
           <div class="match-possession-track" aria-hidden="true"><span id="match-possession-fill"></span></div>
