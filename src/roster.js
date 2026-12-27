@@ -81,6 +81,14 @@ function shirtNumber(value) {
   return value;
 }
 
+/** Provider-reported age, never guessed from name or shirt number. */
+function playerAge(value) {
+  if (value == null) return null;
+  if (!Number.isInteger(value) || value < 12 || value > 75)
+    fail('Usia pemain harus bilangan 12–75 tahun atau kosong.');
+  return value;
+}
+
 function appearance(value) {
   if (value != null && !record(value)) fail('Penampilan pemain harus berupa objek.');
   const data = value ?? {};
@@ -160,8 +168,10 @@ function normalizeClub(value, fallbackSource, now) {
     const identity = normalizePlayerIdentity(player, kind);
     if (ids.has(identity.id)) fail(`ID pemain duplikat dalam ${name}: ${identity.id}.`);
     ids.add(identity.id);
+    const age = playerAge(player.age);
     return {
       ...identity, name: text(player.name, 'Nama pemain'), number: shirtNumber(player.number),
+      ...(age === null ? {} : { age }),
     };
   });
   // Competition metadata is optional and must be provided by the catalog or
@@ -250,6 +260,7 @@ function apiFootballCatalog(value, now) {
             id: `api-football:player:${numericProviderId(player.id, 'ID pemain')}`,
             name: player.name, number: player.number ?? null, primaryPosition: null,
             positionGroup: group,
+            ...(player.age == null ? {} : { age:player.age }),
             profile: { identityKind: 'real', appearance: { status: 'placeholder' } },
           };
         }),
