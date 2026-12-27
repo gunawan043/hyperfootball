@@ -75,7 +75,15 @@ export async function reserveProviderRequest(db,now=Date.now()) {
   const minute=await claim(slots.minute,APP_MINUTE_LIMIT);
   if(!minute.meta?.changes)return {allowed:false,reason:'minute-budget'};
   const daily=await claim(slots.day,APP_DAY_LIMIT);
-  if(!daily.meta?.changes)return {allowed:false,reason:'daily-budget'};
+  if(!daily.meta?.changes) {
+    // The daily claim did not authorize an upstream attempt. Release just
+    // this reservation so denied requests never inflate per-minute usage.
+    await db.prepare(
+      'UPDATE roster_cache SET fetched_at = fetched_at - 1 '+
+      'WHERE cache_key = ? AND fetched_at > 0',
+    ).bind(slots.minute).run();
+    return {allowed:false,reason:'daily-budget'};
+  }
   return {allowed:true,reason:'reserved'};
 }
 
