@@ -1,5 +1,24 @@
 # PM Status — 2026-12-27
 
+## DATA-08 — read-only API status and quota on 11v11 screen
+
+- 11v11 menambahkan panel status `/api/roster-status` yang
+  diakses dengan tombol khusus tanpa kuota provider: jumlah klub
+  terkonfigurasi, kesegaran cache, retry, anggaran Worker per hari
+  dan menit, serta reset UTC dalam WITA.
+- UI memisahkan quota Worker dari quota aktual akun penyedia.
+  Tidak menyatakan kunci API live valid hanya karena konfigurasi
+  `configured` dan cache tersedia. Kickoff 11v11 nyata tetap
+  membutuhkan dua skuad yang lolos validasi saat loading.
+- Tes deterministik dan Browser Smoke memastikan respons status
+  aman dari data palsu, HTML injection dan klaim sisa kuota tidak sah.
+- Tidak membuat endpoint baru, migrasi DB baru, atau panggilan
+  tambahan ke API-Football.
+
+---
+
+
+
 ## DATA-07 — statistik musim terbatas, sesuai permintaan (27 Desember 2026)
 
 - Menambahkan route server-only `GET /api/player-stats?team=ID&page=1..3`
