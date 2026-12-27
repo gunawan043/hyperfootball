@@ -1,14 +1,14 @@
 # PM Status — 2026-12-27
 
-## Quick Practice — jalur latihan 5v5 3D dan 11v11 2D (27 Desember 2026)
+## Pemisahan mode sesuai koreksi pemilik proyek — 27 Desember 2026
 
-[PR #50](https://github.com/gunawan043/hyperfootball/pull/50) menambahkan dua jalur langsung: `/?practice=5v5` (sparing 5v5 lengkap dan real-club provider jika tersedia) dan `/full-match-lab.html?practice=11v11` (sparing 11v11 2D yang tidak mengikat hasil ke karier). Liga dan mini-karier tetap offline. Skuad dan atribut 3D/OVR berlisensi tidak diciptakan dari data API yang tidak tersedia. Keduanya dapat memakai tim demo ketika secret/D1 Site belum tersambung.
+Perubahan pada [PR #50](https://github.com/gunawan043/hyperfootball/pull/50) telah disesuaikan: **11v11 adalah pertandingan utama dengan klub dan pemain nyata dari API**; **5v5 adalah latihan (sparing 3D)**, bukan pertandingan kompetisi utama. Jalur utama `/full-match-lab.html?mode=real` hanya membuka kickoff ketika **dua klub nyata** dengan roster 11v11 valid telah diterima dari server. Tidak boleh diam-diam memakai tim demo dengan label *real*; jika sumber belum tersedia, tersedia link demo terpisah, dan tombol real dikunci.
 
-Penerimaan memerlukan tes, build, dan Browser Smoke final pada SHA PR sebelum merge. **Server live API_FOOTBALL_KEY belum terverifikasi dalam sesi ini.**
+`/?practice=5v5` untuk latihan 5v5 dengan roster API jika tersedia dan fallback tim demo tanpa merusak data pengguna. Drill 2v1 tetap terpisah. Pengujian mencakup validasi dua klub nyata, penolakan satu klub/klub demo, 22 pemain, tidak memodifikasi karier, mode latihan 5v5, dan fallback.
+
+**Catatan QA:** merger hanya setelah pengujian Node, build produksi dan browser/WebGL final berhasil. Aktivasi API live belum terbukti sampai secret hosting dan respons Site tervalidasi. Data nyata di sini berarti nama/ID/skuad pemain, bukan model atlet/wajah/OVR yang masih ditunda.
 
 ---
-
-
 
 ## DATA-04 — integrated API sync resilience (27 Desember 2026)
 
