@@ -965,6 +965,45 @@ try {
   check((await page.locator('#api-home-info').innerText()).includes('Fixture Arena')
     &&(await page.locator('#api-away-info').innerText()).includes('Second Arena'),
     '11v11 real-club picker renders both sourced stadium profiles');
+  // Optional season stats are NEVER loaded merely by opening a 11v11 match.
+  // The player explicitly opens a Free-plan page and may request page 2.
+  let statsRequests=0;
+  await page.route('**/api/player-stats?*',route=>{
+    statsRequests++;
+    const url=new URL(route.request().url());
+    const page=Number(url.searchParams.get('page'));
+    const team=Number(url.searchParams.get('team'));
+    check(team===810&&page>=1&&page<=2,
+      'Statistics must only use selected provider club and Free pages');
+    return route.fulfill({
+      status:200,contentType:'application/json',
+      body:JSON.stringify({
+        status:'ready',teamId:team,season:2024,page,totalPages:2,
+        availablePages:2,limited:false,
+        players:[{
+          playerId:'api-football:player:'+(team*100+1),
+          name:'Season Player '+page,
+          competitions:[{leagueId:39,league:'Fixture League',
+            appearances:18,minutes:1600,goals:page+2,assists:1,
+            yellowCards:0,redCards:0}],
+        }],
+      }),
+    });
+  });
+  check(statsRequests===0&&await page.locator('#stats-load').isEnabled(),
+    'No player-stat requests may happen before explicit click');
+  await page.locator('#stats-load').click();
+  await page.waitForFunction(()=>document.getElementById('stats-status')
+    ?.textContent?.includes('halaman 1'),null,{timeout:15000});
+  check(statsRequests===1&&(await page.locator('#stats-results').innerText())
+    .includes('Fixture League'), 'Selected 11v11 team can read its published stats');
+  await page.locator('#stats-next').click();
+  await page.waitForFunction(()=>document.getElementById('stats-status')
+    ?.textContent?.includes('halaman 2'),null,{timeout:15000});
+  check(statsRequests===2&&await page.locator('#stats-next').isDisabled(),
+    'Player stats stop after the bounded provider-available final page');
+  await page.unroute('**/api/player-stats?*');
+
   const mainEleven=await page.evaluate(()=>({
     roster:window.__E11_DIAG__.roster(),
     teams:window.__E11_DIAG__.snapshot().teams,
