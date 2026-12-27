@@ -132,6 +132,32 @@ test('main 11v11 real mode requires two distinct currently verified API clubs, n
   ]) assert.throws(()=>buildRealMatchSetup({...args,...invalid}),Error);
 });
 
+test('main 11v11 rejects duplicated player identities across either full squad',()=>{
+  const args={homeId:'api-football:team:40',awayId:'api-football:team:42'};
+  const original=base();
+  const home=original.clubs.find(c=>c.id===args.homeId);
+  const away=original.clubs.find(c=>c.id===args.awayId);
+  // A collision on the bench must be rejected even before that player is
+  // substituted onto the field during a match.
+  const benchCollision=structuredClone(original);
+  const homeBench=benchCollision.clubs.find(c=>c.id===args.homeId);
+  const awayBench=benchCollision.clubs.find(c=>c.id===args.awayId);
+  awayBench.players.at(-1).id=homeBench.players.at(-1).id;
+  assert.throws(()=>buildRealMatchSetup({...args,catalog:benchCollision}),
+    /bertabrakan/);
+  const duplicateWithin=structuredClone(original);
+  const duplicated=duplicateWithin.clubs.find(c=>c.id===args.awayId);
+  duplicated.players.at(-1).id=duplicated.players[0].id;
+  assert.throws(()=>buildRealMatchSetup({...args,catalog:duplicateWithin}),
+    /bertabrakan/);
+  const malformed=structuredClone(original);
+  malformed.clubs.find(c=>c.id===args.homeId).players[0].id='demo:player:1';
+  assert.throws(()=>buildRealMatchSetup({...args,catalog:malformed}),
+    /tidak valid/);
+  assert.notEqual(home.players[0].id,away.players[0].id);
+  assert.equal(buildRealMatchSetup({...args,catalog:original}).format,'11v11');
+});
+
 test('main real mode fails closed if provider only supplies one 11v11 club',()=>{
   const data=parseRosterImport(raw([providerFixture(40,'Single Real')]),{
     now:'2026-12-27T00:00:00Z',
