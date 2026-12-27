@@ -1,5 +1,6 @@
 import { parseRosterImport } from '../src/roster.js';
 import { parseTeamProfileResponse } from '../src/api-club-profile.js';
+import { parsePlayerSeasonPage } from '../src/api-player-season.js';
 import {
   getProviderQuotaStatus,reserveProviderRequest,observeProviderRemaining,
 } from './api-quota.js';
@@ -206,6 +207,26 @@ async function teamProfile(db, teamId, now, key, fetcher) {
   });
 }
 
+/**
+ * Both skuad and optional statistics routes count against the SAME
+ * atomic 80/day 8/minute quota budget. No direct browser-to-provider calls.
+ */
+function providerBudgetFetcher(db,now,fetcher) {
+  return async(url,options)=>{
+    const reserved=await reserveProviderRequest(db,now);
+    if(!reserved.allowed)return new Response(null,{status:429});
+    const response=await fetcher(url,options);
+    try {
+      await observeProviderRemaining(db,now,
+        response.headers?.get?.('x-ratelimit-requests-remaining'));
+    } catch {
+      // The quota reservation already counted this attempt. Telemetry
+      // failure cannot turn successfully downloaded roster into bad data.
+    }
+    return response;
+  };
+}
+
 /** Public read endpoint; the set of upstream clubs is fixed by server config. */
 export async function rosterResponse(env, { fetcher = fetch, now = Date.now() } = {}) {
   if (typeof env?.API_FOOTBALL_KEY !== 'string' || !env.API_FOOTBALL_KEY.trim()) {
@@ -213,22 +234,7 @@ export async function rosterResponse(env, { fetcher = fetch, now = Date.now() } 
   }
   if (!env.DB?.prepare) return json({ status: 'unavailable', catalog: null, message: 'Penyimpanan skuad belum siap. Skuad lokal tetap tersedia.' }, 503);
   const apiKey = env.API_FOOTBALL_KEY.trim();
-  // One D1-backed atomic reservation for EVERY upstream call, including
-  // failed calls. Cache hits never reserve quota and visitors share the
-  // same central counter. Respect real provider remaining-day headers.
-  const budgetedFetcher=async(url,options)=>{
-    const reserved=await reserveProviderRequest(env.DB,now);
-    if(!reserved.allowed)return new Response(null,{status:429});
-    const response=await fetcher(url,options);
-    try {
-      await observeProviderRemaining(env.DB,now,
-        response.headers?.get?.('x-ratelimit-requests-remaining'));
-    } catch {
-      // An optional quota telemetry write cannot turn a valid remote response
-      // into invalid roster data; the request itself was already reserved.
-    }
-    return response;
-  };
+  const budgetedFetcher=providerBudgetFetcher(env.DB,now,fetcher);
   let teamIds;
   try { teamIds = configuredTeamIds(env.FOOTBALL_TEAM_IDS); }
   catch { return json({ status: 'unavailable', catalog: null, message: 'Konfigurasi klub perlu diperiksa oleh pengelola situs.' }, 503); }
@@ -308,5 +314,75 @@ export async function rosterResponse(env, { fetcher = fetch, now = Date.now() } 
     });
   } catch {
     return json({ status: 'unavailable', catalog: null, message: 'Sinkronisasi sedang tidak tersedia. Skuad lokal tetap dapat dimainkan.' }, 503);
+  }
+}
+
+/**
+ * Explicit, opt-in player season performance directory. NOT part of the
+ * initial 11v11 kickoff path: a user must request a selected team's page.
+ *
+ * Security: season fixed on the server; team ID must be in the server
+ * allowlist; page limited to 1..3 for Free; no upstream proxy paths or
+ * client-provided API key. D1 caching/leases and the SAME provider budget
+ * guarantee repeated reads do not spend extra quota.
+ */
+export async function playerStatsResponse(env,{
+  url='https://hyperfootball.test/api/player-stats',fetcher=fetch,
+  now=Date.now(),
+}={}) {
+  if(env?.FOOTBALL_ENRICH_PLAYER_STATS!=='1')
+    return json({status:'disabled',message:'Statistik musim opsional belum diaktifkan oleh pengelola Site.'});
+  if(typeof env?.API_FOOTBALL_KEY!=='string'||!env.API_FOOTBALL_KEY.trim())
+    return json({status:'unconfigured',message:'Koneksi server API-Football belum aktif.'});
+  if(!env.DB?.prepare)
+    return json({status:'unavailable',message:'Database statistik belum siap.'},503);
+  const seasonText=String(env.FOOTBALL_STATS_SEASON??'').trim();
+  if(!/^20\\d{2}$/.test(seasonText))
+    return json({status:'unconfigured',message:'Atur FOOTBALL_STATS_SEASON di server menjadi tahun musim empat digit.'});
+  const season=Number(seasonText);
+  let teams;
+  try {teams=configuredTeamIds(env.FOOTBALL_TEAM_IDS);}
+  catch {return json({status:'unavailable',message:'Daftar klub server tidak valid.'},503);}
+  if(!teams||!teams.length)return json({
+    status:'unconfigured',message:'Statistik memerlukan allowlist FOOTBALL_TEAM_IDS pada server.',
+  });
+  let params;
+  try {params=new URL(url).searchParams;}
+  catch {return json({status:'invalid-request',message:'Permintaan statistik tidak valid.'},400);}
+  const teamRaw=params.get('team'),pageRaw=params.get('page')??'1';
+  const team=/^[1-9]\\d{0,8}$/.test(teamRaw??'')?Number(teamRaw):null;
+  const page=/^[1-3]$/.test(pageRaw)?Number(pageRaw):null;
+  if([...params.keys()].some(key=>key!=='team'&&key!=='page')
+    ||params.getAll('team').length!==1||params.getAll('page').length>1
+    ||team===null||!teams.includes(team)||page===null)
+    return json({status:'invalid-request',
+      message:'Pilih klub dalam daftar server dan halaman statistik 1 sampai 3.'},400);
+  try {
+    const key='player-stats:'+season+':'+team+':'+page;
+    const budgeted=providerBudgetFetcher(env.DB,now,fetcher);
+    const entry=await cached(env.DB,key,ROSTER_TTL_MS,async()=>{
+      const raw=await providerJson(
+        '/players?team='+team+'&season='+season+'&page='+page,
+        env.API_FOOTBALL_KEY.trim(),budgeted);
+      try {return parsePlayerSeasonPage(raw,{teamId:team,season,page});}
+      catch {throw new FeedError('invalid-data');}
+    });
+    if(!entry.value)return json({
+      status:'unavailable',message:'Statistik belum dapat diambil. Coba lagi setelah jeda cache; skuad tetap aman.',
+    },503);
+    return json({
+      status:entry.stale?'partial':'ready',
+      ...entry.value,
+      source:{provider:'api-football',
+        retrievedAt:new Date(entry.fetchedAt).toISOString(),stale:Boolean(entry.stale)},
+      message:entry.stale
+        ?'Statistik menggunakan cache lama; data skuad pertandingan tidak berubah.'
+        :entry.value.limited
+          ?'Paket gratis hanya menyediakan maksimal tiga halaman pertama; data musim belum tentu lengkap.'
+          :'Statistik musim yang tersedia berhasil dimuat; tidak digunakan untuk menentukan OVR.',
+    });
+  }catch {
+    return json({status:'unavailable',
+      message:'Statistik musim belum tersedia; skuad dan pertandingan tetap aman.'},503);
   }
 }
