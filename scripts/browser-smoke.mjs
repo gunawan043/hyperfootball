@@ -714,6 +714,32 @@ try {
     && !document.body.classList.contains('is-match'), null, { timeout: 10000 });
   await screenshot('05-training.png');
 
+  // CORE-11: a CSS-only canvas resize must update the genuine WebGL drawing
+  // buffer without requiring a window resize event or reconstructing the game.
+  const originalCanvasSize = await page.evaluate(() => {
+    const canvas = document.querySelector('#game');
+    return { width: canvas.width, height: canvas.height };
+  });
+  await page.evaluate(() => {
+    const canvas = document.querySelector('#game');
+    canvas.style.width = '640px';
+    canvas.style.height = '360px';
+  });
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('#game');
+    return canvas.clientWidth === 640 && canvas.clientHeight === 360
+      && canvas.width === 640 && canvas.height === 360;
+  }, null, { timeout: 15000 });
+  await page.evaluate(() => {
+    const canvas = document.querySelector('#game');
+    canvas.style.removeProperty('width');
+    canvas.style.removeProperty('height');
+  });
+  await page.waitForFunction(expected => {
+    const canvas = document.querySelector('#game');
+    return canvas.width === expected.width && canvas.height === expected.height;
+  }, originalCanvasSize, { timeout: 15000 });
+
   // CORE-09: the actual game canvas must publish meaningful device-local
   // diagnostic counters while WebGL is drawing, not fabricated placeholder
   // values or an isolated benchmark's statistics.
