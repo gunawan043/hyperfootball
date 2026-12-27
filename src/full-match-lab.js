@@ -478,7 +478,12 @@ const listSelect=(select,players)=>{
 const refreshSubs=()=>{
   const side=$('sub-team').value;
   listSelect($('sub-out'),sim._team(side));
-  listSelect($('sub-in'),sim.state.players.filter(p=>p.team===side&&p.bench));
+  const off=sim._actor($('sub-out').value);
+  // Only present bench players eligible for the selected starter's role.
+  // Keep the simulation's referee/eligibility validation authoritative.
+  const goalkeeper=off?.role==='keeper';
+  listSelect($('sub-in'),sim.state.players.filter(p=>p.team===side&&p.bench
+    &&((p.position==='GK'||p.positionGroup==='goalkeeper')===goalkeeper)));
   $('substitute').disabled=!['stoppage','halftime','ready'].includes(sim.state.phase)
     ||!$('sub-out').value||!$('sub-in').value;
 };
@@ -611,6 +616,7 @@ $('stats-team').addEventListener('change',()=>{resetStats();show();});
 $('stats-load').addEventListener('click',()=>fetchStatsPage(1));
 $('stats-next').addEventListener('click',()=>fetchStatsPage(statsPage+1));
 $('sub-team').addEventListener('change',refreshSubs);
+$('sub-out').addEventListener('change',refreshSubs);
 $('substitute').addEventListener('click',()=>{
   const result=sim.substitute($('sub-team').value,$('sub-out').value,$('sub-in').value);
   if(!result.allowed)$('event').textContent='Ganti pemain gagal: '+result.reason;

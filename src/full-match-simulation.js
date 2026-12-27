@@ -39,6 +39,7 @@ function makeAthlete(item,side,formation,period,active) {
     {x:side==='home'?-FULL_FIELD.width/2-6:FULL_FIELD.width/2+6,z:0};
   return {
     id:item.id,team:side,slot:item.slot??null,position:item.primaryPosition??item.slot,
+    positionGroup:item.positionGroup??null,
     name:item.name,number:item.number,role:item.slot==='GK'?'keeper':'outfield',
     x:base.x,z:base.z,vx:0,vz:0,heading:dirFor(side,period)===1?0:Math.PI,
     stamina:1,active,bench:!active,discipline:{yellow:0,red:false},
@@ -990,7 +991,7 @@ export class FullMatchSimulation {
     const off=this._actor(offId),on=this._actor(onId);
     // A manager cannot create an illegitimate XI by replacing an outfielder
     // with a reserve goalkeeper or removing the sole keeper.
-    if(!canOccupyFullSlot({primaryPosition:on.position},off.slot))
+    if(!canOccupyFullSlot({primaryPosition:on.position,positionGroup:on.positionGroup},off.slot))
       return {allowed:false,reason:'ineligible-player'};
     on.active=true;on.bench=false;on.slot=off.slot;on.role=off.role;
     on.x=off.x;on.z=off.z;on.vx=0;on.vz=0;

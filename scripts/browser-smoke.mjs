@@ -824,6 +824,10 @@ try {
   check(Boolean(startingKeeper&&reserveKeeper&&startingKeeper!==reserveKeeper),
     '11v11 management must expose both starting and backup goalkeepers');
   await page.locator('#sub-out').selectOption(startingKeeper);
+  check(await page.locator('#sub-in option').count()>=1
+    &&await page.locator('#sub-in option').evaluateAll(options=>
+      options.every(option=>option.textContent.includes('GK'))),
+    'Starting goalkeeper must only list reserve goalkeepers as legal replacements');
   await page.locator('#sub-in').selectOption(reserveKeeper);
   await page.locator('#substitute').click();
   check(await page.evaluate(() => window.__E11_DIAG__.roster().active) === 22,
