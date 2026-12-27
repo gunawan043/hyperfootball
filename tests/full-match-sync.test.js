@@ -104,3 +104,23 @@ test('E4 identical human packet streams drive identical 11v11 snapshots',()=>{
     assert.equal(second.report().desync.frame,49);
   }
 });
+
+test('E4 confirmation rejects replay and skipped frames without corrupting history',()=>{
+  const journal=new LockstepJournal({maxBufferedFrames:3});
+  for(let frame=0;frame<2;frame++){
+    assert.equal(journal.submit(packet(frame,'home',frame)).accepted,true);
+    assert.equal(journal.submit(packet(frame,'away',frame)).accepted,true);
+    assert.equal(journal.next().frame,frame);
+  }
+  assert.throws(()=>journal.confirm(1,{tick:1}),RangeError,
+    'later consumed frame cannot be confirmed before earlier frame');
+  const first=journal.confirm(0,{tick:0});
+  assert.equal(typeof first,'string');
+  assert.throws(()=>journal.confirm(0,{tick:99}),RangeError,
+    'replaying a confirmed frame must not overwrite or append its checksum');
+  const second=journal.confirm(1,{tick:1});
+  assert.equal(typeof second,'string');
+  assert.equal(journal.report().confirmed,2);
+  assert.equal(journal.inspectPeer(0,first).equal,true);
+  assert.equal(journal.inspectPeer(1,second).equal,true);
+});
