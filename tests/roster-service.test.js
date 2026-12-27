@@ -645,7 +645,7 @@ test('optional team metadata costs one call per club per 30 days, never per page
 });
 
 test('remaining provider quota header stops later requests before consuming last 20 calls',async t=>{
-  const {DB}=database(t);
+  const {DB,sqlite}=database(t);
   const env={DB,API_FOOTBALL_KEY:TEST_KEY,FOOTBALL_TEAM_IDS:'40'};
   const first=provider(()=>json(squad(40),200,{
     'x-ratelimit-requests-remaining':'19',
@@ -654,9 +654,11 @@ test('remaining provider quota header stops later requests before consuming last
   assert.equal(ready.status,'ready');
   const status=await (await rosterStatusResponse(env,{now:T0+60_000})).json();
   assert.equal(status.quota.providerNearLimit,true);
+  sqlite.prepare('UPDATE roster_cache SET expires_at=0 WHERE cache_key=?')
+    .run('squad:40');
   const noFetch=async()=>assert.fail('Safety reserve must prevent calling provider');
   const stale=await (await rosterResponse(env,{
-    fetcher:noFetch,now:T0+ROSTER_TTL_MS+1,
+    fetcher:noFetch,now:T0+60_000,
   })).json();
   assert.equal(stale.status,'partial','valid cached data survives budget exhaustion');
   assert.equal(first.calls.length,1);
