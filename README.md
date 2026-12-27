@@ -12,6 +12,14 @@ Sesudah DATA-03, lapisan API-Football diperkuat tanpa menambah kuota provider:
 - Pembacaan `/api/squads` pada antarmuka utama dan Advanced memakai satu klien bersama yang membatasi **2 MiB saat streaming**, bukan sesudah seluruh payload dialokasikan oleh `response.text()`. Respons terlalu besar, rusak, atau bukan JSON ditolak tanpa memodifikasi roster lokal.
 - Perilaku sinkronisasi tetap berdasarkan menu dibuka, dengan 7 hari TTL skuad dan backoff 30 menit. Tidak ada biaya API tambahan dari endpoint diagnostik ini.
 
+Untuk memeriksa Site yang sudah dideploy **tanpa pernah mengirim secret**, jalankan dari repository:
+
+```sh
+npm run check:live-api -- https://alamat-site-anda.example
+```
+
+Opsional, setel `HYPERFOOTBALL_EXPECT_REVISION` ke awalan SHA commit `main` yang hendak diperiksa. Pemeriksaan memvalidasi `/api/version`, kesiapan `/api/roster-status` dan katalog `/api/squads` melalui HTTPS, serta melaporkan jumlah klub, status kedaluwarsa, dan tanggal sumber tanpa menampilkan nama pemain, ID klub, atau API key. **Pemeriksaan roster dapat menghabiskan satu panggilan provider jika cache sudah kedaluwarsa; status konfigurasi saja tidak menambah kuota.** Output `providerCurrentAuthVerified:false` disengaja: memperoleh katalog cache bukan bukti bahwa token masih berhasil digunakan saat ini.
+
 **Penerimaan live tetap terpisah:** setelah secret `API_FOOTBALL_KEY`, binding D1, dan Site deployment disiapkan, panggil `/api/roster-status` untuk melihat kesiapan & kesegaran cache, lalu panggil `/api/squads` untuk menguji autentikasi/data terkini secara nyata. Tanpa itu, tes mock/CI tidak boleh dipakai untuk mengklaim sudah terhubung ke provider produksi.
 
 ## DATA-03 — aktivasi aman API-Football (27 Desember 2026)
