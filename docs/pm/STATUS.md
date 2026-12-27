@@ -1,5 +1,23 @@
 # PM Status — 2026-12-27
 
+## UI-05 — side bench di Team Management (27 Desember 2026)
+
+- Memindahkan panel cadangan dalam Team Management ringkas ke
+  **kanan** lapangan untuk mode satu dan dua manusia, tanpa
+  menduplikasi pemain inti di luar marker lapangan.
+- Dua manusia tetap melihat dua panel bersama; solo hanya mengatur
+  satu tim pemain, lawan CPU ditampilkan sebagai lawan.
+- CSS menambahkan daftar cadangan vertikal, scroll mandiri dan layout
+  horizontal adaptif hingga viewport mobile 560 px.
+- Browser Smoke menegaskan posisi bench relatif lapangan,
+  jumlah pemain inti, dan pemisahan cadangan pada satu/dua tim.
+  Tes/build/browser final wajib hijau sebelum merge; belum
+  menyatakan rendering atlet 11v11 3D tersedia.
+
+---
+
+
+
 ## DATA-08 — pemantauan kuota pada 11v11 dan 5v5 (27 Desember 2026)
 
 - Menambahkan `src/api-usage-status.js`: normalisasi ketat
