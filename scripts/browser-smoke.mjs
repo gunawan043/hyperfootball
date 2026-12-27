@@ -79,10 +79,16 @@ try {
         })),
     }],
   }, { now: '2026-12-26T00:00:00.000Z' });
+  const sourcedClub={
+    ...sourceFixture.clubs[0],country:'England',
+    teamDetails:{founded:1878,venue:{name:'Fixture Training Arena',city:'Manchester',
+      capacity:74310},retrievedAt:'2026-12-26T00:00:00.000Z',stale:false},
+  };
+  const sourcedCatalog={...sourceFixture,clubs:[sourcedClub]};
   const sourceRoute = route => route.fulfill({
     status:200,
     contentType:'application/json',
-    body:JSON.stringify({ status:'ready', catalog:sourceFixture, message:'API source available', refreshIntervalDays:7 }),
+    body:JSON.stringify({ status:'ready', catalog:sourcedCatalog, message:'API source available', refreshIntervalDays:7 }),
   });
   await page.route('**/api/squads', sourceRoute);
   // B0.2: select positions from the pitch, substitute from the bench and
@@ -96,6 +102,9 @@ try {
     'Source-backed club must become selectable without opening Advanced settings');
   const demoChoice = await page.locator('.fc-club-select[data-side="home"]').inputValue();
   await page.locator('.fc-club-select[data-side="home"]').selectOption('api-football:team:9001');
+  check((await page.locator('.fc-team-profile').first().innerText())
+    .includes('Stadion Fixture Training Arena'),
+    '5v5 Team Management shows validated club metadata without an extra API request');
   check(await page.locator('.fc-player[data-side="home"]').count() === 5
     && (await page.locator('.fc-player-rating').allTextContents()).every(text => text === '—'),
     'Real players show position-based starters but must never invent official FIFA ratings');
@@ -700,6 +709,10 @@ try {
     retrievedAt:'2026-12-27T00:00:00.000Z',sourceUpdatedAt:null};
   const fakeClub=(team,name)=>({
     id:'api-football:team:'+team,name,shortName:name,identityKind:'real',
+    country:team===810?'England':'Spain',
+    teamDetails:{founded:1878,venue:{name:team===810?'Fixture Arena':'Second Arena',
+      city:'Example City',capacity:74310},
+      retrievedAt:'2026-12-27T00:00:00.000Z',stale:false},
     source,players:Array.from({length:12},(_,index)=>({
       id:'api-football:player:'+(team*100+index+1),
       name:name+' Player '+(index+1),number:index+1,age:25,
@@ -949,6 +962,9 @@ try {
     && await page.locator('#real-match-gate').isHidden()
     && (await page.locator('#lab-heading').innerText()).includes('PERTANDINGAN 11V11'),
     'Two valid API teams unlock the main real 11v11 kickoff');
+  check((await page.locator('#api-home-info').innerText()).includes('Fixture Arena')
+    &&(await page.locator('#api-away-info').innerText()).includes('Second Arena'),
+    '11v11 real-club picker renders both sourced stadium profiles');
   const mainEleven=await page.evaluate(()=>({
     roster:window.__E11_DIAG__.roster(),
     teams:window.__E11_DIAG__.snapshot().teams,
