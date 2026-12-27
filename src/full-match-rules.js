@@ -196,14 +196,50 @@ export function goalkeeperHandDecision({
 }
 
 /**
- * Law 12 hand/arm offence based on an observed contact. Accidental arm
- * contact is not an offence unless the player personally scores immediately
- * after their own touch. A team-mate later scoring does not trigger it.
- * Reckless/DOGSO cards need separate context; never invent those here.
+ * Law 12: disciplinary result of an OBSERVED handball offence.
+ *
+ * The observer must explicitly identify whether the hand contact denied
+ * a goal/DOGSO or stopped a promising attack. Geometry by itself cannot
+ * prove that the ball would have entered the goal. The 2026/27 Law 12
+ * distinction is important: deliberate handball DOGSO = red everywhere
+ * (apart from a goalkeeper inside their own penalty area); a non-deliberate
+ * DOGSO handball punished by penalty = yellow, otherwise red.
+ * A non-deliberate SPA handball in the area punished by penalty is NOT yellow.
+ */
+export function handballDisciplinaryDecision({
+  deliberate=false,opportunity='none',deniesGoal=false,
+  penalty=false,
+}={}) {
+  if(!['none','spa','dogso'].includes(opportunity))
+    throw new TypeError('Unknown handball opportunity classification');
+  if(typeof deliberate!=='boolean'||typeof deniesGoal!=='boolean'
+    ||typeof penalty!=='boolean')
+    throw new TypeError('Handball context flags must be booleans');
+  const kind=deniesGoal?'dogso':opportunity;
+  if(kind==='dogso')return Object.freeze(deliberate
+    ?{card:'red',reason:'deliberate-handball-dogso'}
+    :penalty
+      ?{card:'yellow',reason:'non-deliberate-handball-dogso-penalty'}
+      :{card:'red',reason:'non-deliberate-handball-dogso-outside-area'});
+  if(kind==='spa')return Object.freeze(!deliberate&&penalty
+    ?{card:null,reason:'non-deliberate-handball-spa-penalty-exception'}
+    :{card:'yellow',reason:'handball-stops-promising-attack'});
+  return Object.freeze({card:null,reason:'no-handball-disciplinary-opportunity'});
+}
+
+/**
+ * Law 12 hand/arm offence based on an explicitly observed contact. Natural
+ * accidental contact is generally not punishable; an immediate goal by the
+ * same player following their own hand/arm touch is an exception. A teammate
+ * scoring later does not automatically make the touch an offence.
+ *
+ * `opportunity` and `deniesGoal` must be independently observed, not
+ * inferred from player proximity. A keeper inside their own penalty area
+ * is exempt from this field-player handball path.
  */
 export function evaluateHandball({
   player,field,period=1,deliberate=false,unnaturalArm=false,
-  immediateScorer=false,
+  immediateScorer=false,opportunity='none',deniesGoal=false,
 }={}) {
   if(!player||!['home','away'].includes(player.team)
     ||!finite(player.x)||!finite(player.z)||!field)
@@ -215,9 +251,13 @@ export function evaluateHandball({
     return Object.freeze({foul:false,reason:'accidental-natural-arm'});
   const penalty=keeperInsideOwnPenaltyArea({keeper:player,period,field});
   const dir=(player.team==='home'?1:-1)*(period===2?-1:1);
+  const discipline=handballDisciplinaryDecision({
+    deliberate,opportunity,deniesGoal,penalty,
+  });
   return Object.freeze({foul:true,reason:immediateScorer?'immediate-scorer-handball'
     :deliberate?'deliberate-handball':'unnatural-arm',
-    awardedTo:other(player.team),card:null,
+    awardedTo:other(player.team),card:discipline.card,
+    cardReason:discipline.reason,
     type:penalty?'penalty':'direct-free-kick',
     spot:Object.freeze({x:penalty?0:player.x,
       z:penalty?(-dir)*(field.length/2-11):player.z})});
