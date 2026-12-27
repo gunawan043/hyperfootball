@@ -887,6 +887,12 @@ try {
   check(await page.evaluate(()=>window.__E11_DIAG__.snapshot().phase)==='playing',
     'Offline demo fallback 11v11 practice must be playable');
 
+  // A server with no API key must explicitly explain which secret is missing.
+  // It must not call the provider or turn the demo preview into a real match.
+  await page.route('**/api/roster-status',route=>route.fulfill({
+    status:200,contentType:'application/json',
+    body:JSON.stringify({status:'unconfigured'}),
+  }));
   // User-approved destination: MAIN 11v11 with two genuine API clubs.
   // The game must never silently fall back to a demo opponent while calling
   // the match real. A separate demo link is offered instead.
@@ -899,6 +905,14 @@ try {
     'Unconfigured API must lock the REAL 11v11 mode and hide demo-career controls');
   check(await page.evaluate(()=>window.__E11_DIAG__.realReady())===false,
     'Demo preview must never become a false real match');
+  await page.waitForFunction(()=>document.getElementById('api-status')
+    ?.textContent?.includes('API_FOOTBALL_KEY'),null,{timeout:15000});
+  await page.unroute('**/api/roster-status');
+  await page.route('**/api/roster-status',route=>route.fulfill({
+    status:200,contentType:'application/json',
+    body:JSON.stringify({status:'configured',clubsConfigured:2,
+      selectionMode:'allowlisted-ids',liveVerified:false}),
+  }));
   await page.locator('#lab-heading').click();
   await page.keyboard.press('Enter');
   check(await page.evaluate(()=>window.__E11_DIAG__.snapshot().phase)==='ready',
@@ -953,6 +967,7 @@ try {
     ===JSON.stringify(mainEleven.career),
     'A real friendly fixture cannot corrupt the offline demo career');
   await page.unroute('**/api/squads');
+  await page.unroute('**/api/roster-status');
 
   check(pageErrors.length === 0, 'Browser exception(s): ' + pageErrors.join(' | '));
   await writeFile(new URL('result.json', out), JSON.stringify({
