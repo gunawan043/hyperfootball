@@ -10,6 +10,8 @@ export function apiFriendlyClubs(catalog,{formation='4-3-3'}={}) {
   const clubs=Array.isArray(catalog?.clubs)?catalog.clubs:[];
   return clubs.filter(club=>{
     if(club?.identityKind!=='real'||club.source?.provider!=='api-football'
+      ||typeof club.id!=='string'
+      ||!/^api-football:team:[1-9]\d{0,8}$/.test(club.id)
       ||!Array.isArray(club.players)||club.players.length<11)return false;
     try {chooseFullLineup(club,formation);return true;}catch{return false;}
   });
