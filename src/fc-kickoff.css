@@ -83,6 +83,9 @@ body:not(.is-playing) .top-center {display:none;}
 .fc-kickoff .practice-quickplay a:hover,.fc-kickoff .practice-quickplay a:focus-visible{background:#286453c2;outline:2px solid #b5f2b0;}
 .fc-kickoff .practice-api:not(.hidden){display:flex;align-items:center;justify-content:space-between;gap:8px;margin:5px 0 10px;
   color:#c7e1d4;font-size:10px;line-height:1.4;padding:7px 9px;border-left:2px solid #b4e8bd;background:#152b2bdf;}
+.practice-api-messages{display:grid;gap:4px;min-width:0;}
+#practice-api-quota{font-size:9px;color:#b9d3b3;line-height:1.45;}
+.practice-api:not(.hidden) #practice-api-quota[data-state="paused"]{color:#f0c48d;}
 .fc-kickoff .practice-api button{border:1px solid #acd7b777;background:transparent;color:#e0f4e9;font:inherit;font-weight:800;
   min-height:30px;padding:4px 6px;cursor:pointer;white-space:nowrap;}
 .fc-kickoff .practice-api button:disabled{opacity:.5;cursor:default;}
