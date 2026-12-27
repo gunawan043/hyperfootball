@@ -26,10 +26,11 @@ function element() {
   };
 }
 class CpuRenderer {
-  constructor() { this.shadowMap = {}; this.disposals = 0; lastRenderer = this; }
+  constructor() { this.shadowMap = {}; this.disposals = 0; this.info = { render: { calls: 0, triangles: 0, frame: 0 } }; lastRenderer = this; }
   setPixelRatio(value) { this.pixelRatio = value; }
+  getPixelRatio() { return this.pixelRatio; }
   setSize(width, height) { this.size = { width, height }; }
-  render(scene, camera) { this.scene = scene; this.camera = camera; scene.updateMatrixWorld(true); }
+  render(scene, camera) { this.scene = scene; this.camera = camera; scene.updateMatrixWorld(true); this.info.render.frame++; this.info.render.calls = 4; this.info.render.triangles = 1200; }
   dispose() { this.disposals++; }
 }
 before(async () => {
@@ -424,4 +425,34 @@ test('viewport resize is safe for hidden zero-sized and fractional canvas dimens
     globalThis.window.innerWidth = 1280;
     globalThis.window.innerHeight = 720;
   }
+});
+
+test('renderer diagnostics reflect the latest real draw and are immutable', t => {
+  const state = new FootballSimulation().state;
+  const { view, canvas, gpuStub, dispose } = harness(t, state, { quality: 'medium' });
+  const initial = view.diagnostics();
+  assert.equal(initial.disposed, false);
+  assert.equal(initial.quality, 'medium');
+  assert.deepEqual(initial.viewport, { width: 1280, height: 720 });
+  assert.equal(initial.visibleAthletes, state.players.length);
+  assert.equal(initial.drawCalls, 4);
+  assert.equal(initial.triangles, 1200);
+  assert.equal(initial.devicePixelRatio, 1);
+  assert.ok(initial.frame >= 1);
+  assert.equal(Object.isFrozen(initial), true);
+  assert.equal(Object.isFrozen(initial.viewport), true);
+  canvas.clientWidth = 390;
+  canvas.clientHeight = 844;
+  view.resize();
+  view.setQuality('low');
+  view.update(state, 0.016, { menu: true });
+  const current = view.diagnostics();
+  assert.equal(current.quality, 'low');
+  assert.deepEqual(current.viewport, { width: 390, height: 844 });
+  assert.equal(current.visibleAthletes, state.players.length);
+  assert.ok(current.frame > initial.frame);
+  assert.equal(initial.quality, 'medium', 'the previous snapshot cannot be mutated by later frames');
+  dispose();
+  assert.equal(view.diagnostics().disposed, true);
+  assert.equal(gpuStub.disposals, 1);
 });

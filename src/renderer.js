@@ -509,10 +509,26 @@ export function createGameRenderer(canvas, labelContainer, state, preferences) {
     return { moveX: x / len, moveZ: z / len };
   }
 
+  // Metrics are sampled from the last real draw; these are WebGL counters,
+  // not estimated frame time or physical-GPU performance results.
+  function diagnostics() {
+    const stats = renderer.info?.render;
+    return Object.freeze({
+      disposed,
+      quality: qualityLevel,
+      viewport: Object.freeze({ width, height }),
+      devicePixelRatio: renderer.getPixelRatio?.() ?? null,
+      visibleAthletes: actors.size,
+      drawCalls: Number.isFinite(stats?.calls) ? stats.calls : null,
+      triangles: Number.isFinite(stats?.triangles) ? stats.triangles : null,
+      frame: Number.isFinite(stats?.frame) ? stats.frame : null,
+    });
+  }
+
   setQuality(preferences.quality);
   update(state, 0.016, { menu: true });
   return {
-    update, resize, movement, setQuality, setLighting,
+    update, resize, movement, setQuality, setLighting, diagnostics,
     snapCamera() { snapNextCamera = true; },
     setCamera(mode) { if (CAMERAS[mode]) cameraMode = mode; },
     setGuides(value) { guides = Boolean(value); },
