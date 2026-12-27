@@ -921,11 +921,29 @@ try {
   await page.waitForFunction(()=>document.getElementById('api-status')
     ?.textContent?.includes('API_FOOTBALL_KEY'),null,{timeout:15000});
   await page.unroute('**/api/roster-status');
-  await page.route('**/api/roster-status',route=>route.fulfill({
-    status:200,contentType:'application/json',
-    body:JSON.stringify({status:'configured',clubsConfigured:2,
-      selectionMode:'allowlisted-ids',liveVerified:false}),
-  }));
+  let statusProbes=0;
+  await page.route('**/api/roster-status',route=>{
+    statusProbes++;
+    return route.fulfill({
+      status:200,contentType:'application/json',
+      body:JSON.stringify({status:'configured',clubsConfigured:2,
+        selectionMode:'allowlisted-ids',liveVerified:false,
+        quota:{source:'worker-local-reservations',workerDailyLimit:80,
+          workerMinuteLimit:8,workerRequestsToday:2,
+          workerRequestsThisMinute:1,workerRemainingToday:78,
+          workerRemainingThisMinute:7,providerNearLimit:false,
+          nextDailyResetAt:'2026-12-28T00:00:00.000Z'}}),
+    });
+  });
+  const probesBeforeQuotaClick=statusProbes;
+  check((await page.locator('#quota-status').innerText()).includes('Belum memeriksa'),
+    '11v11 quota monitor must not initiate a provider or Worker request automatically');
+  await page.locator('#quota-refresh').click();
+  await page.waitForFunction(()=>document.getElementById('quota-status')
+    ?.textContent?.includes('78 / 80'),null,{timeout:15000});
+  check(statusProbes===probesBeforeQuotaClick+1
+    &&(await page.locator('#quota-status').innerText()).includes('bukan'),
+    'Explicit read-only quota check reports only D1 Worker budget with no provider account claims');
   await page.locator('#lab-heading').click();
   await page.keyboard.press('Enter');
   check(await page.evaluate(()=>window.__E11_DIAG__.snapshot().phase)==='ready',
