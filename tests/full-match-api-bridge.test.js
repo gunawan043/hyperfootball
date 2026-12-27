@@ -182,3 +182,22 @@ test('main real mode fails closed if provider only supplies one 11v11 club',()=>
     awayId:'api-football:team:40',
   }),TypeError);
 });
+
+test('real 11v11 can replace an API goalkeeper without guessing a precise position',()=>{
+  const feed=raw();
+  for(const side of feed.response)side.players[14].position='Goalkeeper';
+  const catalog=parseRosterImport(feed,{now:'2026-12-27T00:00:00Z'});
+  const setup=buildRealMatchSetup({catalog,
+    homeId:'api-football:team:40',awayId:'api-football:team:42'});
+  const backup=setup.teams.home.bench.find(p=>p.positionGroup==='goalkeeper');
+  assert.ok(backup,'backup keeper must retain API-sourced broad position group');
+  assert.equal(backup.primaryPosition,null,'do not invent a precise provider position');
+  const sim=new FullMatchSimulation({setup});
+  sim.start();
+  sim._stop('throw-in','away',{x:33,z:0},'Throw-in');
+  const starter=sim._team('home').find(p=>p.role==='keeper');
+  assert.equal(sim.substitute('home',starter.id,backup.id).allowed,true);
+  assert.equal(sim._team('home').filter(p=>p.role==='keeper').length,1);
+  assert.equal(sim._actor(backup.id).role,'keeper');
+  assert.equal(sim.activePlayers.length,22);
+});
