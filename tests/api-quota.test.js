@@ -77,6 +77,34 @@ test('hard stop after eighty Worker calls/day and reset exactly at 00:00 UTC',as
   assert.equal((await getProviderQuotaStatus(db,T0+DAY)).workerRequestsToday,1);
 });
 
+test('daily denial does not consume an otherwise available minute slot',async t=>{
+  const {db}=store(t);
+  for(let minute=0;minute<10;minute++){
+    for(let call=0;call<8;call++)
+      assert.equal((await reserveProviderRequest(db,T0+minute*MINUTE)).allowed,true);
+  }
+  const closedAt=T0+11*MINUTE;
+  for(let i=0;i<3;i++)
+    assert.deepEqual(await reserveProviderRequest(db,closedAt),
+      {allowed:false,reason:'daily-budget'});
+  const closed=await getProviderQuotaStatus(db,closedAt);
+  assert.equal(closed.workerRequestsToday,80);
+  assert.equal(closed.workerRequestsThisMinute,0);
+  assert.equal(closed.workerRemainingThisMinute,8);
+});
+
+test('provider safety pause never consumes minute budget',async t=>{
+  const {db}=store(t);
+  await reserveProviderRequest(db,T0);
+  await observeProviderRemaining(db,T0,'19');
+  const at=T0+MINUTE;
+  assert.deepEqual(await reserveProviderRequest(db,at),
+    {allowed:false,reason:'daily-budget'});
+  const status=await getProviderQuotaStatus(db,at);
+  assert.equal(status.workerRequestsThisMinute,0);
+  assert.equal(status.workerRequestsToday,1);
+});
+
 test('provider header remaining <=20 pauses all further Worker calls until next UTC day',async t=>{
   const {db}=store(t);
   assert.equal((await reserveProviderRequest(db,T0)).allowed,true);

@@ -62,6 +62,12 @@ export async function reserveProviderRequest(db,now=Date.now()) {
     'INSERT OR IGNORE INTO roster_cache (cache_key, fetched_at, expires_at) VALUES (?, 0, ?)',
   ).bind(key,expires).run();
   await Promise.all([init(slots.minute,slots.nextMinute),init(slots.day,slots.nextDay)]);
+  // Fast reject: a closed daily budget must not use up a minute slot when
+  // no upstream request will be made. Atomic UPDATE predicates below remain
+  // authoritative if several Worker isolates arrive at once.
+  const dayState=await read(db,slots.day);
+  if(count(dayState)>=APP_DAY_LIMIT||Number(dayState?.retry_after)>now)
+    return {allowed:false,reason:'daily-budget'};
   const claim=async(key,limit)=>db.prepare(
     'UPDATE roster_cache SET fetched_at = fetched_at + 1 '+
     'WHERE cache_key = ? AND fetched_at < ? AND retry_after <= ?',
@@ -69,7 +75,15 @@ export async function reserveProviderRequest(db,now=Date.now()) {
   const minute=await claim(slots.minute,APP_MINUTE_LIMIT);
   if(!minute.meta?.changes)return {allowed:false,reason:'minute-budget'};
   const daily=await claim(slots.day,APP_DAY_LIMIT);
-  if(!daily.meta?.changes)return {allowed:false,reason:'daily-budget'};
+  if(!daily.meta?.changes) {
+    // The daily claim did not authorize an upstream attempt. Release just
+    // this reservation so denied requests never inflate per-minute usage.
+    await db.prepare(
+      'UPDATE roster_cache SET fetched_at = fetched_at - 1 '+
+      'WHERE cache_key = ? AND fetched_at > 0',
+    ).bind(slots.minute).run();
+    return {allowed:false,reason:'daily-budget'};
+  }
   return {allowed:true,reason:'reserved'};
 }
 
