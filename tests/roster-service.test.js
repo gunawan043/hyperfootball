@@ -778,7 +778,7 @@ test('optional player statistics are disabled by default and do not spend quota'
 });
 
 test('season statistics are only fetched for configured clubs, bounded Free pages and season',async t=>{
-  const {DB}=database(t);
+  const {DB,sqlite}=database(t);
   const env={DB,API_FOOTBALL_KEY:TEST_KEY,FOOTBALL_TEAM_IDS:'40,42',
     FOOTBALL_ENRICH_PLAYER_STATS:'1',FOOTBALL_STATS_SEASON:'2024'};
   const mock=provider(url=>{
@@ -801,7 +801,8 @@ test('season statistics are only fetched for configured clubs, bounded Free page
   const first=await (await playerStatsResponse(env,{
     url:path,fetcher:mock.fetcher,now:T0,
   })).json();
-  assert.equal(first.status,'ready');
+  assert.equal(first.status,'ready',
+    JSON.stringify(sqlite.prepare('SELECT cache_key,error_code,fetched_at FROM roster_cache').all()));
   assert.equal(first.season,2024);
   assert.equal(first.page,1);
   assert.equal(first.totalPages,4);
