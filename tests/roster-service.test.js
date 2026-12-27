@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { configuredTeamIds, rosterResponse, rosterStatusResponse, ROSTER_TTL_MS } from '../worker/roster-service.js';
+import { configuredTeamIds, rosterResponse, rosterStatusResponse, playerStatsResponse, ROSTER_TTL_MS } from '../worker/roster-service.js';
 import { createWorker } from '../worker/app.js';
 
 const T0 = Date.UTC(2026, 0, 1);
@@ -745,4 +745,139 @@ test('failed later metadata request retains verified last-good stadium with a st
   const count=mock.calls.length;
   await rosterResponse(env,{fetcher:mock.fetcher,now:T0+31*86400000+60000});
   assert.equal(mock.calls.length,count,'backoff must not burn more of the 100 daily calls');
+});
+
+const statsFixture=(teamId=40,season=2024,page=1,total=2)=>({
+  get:'players',parameters:{team:String(teamId),season:String(season),page:String(page)},
+  errors:[],results:1,paging:{current:page,total},response:[{
+    player:{id:teamId*1000+page,name:'Season Player '+page,
+      photo:'https://untrusted.example/must-not-be-loaded.png'},
+    statistics:[{
+      team:{id:teamId},league:{id:39,name:'League',season},
+      games:{appearences:21,minutes:1850,rating:'8.1'},
+      goals:{total:4,assists:2},cards:{yellow:1,red:0},
+    }],
+  }],
+});
+
+test('optional player statistics are disabled by default and do not spend quota',async t=>{
+  const {DB}=database(t);
+  const noFetch=()=>assert.fail('No provider calls are allowed');
+  const env={DB,API_FOOTBALL_KEY:TEST_KEY,FOOTBALL_TEAM_IDS:'40,42'};
+  const off=await (await playerStatsResponse(env,{
+    url:'https://site.test/api/player-stats?team=40',fetcher:noFetch,now:T0,
+  })).json();
+  assert.equal(off.status,'disabled');
+  env.FOOTBALL_ENRICH_PLAYER_STATS='1';
+  const unconfigured=await (await playerStatsResponse(env,{
+    url:'https://site.test/api/player-stats?team=40',fetcher:noFetch,now:T0,
+  })).json();
+  assert.equal(unconfigured.status,'unconfigured');
+  const quota=await (await rosterStatusResponse(env,{now:T0})).json();
+  assert.equal(quota.quota.workerRequestsToday,0);
+});
+
+test('season statistics are only fetched for configured clubs, bounded Free pages and season',async t=>{
+  const {DB}=database(t);
+  const env={DB,API_FOOTBALL_KEY:TEST_KEY,FOOTBALL_TEAM_IDS:'40,42',
+    FOOTBALL_ENRICH_PLAYER_STATS:'1',FOOTBALL_STATS_SEASON:'2024'};
+  const mock=provider(url=>{
+    assert.equal(url.pathname,'/players');
+    assert.equal(url.searchParams.get('team'),'40');
+    assert.equal(url.searchParams.get('season'),'2024');
+    return json(statsFixture(40,2024,Number(url.searchParams.get('page')),4));
+  });
+  for(const query of ['team=43','team=40&page=4','team=40&page=-1',
+    'team=40&page=1&season=2025','team=40&team=42','page=1',
+    'team=40&page=0','team=40&page=abc']){
+    const result=await playerStatsResponse(env,{
+      url:'https://site.test/api/player-stats?'+query,
+      fetcher:()=>assert.fail('Bad queries must not call provider'),now:T0,
+    });
+    assert.equal(result.status,400,query);
+  }
+  assert.equal(mock.calls.length,0);
+  const path='https://site.test/api/player-stats?team=40&page=1';
+  const first=await (await playerStatsResponse(env,{
+    url:path,fetcher:mock.fetcher,now:T0,
+  })).json();
+  assert.equal(first.status,'ready');
+  assert.equal(first.season,2024);
+  assert.equal(first.page,1);
+  assert.equal(first.totalPages,4);
+  assert.equal(first.availablePages,3);
+  assert.equal(first.limited,true);
+  assert.equal(first.players[0].competitions[0].goals,4);
+  assert.equal(first.players[0].competitions[0].assists,2);
+  assert.ok(!JSON.stringify(first).includes('8.1'));
+  assert.ok(!JSON.stringify(first).includes('untrusted.example'));
+  assert.equal(mock.calls.length,1);
+  for(let i=0;i<10;i++)
+    assert.equal((await (await playerStatsResponse(env,{
+      url:path,fetcher:mock.fetcher,now:T0+1000+i,
+    })).json()).status,'ready');
+  assert.equal(mock.calls.length,1,'every repeated view reads D1');
+  const second=await (await playerStatsResponse(env,{
+    url:'https://site.test/api/player-stats?team=40&page=2',
+    fetcher:mock.fetcher,now:T0+60000,
+  })).json();
+  assert.equal(second.status,'ready');
+  assert.equal(second.page,2);
+  assert.equal(mock.calls.length,2,'each unique page is cached independently');
+  const status=await (await rosterStatusResponse(env,{now:T0+60000})).json();
+  assert.equal(status.quota.workerRequestsToday,2);
+  assert.equal(status.quota.workerRemainingToday,78);
+});
+
+test('partial statistics remain readable after provider quota error, with retry backoff',async t=>{
+  const {DB}=database(t);
+  const env={DB,API_FOOTBALL_KEY:TEST_KEY,FOOTBALL_TEAM_IDS:'40',
+    FOOTBALL_ENRICH_PLAYER_STATS:'1',FOOTBALL_STATS_SEASON:'2024'};
+  let fail=false;
+  const mock=provider(()=>fail?json({error:'SECRET_UNTRUSTED_DETAILS'},429)
+    :json(statsFixture()));
+  const url='https://site.test/api/player-stats?team=40&page=1';
+  const first=await (await playerStatsResponse(env,{url,fetcher:mock.fetcher,now:T0})).json();
+  assert.equal(first.status,'ready');
+  fail=true;
+  const second=await (await playerStatsResponse(env,{
+    url,fetcher:mock.fetcher,now:T0+ROSTER_TTL_MS+1,
+  })).json();
+  assert.equal(second.status,'partial');
+  assert.equal(second.source.stale,true);
+  assert.equal(second.players[0].competitions[0].goals,4);
+  assert.ok(!JSON.stringify(second).includes('SECRET_UNTRUSTED_DETAILS'));
+  const again=await (await playerStatsResponse(env,{
+    url,fetcher:mock.fetcher,now:T0+ROSTER_TTL_MS+60_000,
+  })).json();
+  assert.equal(again.status,'partial');
+  assert.equal(mock.calls.length,2,'30-minute backoff must prevent request loops');
+});
+
+test('empty eligible season is cached as a legitimate zero-player page',async t=>{
+  const {DB}=database(t);
+  const env={DB,API_FOOTBALL_KEY:TEST_KEY,FOOTBALL_TEAM_IDS:'40',
+    FOOTBALL_ENRICH_PLAYER_STATS:'1',FOOTBALL_STATS_SEASON:'2024'};
+  const mock=provider(()=>json({get:'players',errors:[],results:0,
+    paging:{current:1,total:0},response:[]}));
+  const url='https://site.test/api/player-stats?team=40';
+  const result=await (await playerStatsResponse(env,{url,fetcher:mock.fetcher,now:T0})).json();
+  assert.equal(result.status,'ready');
+  assert.deepEqual(result.players,[]);
+  assert.equal(result.availablePages,0);
+  await playerStatsResponse(env,{url,fetcher:mock.fetcher,now:T0+1000});
+  assert.equal(mock.calls.length,1,'no repeated calls for nonexistent season');
+});
+
+test('player statistics Worker route rejects HEAD and remains off without configured opt-in',async t=>{
+  const {DB}=database(t);
+  const worker=createWorker({});
+  const get=(method='GET')=>worker.fetch(new Request(
+    'https://site.test/api/player-stats?team=40&page=1',{method}),
+    {DB,API_FOOTBALL_KEY:TEST_KEY,FOOTBALL_TEAM_IDS:'40'});
+  const off=await get();
+  assert.equal(off.status,200);
+  assert.equal((await off.json()).status,'disabled');
+  const head=await get('HEAD');
+  assert.equal(head.status,405);
 });
