@@ -163,6 +163,45 @@ function normalizePlayerIdentity(player, kind) {
   return { id, primaryPosition, positionGroup: group, profile };
 }
 
+/**
+ * Optional real club profile from /teams?id. It carries its own age/staleness
+ * because monthly team metadata and weekly squads have independent TTLs.
+ * Validation also applies to user-imported JSON before it may enter the UI.
+ */
+function normalizeTeamDetails(value) {
+  if(value==null)return null;
+  if(!record(value))fail('Profil klub harus berupa objek.');
+  const details={};
+  if(value.founded!=null){
+    if(!Number.isSafeInteger(value.founded)||value.founded<1700||value.founded>2100)
+      fail('Tahun pendirian klub tidak valid.');
+    details.founded=value.founded;
+  }
+  if(value.venue!=null){
+    if(!record(value.venue))fail('Stadion klub harus berupa objek.');
+    const venue={name:text(value.venue.name,'Nama stadion',120)};
+    if(value.venue.city!=null)venue.city=text(value.venue.city,'Kota stadion',100);
+    if(value.venue.surface!=null)venue.surface=text(value.venue.surface,'Permukaan stadion',40);
+    if(value.venue.capacity!=null){
+      if(!Number.isSafeInteger(value.venue.capacity)
+        ||value.venue.capacity<=0||value.venue.capacity>250000)
+        fail('Kapasitas stadion harus positif dan masuk akal.');
+      venue.capacity=value.venue.capacity;
+    }
+    details.venue=venue;
+  }
+  if(!details.venue&&details.founded==null)
+    fail('Profil klub harus berisi tahun pendirian atau stadion yang valid.');
+  if(value.retrievedAt!=null)
+    details.retrievedAt=timestamp(value.retrievedAt,'Waktu pengambilan profil klub',false);
+  if(Object.hasOwn(value,'stale')){
+    if(typeof value.stale!=='boolean')
+      fail('Status cache profil klub harus berupa boolean.');
+    details.stale=value.stale;
+  }
+  return details;
+}
+
 function normalizeClub(value, fallbackSource, now) {
   if (!record(value)) fail('Setiap klub harus berupa objek.');
   const id = identifier(value.id, 'ID klub');
@@ -184,9 +223,11 @@ function normalizeClub(value, fallbackSource, now) {
   // upstream source. Never infer a league from a famous club name.
   const country = value.country == null ? null : text(value.country, 'Negara klub', 70);
   const league = value.league == null ? null : text(value.league, 'Kompetisi klub', 90);
+  const teamDetails=normalizeTeamDetails(value.teamDetails);
   return {
     id, name, shortName: text(value.shortName ?? name, 'Nama singkat klub', 40), identityKind: kind,
     ...(country ? { country } : {}), ...(league ? { league } : {}),
+    ...(teamDetails ? {teamDetails} : {}),
     source: sourceMetadata(value.source, fallbackSource, now), players,
   };
 }
