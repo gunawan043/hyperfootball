@@ -141,7 +141,8 @@ export function fullMatchSetup({home,away,homeFormation='4-3-3',awayFormation='4
     });
     const bench=club.players.filter(p=>!starters.some(s=>s.id===p.id)).map(p=>
       Object.freeze({id:p.id,name:String(p.name||p.id).slice(0,80),number:p.number??null,
-        primaryPosition:p.primaryPosition||p.position||null}));
+        primaryPosition:p.primaryPosition||p.position||null,
+        positionGroup:p.positionGroup??null}));
     result.teams[side]=Object.freeze({
       id:club.id,name:String(club.name||club.id).slice(0,80),
       formation:formationId,starters:Object.freeze(starters),bench:Object.freeze(bench),
