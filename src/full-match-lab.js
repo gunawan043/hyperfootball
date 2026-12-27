@@ -188,9 +188,11 @@ const fetchStatsPage=async page=>{
       +(payload.status==='partial'?' · memakai cache lama.':'')
       +' Data performa bukan OVR FIFA.';
   }catch(error){
+    const detail=typeof error?.message==='string'?error.message.slice(0,180):'';
     $('stats-status').textContent=error?.name==='TimeoutError'
       ?'Statistik tidak merespons. Skuad pertandingan tetap tersedia.'
-      :error?.message==='Statistik belum tersedia.'?error.message
+      :/^(Statistik|Atur FOOTBALL_STATS_SEASON|Koneksi server API-Football|Database statistik|Daftar klub|Pilih klub)/.test(detail)
+        ?detail
         :'Statistik belum tersedia atau server belum diaktifkan. Skuad tidak berubah.';
   }finally{
     statsLoading=false;show();
