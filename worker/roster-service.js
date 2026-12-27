@@ -115,7 +115,7 @@ async function defaultClubId(db, now, key, fetcher) {
  * D1 binding/migration is checked without making a quota-consuming request.
  * `configured` does NOT imply that the provider has authenticated.
  */
-export async function rosterStatusResponse(env) {
+export async function rosterStatusResponse(env, { now = Date.now() } = {}) {
   const metaEnabled = env?.FOOTBALL_ENRICH_TEAM_METADATA === '1';
   const base = {
     provider: 'api-football', liveVerified: false,
@@ -131,17 +131,60 @@ export async function rosterStatusResponse(env) {
   if (!env.DB?.prepare) return json({ ...base, status:'storage-unavailable',
     message:'Binding DB untuk cache roster tidak tersedia.' }, 503);
   try {
-    await env.DB.prepare('SELECT cache_key FROM roster_cache LIMIT 1').first();
+    // Diagnostics are ONLY database reads, never a provider request or
+    // anonymous public refresh. Do not return provider keys, team IDs,
+    // upstream raw bodies, or untrusted error strings to the browser.
+    const db = env.DB;
+    await db.prepare('SELECT cache_key FROM roster_cache LIMIT 1').first();
+    let configured = teamIds;
+    if (!configured) {
+      const lookup = await db.prepare(
+        'SELECT payload FROM roster_cache WHERE cache_key = ?',
+      ).bind('lookup:saudiarabia:alnassr').first();
+      let value;
+      try { value = JSON.parse(lookup?.payload ?? 'null'); }
+      catch { value = null; }
+      const id = value?.teamId;
+      configured = Number.isSafeInteger(id) && id > 0 && id <= 999999999
+        ? [id] : [];
+    }
+    const rows = await Promise.all(configured.map(teamId =>
+      db.prepare('SELECT payload, fetched_at, expires_at, retry_after FROM roster_cache WHERE cache_key = ?')
+        .bind('squad:' + teamId).first()));
+    let cachedClubs = 0, freshClubs = 0, staleClubs = 0, retryingClubs = 0;
+    let latestFetchedAt = 0;
+    rows.forEach((row, index) => {
+      if (Number(row?.retry_after) > now) retryingClubs++;
+      let value;
+      try { value = JSON.parse(row?.payload ?? 'null'); }
+      catch { value = null; }
+      // Do not count a mismatched/corrupted D1 payload as successful sync.
+      if (!value || value.id !== 'api-football:team:' + configured[index]
+        || !Array.isArray(value.players) || !value.players.length) return;
+      const fetched = Number(row.fetched_at);
+      if (!Number.isSafeInteger(fetched) || fetched <= 0
+        || fetched > now + 60000) return;
+      cachedClubs++;
+      latestFetchedAt = Math.max(latestFetchedAt, fetched);
+      if (Number(row.expires_at) > now) freshClubs++;
+      else staleClubs++;
+    });
+    return json({
+      ...base, status:'configured',
+      clubsConfigured:teamIds?.length ?? 1,
+      selectionMode:teamIds?'allowlisted-ids':'verified-default-search',
+      cache:{
+        cachedClubs, freshClubs, staleClubs, retryingClubs,
+        lastFetchedAt:latestFetchedAt?new Date(latestFetchedAt).toISOString():null,
+      },
+      message:cachedClubs
+        ?'Cache skuad tersedia. Status ini tidak membuktikan bahwa API masih dapat diakses saat ini.'
+        :'Konfigurasi siap diuji. Belum ada cache skuad valid yang dapat dikonfirmasi.',
+    });
   } catch {
     return json({ ...base, status:'storage-unavailable',
-      message:'Migrasi tabel roster_cache belum siap.' }, 503);
+      message:'Migrasi atau pembacaan cache roster belum siap.' }, 503);
   }
-  return json({
-    ...base, status:'configured',
-    clubsConfigured: teamIds?.length ?? 1,
-    selectionMode:teamIds?'allowlisted-ids':'verified-default-search',
-    message:'Konfigurasi siap diuji. Status ini belum memverifikasi panggilan API live.',
-  });
 }
 
 /**
