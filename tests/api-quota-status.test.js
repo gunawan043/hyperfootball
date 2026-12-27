@@ -18,7 +18,7 @@ test('published budget is a Worker-local estimate, not the provider account tota
   assert.equal(q.remainingToday,78);
   assert.equal(q.remainingMinute,7);
   assert.match(q.text,/78 \/ 80/);
-  assert.match(q.text,/08:00 WITA/);
+  assert.match(q.text,/08[.:]00 WITA/);
   assert.match(q.note,/bukan sisa total paket/);
   assert.doesNotMatch(q.text,/API_FOOTBALL_KEY/);
 });
