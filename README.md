@@ -31,6 +31,20 @@ API-Football menggunakan header `x-apisports-key`, dan endpoint skuad
 lihat [dokumentasi resmi](https://www.api-football.com/documentation_v3).
 Key hanya digunakan dari Worker server, bukan browser.
 
+## DATA-08 — monitor anggaran API Worker pada laga 11v11
+
+Layar 11v11 menyediakan tombol **PERIKSA KUOTA TANPA REQUEST API**
+untuk membaca `GET /api/roster-status` yang hanya mengambil
+penghitung D1. Panel ini menampilkan sisa **anggaran internal Worker**
+harian/menitan, reset **00:00 UTC (08:00 WITA)**, dan peringatan
+jika batas internal atau batas cadangan provider sudah tercapai.
+
+Penghitung bukan bukti autentikasi API-Football dan bukan total
+sisa kuota akun provider: aplikasi/situs lain yang memakai kunci sama
+dapat menggunakan request di luar catatan D1. Klik cek kuota tidak
+memanggil API upstream dan tidak memulai sinkronisasi klub.
+Perkiraan biaya: **0 request API-Football** untuk setiap cek status.
+
 ## DATA-07 — statistik musim pemain opsional, hemat API Free
 
 Layar 11v11 sekarang menyediakan pembaca **statistik performa musim pemain**
