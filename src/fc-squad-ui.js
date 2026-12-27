@@ -465,14 +465,17 @@ export function createSquadUI({ container, onApply, onClose }) {
       detail.title=describeTeamProfile(current);
       node.append(detail);
     }
+    // Starters live only on the pitch. Reserves are a separate, side-by-side
+    // bench to the RIGHT of that pitch for each human-controlled team.
+    // Compact mode keeps one panel for solo and two for local multiplayer.
     const center = create('div', 'fc-team-body');
-    center.append(pitch(side));
-    if (tab !== 'squad') center.append(options(side));
+    const pitchColumn=create('div', 'fc-pitch-column');
+    pitchColumn.append(pitch(side));
+    if (tab === 'squad')
+      pitchColumn.append(create('div', 'fc-pitch-view', 'WITHOUT BALL    ·    SWITCH VIEW  ↔'));
+    center.append(pitchColumn);
+    center.append(tab === 'squad' ? bench(side) : options(side));
     node.append(center);
-    if (tab === 'squad') {
-      node.append(create('div', 'fc-pitch-view', 'WITHOUT BALL    ·    SWITCH VIEW  ↔'));
-      node.append(bench(side));
-    }
     return node;
   }
 
