@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { acquirePlayerSurfaceMaps } from './player-materials.js';
+import { resolveRealMadridAppearance } from './real-madrid-appearance.js';
 
 /**
  * Original, procedurally modelled athlete with a small articulated rig.
  * All dimensions are in metres. Local +Z is forward and the soles rest at Y=0.
  * This is an animated prototype model, not a photogrammetry or mocap asset.
  */
-export function createFootballer({ number = 10, name = 'ARDI', team = 'home', isKeeper = false, quality = 'high' } = {}) {
+export function createFootballer({ number = 10, name = 'ARDI', team = 'home', isKeeper = false, quality = 'high', clubId = null, playerId = null } = {}) {
   const group = new THREE.Group();
   group.name = `footballer-${name.toLowerCase().replace(/\s+/g, '-')}`;
   const geometries = new Set();
@@ -18,6 +19,7 @@ export function createFootballer({ number = 10, name = 'ARDI', team = 'home', is
   let detailTier = null;
   let disposed = false;
   const isHome = team === 'home';
+  const realMadrid = resolveRealMadridAppearance({ clubId, playerId, name, isKeeper });
   const kit = isKeeper
     ? isHome
       ? { shirt: '#dba329', trim: '#292d2c', shorts: '#1b2429', socks: '#dba329', ink: '#182329' }
@@ -25,7 +27,8 @@ export function createFootballer({ number = 10, name = 'ARDI', team = 'home', is
     : isHome
       ? { shirt: '#1763b5', trim: '#bde9e6', shorts: '#eef3ef', socks: '#133f7b', ink: '#f4fbf5' }
       : { shirt: '#c54e45', trim: '#f4b8a2', shorts: '#18212b', socks: '#b7433e', ink: '#fff5e8' };
-  const skinColor = isKeeper ? '#bd8663' : number === 7 ? '#744a34' : isHome ? '#a67551' : '#c28b66';
+  if (realMadrid) Object.assign(kit, realMadrid.kit);
+  const skinColor = realMadrid?.skin ?? (isKeeper ? '#bd8663' : number === 7 ? '#744a34' : isHome ? '#a67551' : '#c28b66');
   const makeMaterial = (options, physical = false) => {
     const material = physical ? new THREE.MeshPhysicalMaterial(options) : new THREE.MeshStandardMaterial(options);
     materials.add(material);
@@ -38,8 +41,8 @@ export function createFootballer({ number = 10, name = 'ARDI', team = 'home', is
   const socks = makeMaterial({ name: 'Socks fabric', color: kit.socks, roughness: 0.96, envMapIntensity: 0.2 });
   const trim = makeMaterial({ name: 'Kit trim', color: kit.trim, roughness: 0.86, envMapIntensity: 0.3 });
   const skin = makeMaterial({ name: 'Athlete skin', color: skinColor, roughness: 0.76, metalness: 0, envMapIntensity: 0.28 });
-  const hair = makeMaterial({ color: number === 4 ? '#352820' : '#201b17', roughness: 1 });
-  const boots = makeMaterial({ name: 'Boot upper', color: isKeeper ? '#e8ece1' : number === 7 ? '#dae56d' : '#e9f2ee', roughness: 0.56, envMapIntensity: 0.6 });
+  const hair = makeMaterial({ color: realMadrid?.hair ?? (number === 4 ? '#352820' : '#201b17'), roughness: 1 });
+  const boots = makeMaterial({ name: 'Boot upper', color: realMadrid?.boots ?? (isKeeper ? '#e8ece1' : number === 7 ? '#dae56d' : '#e9f2ee'), roughness: 0.56, envMapIntensity: 0.6 });
   const sole = makeMaterial({ color: '#192125', roughness: 0.9 });
   const eye = makeMaterial({ color: '#211e1a', roughness: 0.4 });
   const glove = makeMaterial({ color: '#e1e5d8', roughness: 0.8 });

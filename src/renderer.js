@@ -125,7 +125,7 @@ export function createGameRenderer(canvas, labelContainer, state, preferences) {
   }
 
   function addActor(player, signature) {
-    const actor = createFootballer({ number: player.number, name: player.name, team: player.team, isKeeper: player.role === 'keeper', quality: qualityLevel });
+    const actor = createFootballer({ number: player.number, name: player.name, team: player.team, isKeeper: player.role === 'keeper', quality: qualityLevel, clubId: player.clubId ?? player.club?.id ?? player.teamId ?? null, playerId: player.apiPlayerId ?? player.profile?.playerId ?? player.playerId ?? null });
     scene.add(actor.group);
     const contact = new THREE.Mesh(contactGeometry, contactMaterial);
     contact.rotation.x = -Math.PI / 2;
@@ -151,7 +151,7 @@ export function createGameRenderer(canvas, labelContainer, state, preferences) {
     const currentIds = new Set(players.map(player => player.id));
     for (const id of actors.keys()) if (!currentIds.has(id)) removeActor(id);
     for (const player of players) {
-      const signature = JSON.stringify([player.team, player.role, player.number, player.name]);
+      const signature = JSON.stringify([player.team, player.role, player.number, player.name, player.clubId ?? player.club?.id ?? player.teamId ?? null, player.apiPlayerId ?? player.profile?.playerId ?? player.playerId ?? null]);
       if (actors.get(player.id)?.signature === signature) continue;
       removeActor(player.id);
       addActor(player, signature);
