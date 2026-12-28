@@ -268,10 +268,20 @@ export function createGameRenderer(canvas, labelContainer, state, preferences) {
     return Math.min(deviceRatio, qualityLevel === 'high' ? 1.5 : qualityLevel === 'medium' ? 1.25 : 1);
   }
 
+  let appliedQuality = null;
   function setQuality(quality) {
     if (disposed) return;
-    qualityLevel = ['high', 'medium', 'low'].includes(quality) ? quality : 'medium';
-    renderer.setPixelRatio(desiredPixelRatio());
+    const nextQuality = ['high', 'medium', 'low'].includes(quality) ? quality : 'medium';
+    // Reopening settings or selecting the current tier must not rebuild
+    // expensive stadium materials and shadow state. resize() still observes
+    // any device DPR or CSS-viewport change.
+    if (appliedQuality === nextQuality) {
+      resize();
+      return;
+    }
+    qualityLevel = nextQuality;
+    appliedQuality = nextQuality;
+    if (renderer.getPixelRatio() !== desiredPixelRatio()) renderer.setPixelRatio(desiredPixelRatio());
     renderer.shadowMap.enabled = qualityLevel !== 'low';
     sun.castShadow = qualityLevel !== 'low';
     const mapSize = qualityLevel === 'high' ? 2048 : 1024;
