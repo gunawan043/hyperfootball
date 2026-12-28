@@ -107,6 +107,22 @@ export function createFootballer({ number = 10, name = 'ARDI', team = 'home', is
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
+    // Each elliptical ring duplicates its first vertex at the UV seam.
+    // Weld the *normals* across that seam (without removing UV vertices).
+    // Otherwise a conspicuous hard vertical stripe runs down the forehead,
+    // nose, jersey, and every curved limb under studio lighting.
+    const normals = geometry.getAttribute('normal');
+    for (let r = 0; r < rows.length; r++) {
+      const first = r * (segments + 1);
+      const last = first + segments;
+      const nx = normals.getX(first) + normals.getX(last);
+      const ny = normals.getY(first) + normals.getY(last);
+      const nz = normals.getZ(first) + normals.getZ(last);
+      const length = Math.hypot(nx, ny, nz) || 1;
+      normals.setXYZ(first, nx / length, ny / length, nz / length);
+      normals.setXYZ(last, nx / length, ny / length, nz / length);
+    }
+    normals.needsUpdate = true;
     geometries.add(geometry);
     return geometry;
   };
