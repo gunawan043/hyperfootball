@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 import { createDemoCatalog, parseRosterImport } from '../src/roster.js';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile, readFile } from 'node:fs/promises';
 
 const out = new URL('../browser-artifacts/', import.meta.url);
 await mkdir(out, { recursive: true });
@@ -763,6 +763,27 @@ try {
     triangles: document.getElementById('triangles-value').textContent,
   }));
   await writeFile(new URL('game-render-metrics.json', out), JSON.stringify(telemetry, null, 2));
+
+  // CORE-13: explicit user-exported measurements are browser-local JSON.
+  // Verify the output is genuine sampled WebGL telemetry without credentials,
+  // rosters or identifiable user metadata.
+  await page.locator('#settings-button').click();
+  await page.waitForFunction(() => !document.querySelector('#settings-modal')?.classList.contains('hidden'));
+  check(await page.locator('#export-diagnostics').isEnabled(), 'performance export should unlock after measured samples');
+  const downloadPromise = page.waitForEvent('download', { timeout: 15000 });
+  await page.locator('#export-diagnostics').click();
+  const download = await downloadPromise;
+  check(download.suggestedFilename() === 'hyperfootball-performance.json', 'diagnostic download needs a clear filename');
+  const report = JSON.parse(await readFile(await download.path(), 'utf8'));
+  check(report.schemaVersion === 1 && report.source === 'local-browser-webgl'
+    && report.gpuTimingMeasured === false && report.sampleCount > 0
+    && report.samples.some(sample => sample.fps > 0 && sample.drawCalls > 0 && sample.triangles > 0),
+    'the exported JSON must contain actual measured browser and WebGL samples');
+  check(!JSON.stringify(report).includes('api-football') && !JSON.stringify(report).includes('API_FOOTBALL_KEY'),
+    'local performance export must never include provider credentials or roster identities');
+  await writeFile(new URL('downloaded-performance-report.json', out), JSON.stringify(report, null, 2));
+  await page.locator('#settings-modal [data-close]').last().click();
+  await page.waitForFunction(() => document.querySelector('#settings-modal')?.classList.contains('hidden'));
 
   // CORE-06: exercise an actual WebGL driver loss during an active match.
   // Losing the context must suspend rendering/input and provide an explicit

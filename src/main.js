@@ -12,6 +12,7 @@ import { createGameRenderer } from './renderer.js';
 import { GameSession } from './session.js';
 import { createFrameClock } from './frame-clock.js';
 import { createFrameMetrics } from './frame-metrics.js';
+import { createPerformanceEvidence } from './performance-evidence.js';
 import { shouldRenderScene, shouldAdvanceSimulation } from './render-lifecycle.js';
 import { createPlayerProfileUI } from './player-profile-ui.js';
 import { createDemoCatalog, mergeCatalog, createDefaultLineup, createMatchSetup } from './roster.js';
@@ -80,6 +81,7 @@ let keyboardShot = false;
 let awayKeyboardShot = false;
 let inspection = null;
 const frameMetrics = createFrameMetrics();
+const performanceEvidence = createPerformanceEvidence();
 const pressed = new Set();
 const movementCodes = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','KeyE','KeyL']);
 const edges = { passPressed: false, switchPressed: false, shootReleased: false, tacklePressed: false };
@@ -221,6 +223,8 @@ function updatePerformance(now, frameGap) {
   }
   const sample = frameMetrics.sample(now, frameGap, view?.diagnostics());
   if (!sample) return;
+  performanceEvidence.add(sample);
+  $('export-diagnostics').disabled = false;
   setText($('fps-value'), Math.round(sample.fps));
   setText($('frame-p95-value'), sample.frameP95Ms ?? '—');
   setText($('draw-calls-value'), sample.drawCalls ?? '—');
@@ -1143,6 +1147,19 @@ $('inspection-quality').addEventListener('change', event => setQuality(event.tar
 $('lighting-select').addEventListener('change', event => setLighting(event.target.value));
 $('inspection-lighting').addEventListener('change', event => setLighting(event.target.value));
 $('show-performance').addEventListener('change', event => setPerformanceVisible(event.target.checked));
+$('export-diagnostics').addEventListener('click', () => {
+  if (performanceEvidence.size === 0) return;
+  const report = performanceEvidence.report(view?.diagnostics());
+  report.generatedAt = new Date().toISOString();
+  const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'hyperfootball-performance.json';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
 $('camera-select').addEventListener('change', event => setCamera(event.target.value));
 $('guides').addEventListener('change', event => { preferences.guides = event.target.checked; view?.setGuides(preferences.guides); savePreferences(); });
 $('auto-replay').addEventListener('change', event => { preferences.autoReplay = event.target.checked; session.setAutoReplay(preferences.autoReplay); savePreferences(); });
