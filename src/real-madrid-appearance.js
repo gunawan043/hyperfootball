@@ -6,12 +6,12 @@
  */
 export const REAL_MADRID_API_TEAM_ID = 541;
 const players = Object.freeze({
-  'kylian mbappe': { skin: '#a77456', hair: '#201b19', boots: '#e6e9ed' },
-  'vinicius junior': { skin: '#795039', hair: '#191717', boots: '#dbe86b' },
-  'jude bellingham': { skin: '#986b50', hair: '#211c1a', boots: '#eeeeea' },
-  'federico valverde': { skin: '#b98a69', hair: '#3b2921', boots: '#e8e8e8' },
-  'arda guler': { skin: '#c29676', hair: '#30231c', boots: '#ece9de' },
-  'thibaut courtois': { skin: '#c09273', hair: '#34261f', boots: '#eeeeea' },
+  'kylian mbappe': { skin: '#a77456', hair: '#201b19', boots: '#e6e9ed', face: { width: 1.02, depth: 0.98, crown: 0.85, style: 'crop' } },
+  'vinicius junior': { skin: '#795039', hair: '#191717', boots: '#dbe86b', face: { width: 0.96, depth: 1.02, crown: 1.28, style: 'textured' } },
+  'jude bellingham': { skin: '#986b50', hair: '#211c1a', boots: '#eeeeea', face: { width: 1.02, depth: 1.03, crown: 1.22, style: 'textured' } },
+  'federico valverde': { skin: '#b98a69', hair: '#3b2921', boots: '#e8e8e8', face: { width: 0.94, depth: 1.06, crown: 0.93, style: 'crop' } },
+  'arda guler': { skin: '#c29676', hair: '#30231c', boots: '#ece9de', face: { width: 0.93, depth: 1.0, crown: 1.34, style: 'side-part' } },
+  'thibaut courtois': { skin: '#c09273', hair: '#34261f', boots: '#eeeeea', face: { width: 0.95, depth: 1.08, crown: 0.94, style: 'crop' } },
 });
 const normalName = value => typeof value === 'string'
   ? value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()

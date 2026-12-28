@@ -149,7 +149,26 @@ export function createFootballer({ number = 10, name = 'ARDI', team = 'home', is
     [0.252, 0.003, 0.005, -0.005],
   ]), skin);
   const hairGeometry = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.54);
-  shape(head, hairGeometry, hair, [0, 0.164, -0.008], [0.095, 0.095, 0.096]);
+  const hairCap = shape(head, hairGeometry, hair, [0, 0.164, -0.008], [0.095, 0.095, 0.096]);
+  if (realMadrid?.face) {
+    // Morphology is an authored *stylization*, not a measured scan or likeness.
+    // Scale the entire head detail hierarchy without disturbing rig contacts.
+    const { width, depth, crown, style } = realMadrid.face;
+    head.scale.set(width, 1, depth);
+    hairCap.scale.y *= crown;
+    const hairDetail = detailGroup(head, 'Real Madrid hair silhouette', 'medium');
+    hairDetail.userData.style = style;
+    // Distinct short cut, textured crown and side-part silhouettes.
+    if (style === 'textured' || style === 'side-part') {
+      for (let i = -3; i <= 3; i++) {
+        const offset = style === 'side-part' ? 0.014 : 0;
+        const curl = ellipsoid(hairDetail, hair,
+          [i * 0.023 + offset, 0.247 + (3 - Math.abs(i)) * 0.003, 0.009],
+          [0.018, 0.013 * crown, 0.034]);
+        curl.rotation.z = style === 'side-part' ? -0.28 : (i % 2) * 0.14;
+      }
+    }
+  }
   ellipsoid(head, skin, [-0.091, 0.112, -0.002], [0.017, 0.033, 0.021]);
   ellipsoid(head, skin, [0.091, 0.112, -0.002], [0.017, 0.033, 0.021]);
   ellipsoid(head, skin, [0, 0.103, 0.089], [0.018, 0.03, 0.027]);
@@ -708,6 +727,8 @@ export function createFootballer({ number = 10, name = 'ARDI', team = 'home', is
   update({ x: 0, z: 0, vx: 0, vz: 0, heading: Math.PI, action: 'idle', actionTimer: 0 }, 0, 0);
   group.userData.model = 'Original procedural articulated footballer';
   group.userData.heightMetres = 1.82;
+  group.userData.visualPresetStatus = realMadrid?.status ?? 'generic-procedural';
+  group.userData.faceStyle = realMadrid?.face?.style ?? null;
   group.userData.number = number;
   group.userData.team = team;
   group.userData.kit = isKeeper ? isHome ? 'Nusa keeper gold' : 'Samudra keeper violet' : isHome ? 'Nusa blue panels' : 'Samudra red diagonals';

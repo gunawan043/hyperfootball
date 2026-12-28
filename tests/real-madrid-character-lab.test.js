@@ -31,6 +31,10 @@ test('Real Madrid character lab uses the actual rig across known player previews
     try {
       const report = auditAthleteRig(actor.group);
       assert.equal(report.ok, true, name + ': ' + report.issues.join(', '));
+      assert.equal(actor.group.userData.visualPresetStatus, 'unverified-visual-prototype');
+      assert.equal(actor.group.userData.faceStyle, preset.face.style);
+      const hairDetail = actor.group.getObjectByName('Real Madrid hair silhouette');
+      assert.ok(hairDetail, 'each player gets an authored silhouette tier');
       let jersey;
       actor.group.traverse(part => {
         if (part.material?.name === 'Jersey fabric') jersey = part.material;
@@ -40,6 +44,7 @@ test('Real Madrid character lab uses the actual rig across known player previews
       for (const quality of ['high', 'medium', 'low']) {
         actor.setDetail(quality, 3);
         assert.equal(auditAthleteRig(actor.group).ok, true);
+        assert.equal(hairDetail.visible, quality !== 'low');
       }
     } finally { actor.dispose(); }
   }

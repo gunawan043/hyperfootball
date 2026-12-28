@@ -93,7 +93,7 @@ function animate(ms) {
       animationSpeed: speed, closeControl: choice === 'dribble',
       action, actionTimer: choice === 'kick' ? 0.38 * (1 - (clock % 1.4) / 1.4) : 0,
     }, dt, clock);
-    actor.group.rotation.y = direction[angle];
+    // Camera alone orbits the model. Rotating both makes all three views identical.
   }
   renderer.render(scene, camera);
 }
