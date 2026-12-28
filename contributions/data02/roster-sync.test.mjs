@@ -1,0 +1,22 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeSquad,mergeSquads,evaluateInternalRating,RosterSynchronizer,memoryStore} from './roster-sync.mjs';
+const squad=(team,players)=>({response:[{team:{id:team,name:`Club ${team}`},players}],errors:[],results:1});
+const player=(id,number=7)=>({id,name:`Player ${id}`,number,position:'Attacker'});
+const a=normalizeSquad(squad(10,[player(99),player(100)]),10);
+const b=normalizeSquad(squad(20,[player(99,12),player(200)]),20);
+test('stable IDs and incomplete nationality remain null',()=>{assert.equal(a.players[0].id,'api-football:99');assert.equal(a.players[0].nationality,null);assert.equal(a.players[0].ovr,null);});
+test('invalid or empty responses rejected, no fabricated players',()=>{assert.throws(()=>normalizeSquad(squad(10,[]),10));assert.throws(()=>normalizeSquad(squad(20,[player(99)]),10));});
+test('transfer preserves saved appearance, ratings, and match/replay snapshots',()=>{
+ const old=mergeSquads(null,[a],'2026-01-01T00:00:00.000Z');old.players['api-football:99'].appearance={presetId:'face01'};
+ old.players['api-football:99'].attributes={speed:81};old.players['api-football:99'].ovr=81;old.players['api-football:99'].ratingStatus='internal';old.matches=[{rosterSnapshot:{'api-football:99':{club:'Club 10'}}}];old.replays=[{frame:42}];
+ const out=mergeSquads(old,[normalizeSquad(squad(10,[player(100)]),10),b],'2026-01-08T00:00:00.000Z');
+ assert.equal(out.players['api-football:99'].teamId,20);assert.equal(out.players['api-football:99'].number,12);assert.deepEqual(out.players['api-football:99'].appearance,{presetId:'face01'});assert.equal(out.players['api-football:99'].ovr,81);assert.equal(out.players['api-football:99'].history.length,1);assert.deepEqual(out.matches,old.matches);assert.deepEqual(out.replays,old.replays);assert.ok(!out.teams['10'].playerIds.includes('api-football:99'));
+});
+test('departures retain player record; incompleteness does not erase curated nationality',()=>{const x=mergeSquads(null,[a],'2026-01-01T00:00:00Z');x.players['api-football:99'].nationality='Indonesia';const y=mergeSquads(x,[normalizeSquad(squad(10,[player(100)]),10)],'2026-01-08T00:00:00Z');assert.equal(y.players['api-football:99'].status,'departed');assert.equal(y.players['api-football:99'].nationality,'Indonesia');});
+test('unrated unless valid internal attributes and position weights supplied',()=>{assert.equal(evaluateInternalRating(null,'ATT',{ATT:{speed:1}}).status,'unrated');assert.deepEqual(evaluateInternalRating({speed:80,shoot:90},'ATT',{ATT:{speed:1,shoot:3}}),{status:'internal',ovr:88,source:'internal-position-weighted-v1'});});
+test('API failure serves stale cache without changing stored data',async()=>{const store=memoryStore(mergeSquads(null,[a],'2026-01-01T00:00:00Z'));const sync=new RosterSynchronizer({store,key:'test-placeholder',clock:()=>Date.parse('2026-02-01'),fetchImpl:async()=>{throw Error('offline')}});const out=await sync.refresh([10]);assert.equal(out.stale,true);assert.equal(out.data.teams['10'].playerIds.length,2);});
+test('missing secret never calls external fetch and preserves cache',async()=>{let calls=0;const sync=new RosterSynchronizer({store:memoryStore(),fetchImpl:async()=>{calls++}});const result=await sync.refresh([10]);assert.equal(calls,0);assert.equal(result.data,null);assert.equal(result.stale,true);});
+test('cache honors TTL and avoids redundant API calls',async()=>{let calls=0;const store=memoryStore();const sync=new RosterSynchronizer({store,key:'test-placeholder',clock:()=>Date.parse('2026-01-01'),fetchImpl:async()=>{calls++;return {ok:true,json:async()=>squad(10,[player(99)])}}});assert.equal((await sync.refresh([10])).source,'api');assert.equal((await sync.refresh([10])).source,'cache');assert.equal(calls,1);});
+test('multi-team sync is atomic when second API request fails',async()=>{const store=memoryStore();let n=0;const sync=new RosterSynchronizer({store,key:'test-placeholder',fetchImpl:async()=>{n++;return n===1?{ok:true,json:async()=>squad(10,[player(99)])}:{ok:false,status:503}}});const result=await sync.refresh([10,20]);assert.equal(result.stale,true);assert.equal(await store.read(),null);});
+test('duplicate player memberships rejected to prevent team corruption',()=>{assert.throws(()=>mergeSquads(null,[a,b],'2026-01-01T00:00:00Z'));});
