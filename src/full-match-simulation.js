@@ -123,6 +123,10 @@ export class FullMatchSimulation {
   }
 
   reset(){
+    // A fresh fixture must reproduce the same state fingerprint and referee
+    // event identifiers as a newly constructed simulation. Match replay and
+    // experimental lockstep compare the entire event ledger, including IDs.
+    this._eventSequence=0;
     this.addedTime={...this.initialAddedTime};
     this._accumulator=0;this._edges={home:{},away:{}};
     this._kickLock=0;this._aiClock=0;this._passCandidate=null;
