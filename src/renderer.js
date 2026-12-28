@@ -125,7 +125,12 @@ export function createGameRenderer(canvas, labelContainer, state, preferences) {
   }
 
   function addActor(player, signature) {
-    const actor = createFootballer({ number: player.number, name: player.name, team: player.team, isKeeper: player.role === 'keeper', quality: qualityLevel, clubId: player.clubId ?? player.club?.id ?? player.teamId ?? null, playerId: player.apiPlayerId ?? player.profile?.playerId ?? player.playerId ?? null });
+    const actor = createFootballer({
+      number: player.number, name: player.name, team: player.team,
+      isKeeper: player.role === 'keeper', quality: qualityLevel,
+      clubId: player.clubId ?? player.club?.id ?? player.teamId ?? null,
+      playerId: player.apiPlayerId ?? player.profile?.playerId ?? player.playerId ?? null,
+    });
     scene.add(actor.group);
     const contact = new THREE.Mesh(contactGeometry, contactMaterial);
     contact.rotation.x = -Math.PI / 2;

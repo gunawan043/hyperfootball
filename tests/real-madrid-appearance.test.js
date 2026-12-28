@@ -17,6 +17,12 @@ test('Mbappé and known teammates resolve reproducible visuals without player ra
   assert.deepEqual(first, second);
   assert.equal(first.status, 'unverified-visual-prototype');
   assert.equal(first.kit.shirt, '#eeeae3');
+  assert.deepEqual(resolveRealMadridAppearance({
+    clubId: 'api-football:team:541', name: 'Kylian Mbappé',
+  }), first);
+  assert.equal(resolveRealMadridAppearance({
+    clubId: 'api-football:team:0541', name: 'Kylian Mbappé',
+  }), null);
   assert.equal(resolveRealMadridAppearance({ clubId: 541, name: 'Thibaut Courtois', isKeeper: true }).kit.shirt, '#2d704b');
   assert.ok(resolveRealMadridAppearance({ clubId: 541, name: 'Vinícius Júnior' }));
   assert.ok(resolveRealMadridAppearance({ clubId: 541, name: 'Jude Bellingham' }));

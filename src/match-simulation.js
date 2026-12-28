@@ -260,6 +260,12 @@ export class MatchSimulation {
     state.players = ROSTER.map(row => {
       const entry = this._setup?.lineups[row[2]].find(item => item.slot === row[5]) ?? null;
       const player = makePlayer(row, entry), previous = previousPlayers.get(player.id);
+      // The simulation uses fixed tactical slot IDs; visual identity comes
+      // from the selected validated roster club, never from those slot IDs.
+      if (entry) {
+        player.clubId = this._setup.teams[row[2]].id;
+        player.apiPlayerId = entry.playerId;
+      }
       player.contactSerial = previous?.contactSerial || 0;
       if (previous?.motion) player.motion = {
         epoch: previous.motion.epoch,

@@ -25,7 +25,12 @@ const aliases = Object.freeze({
 });
 /** Never infer the player from a number or surname outside club 541. */
 export function resolveRealMadridAppearance({ clubId, name, isKeeper = false } = {}) {
-  if (Number(clubId) !== REAL_MADRID_API_TEAM_ID || clubId === null || clubId === undefined || clubId === '') return null;
+  // Both the validated roster namespace and numeric API ID are accepted.
+  // Reject lookalike IDs and never guess identity from shirt number alone.
+  const verifiedClub = clubId === REAL_MADRID_API_TEAM_ID
+    || clubId === String(REAL_MADRID_API_TEAM_ID)
+    || clubId === `api-football:team:${REAL_MADRID_API_TEAM_ID}`;
+  if (!verifiedClub) return null;
   const normalized = normalName(name);
   const preset = players[aliases[normalized] || normalized];
   if (!preset) return null;
