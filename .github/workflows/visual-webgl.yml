@@ -16,6 +16,8 @@ on:
       - 'src/player-motion.js'
       - 'src/player-materials.js'
       - 'src/visual-benchmark.js'
+      - 'src/athlete-rig-audit.js'
+      - 'tests/athlete-rig-audit.test.js'
       - 'visual-benchmark.html'
       - 'scripts/visual-browser-check.mjs'
       - '.github/workflows/visual-webgl.yml'
