@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createFootballer } from './footballer.js';
+import { auditAthleteRig } from './athlete-rig-audit.js';
 
 /**
  * VISUAL-01 isolated diagnostic. Loads the game's original athlete implementation,
@@ -39,6 +40,8 @@ ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 const actors = [];
+let verifiedRigs = 0;
+let auditedVertices = 0;
 let elapsed = 0;
 let frozenAt = null;
 window.__VISUAL01_DIAG__ = Object.freeze({
@@ -64,6 +67,7 @@ window.__VISUAL01_DIAG__ = Object.freeze({
     status.textContent = 'Mengukur ' + count + ' model / ' + quality + '…';
     const measurement = await measure();
     if (measurement.athletes !== count || measurement.actualAthletes !== count
+      || measurement.verifiedRigs !== count || measurement.auditedVertices <= 0
       || measurement.quality !== quality)
       throw new Error('Measured athlete count does not match configured scene');
     status.textContent = 'Pengukuran selesai: ' + count + ' model aktual.';
@@ -88,6 +92,8 @@ function configure() {
   configurationVersion++;
   for (const actor of actors) actor.dispose();
   actors.length = 0;
+  verifiedRigs = 0;
+  auditedVertices = 0;
   const count = Number(countInput.value);
   const quality = qualityInput.value;
   const columns = Math.ceil(Math.sqrt(count));
@@ -104,6 +110,13 @@ function configure() {
     actor.baseX = ((index % columns) - (columns - 1) / 2) * gap;
     actor.baseZ = (Math.floor(index / columns) - (rows - 1) / 2) * gap;
     actor.setDetail(quality, 3);
+    const rigAudit = auditAthleteRig(actor.group);
+    if (!rigAudit.ok) {
+      actor.dispose();
+      throw new Error('Invalid athlete procedural geometry: ' + rigAudit.issues.join(', '));
+    }
+    verifiedRigs++;
+    auditedVertices += rigAudit.vertexCount;
     scene.add(actor.group);
     actors.push(actor);
   }
@@ -155,6 +168,7 @@ function finishSample(sample) {
     pose: sample.pose,
     camera: sample.camera, viewport: sample.viewport, dpr: renderer.getPixelRatio(),
     frames: values.length, fps: Number((values.length / duration).toFixed(1)),
+    verifiedRigs, auditedVertices, likenessVerified: false,
     fpsLow1Percent: Number((1000 / percentile(values, 0.99)).toFixed(1)),
     frameMsP50: Number(percentile(values, 0.50).toFixed(2)),
     frameMsP95: Number(percentile(values, 0.95).toFixed(2)),
