@@ -497,3 +497,45 @@ test('browser zoom or monitor DPR changes update the framebuffer without redunda
   view.setQuality('low');
   assert.equal(gpuStub.pixelRatio, 1);
 });
+
+test('reselecting current graphics quality does not invalidate WebGL shadow and stadium resources', t => {
+  const state = new FootballSimulation().state;
+  const { view, gpuStub } = harness(t, state, { quality: 'high' });
+  const scene = gpuStub.scene;
+  const keyLight = scene.getObjectByName('Primary field light');
+  const originalShadow = keyLight.shadow.map;
+  let pixelRatioCalls = 0;
+  const originalPixelRatio = gpuStub.setPixelRatio.bind(gpuStub);
+  gpuStub.setPixelRatio = (...args) => { pixelRatioCalls++; originalPixelRatio(...args); };
+  const originalActors = footballers(scene);
+  const originalEnvironment = scene.environment;
+  const originalField = scene.children.find(object => object.userData.field);
+  let shadowDisposals = 0;
+  keyLight.shadow.map = { dispose() { shadowDisposals++; } };
+
+  view.setQuality('high');
+  view.setQuality('high');
+  assert.equal(pixelRatioCalls, 0, 'same graphics tier must avoid framebuffer pixel-ratio reconfiguration');
+  assert.equal(shadowDisposals, 0, 'same graphics tier must preserve live shadow atlas');
+  assert.deepEqual(footballers(scene), originalActors, 'quality selection does not rebuild athletes');
+  assert.equal(scene.environment, originalEnvironment);
+  assert.equal(scene.children.find(object => object.userData.field), originalField);
+
+  view.setQuality('medium');
+  assert.equal(shadowDisposals, 1, 'a real quality change releases the previous shadow atlas once');
+  const ratioAfterMedium = pixelRatioCalls;
+  view.setQuality('medium');
+  assert.equal(pixelRatioCalls, ratioAfterMedium, 'repeated medium tier is a no-op');
+  assert.equal(shadowDisposals, 1);
+  keyLight.shadow.map = originalShadow;
+});
+
+test('same quality selection still syncs display DPR after monitor migration', t => {
+  const previousDpr = window.devicePixelRatio;
+  t.after(() => { window.devicePixelRatio = previousDpr; });
+  window.devicePixelRatio = 1;
+  const { view, gpuStub } = harness(t, new FootballSimulation().state, { quality: 'high' });
+  window.devicePixelRatio = 2;
+  view.setQuality('high');
+  assert.equal(gpuStub.pixelRatio, 1.5, 'DPR changes must not be missed by quality no-op');
+});
