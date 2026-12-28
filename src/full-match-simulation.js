@@ -34,11 +34,12 @@ const control = value=>({
 const pressKeys=['passPressed','shootPressed','switchPressed','tacklePressed'];
 const eventLimit=48;
 
-function makeAthlete(item,side,formation,period,active) {
+function makeAthlete(item,side,formation,period,active,clubId=null) {
   const base=active?fullFormationPosition(item.slot,formation,dirFor(side,period)):
     {x:side==='home'?-FULL_FIELD.width/2-6:FULL_FIELD.width/2+6,z:0};
   return {
-    id:item.id,team:side,slot:item.slot??null,position:item.primaryPosition??item.slot,
+    id:item.id,team:side,clubId,apiPlayerId:item.id.startsWith('api-football:player:')?item.id:null,
+    slot:item.slot??null,position:item.primaryPosition??item.slot,
     positionGroup:item.positionGroup??null,
     name:item.name,number:item.number,role:item.slot==='GK'?'keeper':'outfield',
     x:base.x,z:base.z,vx:0,vz:0,heading:dirFor(side,period)===1?0:Math.PI,
@@ -159,9 +160,9 @@ export class FullMatchSimulation {
     for(const side of ['home','away']) {
       const entry=this.setup.teams[side];
       for(const player of entry.starters)
-        this.state.players.push(makeAthlete(player,side,entry.formation,1,true));
+        this.state.players.push(makeAthlete(player,side,entry.formation,1,true,entry.id));
       for(const player of entry.bench)
-        this.state.players.push(makeAthlete({...player,slot:null},side,entry.formation,1,false));
+        this.state.players.push(makeAthlete({...player,slot:null},side,entry.formation,1,false,entry.id));
     }
     this._prepareKickoff('home');
     this.state.phase='ready';
