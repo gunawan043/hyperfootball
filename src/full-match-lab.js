@@ -15,6 +15,8 @@ import {practiceEntry} from './practice-entry.js';
 
 const $=id=>document.getElementById(id);
 const canvas=$('field'),ctx=canvas.getContext('2d',{alpha:false});
+const canvas3d=$('field-3d');
+let visual3d=null,visual3dActive=false,visual3dLoading=false;
 const saveKey='hyperfootball.e3.league.v1';
 const careerKey='hyperfootball.e3.career.v1';
 const practiceEleven=practiceEntry(window.location.search,'11v11');
@@ -587,8 +589,57 @@ const show=()=>{
     $('event').textContent=state.lastEvent.text+' · '+state.phase.toUpperCase();
     refreshSubs();
   }
-  renderCanvas();
+  if(!visual3dActive)renderCanvas();
 };
+async function enable3D(){
+  if(visual3dLoading)return;
+  visual3dLoading=true;
+  $('view-3d').disabled=true;
+  try {
+    canvas3d.hidden=false;canvas.hidden=true;
+    if(!visual3d){
+      const {createFullMatch3DRenderer}=await import('./full-match-3d-renderer.js');
+      const lowPower=window.matchMedia?.('(pointer: coarse)').matches;
+      visual3d=createFullMatch3DRenderer(canvas3d,{
+        quality:lowPower?'low':'medium',pixelRatio:lowPower?1:1.5,
+        cameraMode:$('camera-3d').value,
+      });
+    }
+    visual3dActive=true;
+    $('view-3d').setAttribute('aria-pressed','true');
+    $('view-2d').setAttribute('aria-pressed','false');
+    $('view-status').textContent='WebGL aktif · 11 pemain per tim · model prosedural, bukan scan wajah.';
+    visual3d.update(sim.state,0);
+  }catch(error){
+    visual3dActive=false;canvas3d.hidden=true;canvas.hidden=false;
+    visual3d?.dispose();visual3d=null;
+    $('view-3d').setAttribute('aria-pressed','false');
+    $('view-2d').setAttribute('aria-pressed','true');
+    $('view-status').textContent='WebGL tidak tersedia; permainan tetap menggunakan tampilan 2D.';
+    renderCanvas();
+  }finally{
+    visual3dLoading=false;
+    $('view-3d').disabled=false;
+  }
+}
+function enable2D(){
+  visual3dActive=false;canvas3d.hidden=true;canvas.hidden=false;
+  $('view-3d').setAttribute('aria-pressed','false');
+  $('view-2d').setAttribute('aria-pressed','true');
+  $('view-status').textContent='Tampilan taktis 2D aktif.';
+  renderCanvas();
+}
+$('view-3d').addEventListener('click',()=>{void enable3D();});
+$('view-2d').addEventListener('click',enable2D);
+$('camera-3d').addEventListener('change',()=>visual3d?.setCamera($('camera-3d').value));
+canvas3d.addEventListener('webglcontextlost',event=>{
+  event.preventDefault();visual3dActive=false;visual3d=null;
+  canvas3d.hidden=true;canvas.hidden=false;
+  $('view-3d').setAttribute('aria-pressed','false');
+  $('view-2d').setAttribute('aria-pressed','true');
+  $('view-status').textContent='Konteks GPU terputus; tampilan 2D tersedia.';
+});
+window.addEventListener('pagehide',()=>visual3d?.dispose(),{once:true});
 $('start').addEventListener('click',()=>{if(realMatch&&!realReady)return;sim.start();show()});
 $('continue').addEventListener('click',()=>{sim.continuePlay();show()});
 $('add-time').addEventListener('click',()=>{
@@ -693,13 +744,14 @@ const tick=now=>{
   if(sim?.state.phase==='playing')sim.step(dt,selectionInput());
   else {edges.home={};edges.away={};}
   show();
+  if(visual3dActive&&visual3d)visual3d.update(sim.state,dt);
   requestAnimationFrame(tick);
 };
 if(realMatch){
   $('lab-brand-mode').textContent='MATCHDAY · 11V11';
   $('lab-heading').textContent='PERTANDINGAN 11V11 · KLUB NYATA';
   $('lab-practice-hint').hidden=false;
-  $('lab-practice-hint').textContent='MODE UTAMA 11V11: kedua tim dan pemain berasal dari API-Football yang lolos validasi. Perlu dua klub nyata. Lapangan masih 2D; OVR/wajah belum diverifikasi. Mode demo tersedia terpisah.';
+  $('lab-practice-hint').textContent='MODE UTAMA 11V11: kedua tim dan pemain berasal dari API-Football yang lolos validasi. Perlu dua klub nyata. Pilih tampilan 3D eksperimental atau 2D; OVR/wajah belum diverifikasi. Mode demo tersedia terpisah.';
   $('lab-competition').hidden=true;
   $('api-friendly-row').hidden=true;
   $('api-load').textContent='MUAT DATA KLUB NYATA';
@@ -719,9 +771,11 @@ window.__E11_DIAG__=Object.freeze({
   fixture:()=>structuredClone(fixtureBinding),
   realReady:()=>realReady,
   realMatch:()=>realMatch,
+  visual:()=>({webgl:visual3dActive,actors:visual3d?.actorCount??0,mode:visual3d?.camera??null}),
 });
 resetMatch();
 table();
 renderCareer();
 requestAnimationFrame(tick);
+if(realMatch)void enable3D();
 if(practiceEleven||realMatch)void loadApiClubs();

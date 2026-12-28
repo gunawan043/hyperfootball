@@ -77,3 +77,15 @@ footer{padding:10px 3vw;text-align:center;font-size:10px;letter-spacing:.045em;c
 .player-stats-panel .stats-name{font-weight:850;color:#ecffd9;}
 .player-stats-panel .stats-row p{margin:3px 0 0;font-size:10px;color:#afced0;}
 .player-stats-panel #stats-status{line-height:1.5;}
+
+/* The tactical 2D view remains a zero-WebGL fallback on every device. */
+#field[hidden],#field-3d[hidden]{display:none!important}
+.view-options{display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  background:#142536;border:1px solid #6b889349;padding:7px 9px}
+.view-options button{font-size:10px;min-height:32px;background:#263b4c;color:#dcefea}
+.view-options button[aria-pressed="true"]{background:#d9edbe;color:#152a20}
+.view-options label{display:flex;gap:7px;align-items:center;font-size:10px;
+  font-weight:800;letter-spacing:.04em;color:#c0dad2}
+.view-options select{background:#101c2b;color:#f1f6f4;border:1px solid #748b91;border-radius:3px;padding:5px}
+.view-options #view-status{font-size:10px;color:#a7c6c2;flex:1 1 180px}
+#field-3d{background:#17333e}

@@ -12,12 +12,26 @@
   <div class="brand"><span>HF</span> HYPERFOOTBALL <strong id="lab-brand-mode">11V11 LAB</strong></div>
   <a class="home" href="/?practice=5v5">← LATIHAN 5V5 · 3D</a>
 </header>
-<div class="subhead">FASE E · PROTOTIPE 11 LAWAN 11 <span>KLUB API JIKA TERHUBUNG · LAPANGAN 2D · OVR BELUM TERVERIFIKASI</span></div>
+<div class="subhead">FASE E · PROTOTIPE 11 LAWAN 11 <span>KLUB API JIKA TERHUBUNG · PILIH TAMPILAN 3D/2D · OVR BELUM TERVERIFIKASI</span></div>
 <main class="layout">
   <section class="field-area" aria-label="Pratinjau pertandingan sepak bola 11v11">
     <div class="scoreboard"><strong id="home-name">DEMO HOME</strong><span id="score">0 — 0</span>
       <strong id="away-name">DEMO AWAY</strong><span class="clock" id="clock">00'</span></div>
-    <div class="canvas-wrap"><canvas id="field" width="880" height="660" role="img"
+    <div class="view-options" role="group" aria-label="Pilih tampilan pertandingan">
+      <button id="view-3d" type="button" aria-pressed="false">TAMPILAN 3D</button>
+      <button id="view-2d" type="button" aria-pressed="true">TAKTIK 2D</button>
+      <label for="camera-3d">KAMERA
+        <select id="camera-3d">
+          <option value="broadcast">Broadcast</option>
+          <option value="tactical">Taktikal</option>
+          <option value="close">Dekat bola</option>
+        </select>
+      </label>
+      <span id="view-status" role="status">Tampilan taktis 2D aktif.</span>
+    </div>
+    <div class="canvas-wrap"><canvas id="field-3d" width="880" height="660" hidden
+      role="img" aria-label="Pertandingan 11v11 tiga dimensi dengan karakter yang dianimasikan"></canvas>
+      <canvas id="field" width="880" height="660" role="img"
       aria-label="Lapangan top-down 105 kali 68 meter, dengan sebelas pemain tiap tim"></canvas>
       <div id="real-match-gate" class="real-match-gate" role="status" hidden>
         <strong>MENUNGGU DATA KLUB NYATA</strong>
