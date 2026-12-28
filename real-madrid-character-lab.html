@@ -10,7 +10,8 @@
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(265px,340px)}
 main{min-height:100vh;position:relative;background:radial-gradient(ellipse at 50% 36%,#263f63,#101b30 65%,#081222)}
-canvas{display:block;width:100%;height:100%;touch-action:pan-y}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
 .overlay{position:absolute;top:22px;left:24px;pointer-events:none}
 h1{font-size:clamp(22px,3vw,38px);line-height:1.1;margin:7px 0}
 small,.hint{color:#c2d0e6}
@@ -24,6 +25,15 @@ button:focus-visible,select:focus-visible{outline:3px solid #90c7ff;outline-offs
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .grid button{padding:8px 2px;font-size:13px}
 .grid button[aria-pressed="true"]{background:#e9edf7;color:#14233e;font-weight:700}
+#framing{grid-template-columns:repeat(3,1fr)}
+#framing button{font-size:12px}
+input[type="range"]{width:100%;accent-color:#ddeefa;min-height:32px}
+.focus-banner{position:absolute;bottom:18px;left:22px;right:22px;pointer-events:none;
+  padding:10px 12px;border:1px solid #ffffff26;border-radius:9px;
+  color:#d4e5f2;background:#071426a9;font-size:12px;max-width:460px}
+.panel button.secondary{background:#294258}
+.controls-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:740px){.focus-banner{font-size:11px;left:12px;right:12px;bottom:10px}}
 .status{padding:12px;border:1px solid #4c617f;border-radius:10px;background:#192741;font-size:13px;line-height:1.55}
 .note{font-size:12px;line-height:1.55;color:#bed0e8;margin:0}
 a{color:#9acaff}
@@ -36,11 +46,19 @@ a{color:#9acaff}
 <div class="overlay">
 <small>HYPERFOOTBALL / CHARACTER LAB 01</small>
 <h1 id="player-heading">Kylian Mbappé</h1>
-<div class="hint">Prototipe rig 3D yang digunakan game. Putar sudut kamera untuk memeriksa model.</div>
+<div class="hint">Inspeksi karakter 3D aktual · zoom wajah / badan / sepatu.</div>
 </div>
+<div class="focus-banner" id="focus-banner">Wajah diperbesar · geser untuk memutar, cubit atau scroll untuk zoom. Model prosedural, bukan pemindaian wajah asli.</div>
 </main>
 <section class="panel" aria-label="Kontrol karakter">
-<h2>Inspeksi pemain Real Madrid</h2>
+<h2>Inspeksi Detail Pemain</h2>
+<div class="grid" id="framing" role="group" aria-label="Bagian tubuh yang ditampilkan">
+<button data-view="face" aria-pressed="true">WAJAH</button>
+<button data-view="torso" aria-pressed="false">BADAN</button>
+<button data-view="full" aria-pressed="false">SELURUH</button>
+</div>
+<label for="zoom">Perbesar karakter · <output id="zoom-value">120%</output>
+<input id="zoom" type="range" min="70" max="220" step="10" value="120"></label>
 <label>Pemain
 <select id="player">
 <option value="mbappe">Kylian Mbappé</option>
@@ -63,7 +81,10 @@ a{color:#9acaff}
 <button data-angle="side" aria-pressed="false">Samping</button>
 <button data-angle="back" aria-pressed="false">Belakang</button>
 </div>
-<button id="reset">Reset tampilan</button>
+<div class="controls-row">
+<button id="reset">Reset</button>
+<button id="capture" class="secondary">Simpan PNG</button>
+</div>
 <div class="status" role="status" id="status">Memuat prototipe Three.js…</div>
 <p class="note">Identitas dan warna kostum di halaman ini adalah <strong>prototipe visual tidak terverifikasi</strong>. Ini bukan scan wajah, aset resmi Real Madrid, atau bukti kemiripan fotorealistis. Halaman tidak memanggil API-Football dan tidak menggunakan kuota API.</p>
 <p class="note"><a href="/">Kembali ke Training Ground</a> · <a href="/full-match-lab.html">11v11</a></p>

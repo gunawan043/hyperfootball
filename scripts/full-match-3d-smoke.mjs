@@ -46,7 +46,37 @@ try {
   await page.locator('#view-3d').click();
   await page.waitForFunction(() => window.__E11_DIAG__?.visual()?.webgl
     && window.__E11_DIAG__.visual().actors === 22, null, { timeout: 25000 });
-  if (errors.length) throw new Error('Browser script errors: ' + errors.join(' | '));
+  // VISUAL-04: zoom into a real procedural actor, inspect front/side and switch players.
+  await page.goto('http://127.0.0.1:4173/real-madrid-character-lab.html', {
+    waitUntil: 'domcontentloaded',
+  });
+  await page.waitForFunction(() =>
+    window.__CHARACTER_DIAG__?.view() === 'face'
+      && document.getElementById('status')?.textContent.includes('Kerangka: lulus'),
+    null, { timeout: 35000 });
+  const faceCamera = await page.evaluate(() => window.__CHARACTER_DIAG__.camera());
+  if (faceCamera[2] > 1 || faceCamera[2] < 0.35)
+    throw new Error('Face inspection is not a legible closeup');
+  await page.screenshot({
+    path: new URL('real-madrid-face-closeup.png', out).pathname, timeout: 20000,
+  });
+  await page.locator('[data-view="full"]').click();
+  const fullCamera = await page.evaluate(() => window.__CHARACTER_DIAG__.camera());
+  if (fullCamera[2] <= faceCamera[2] * 3)
+    throw new Error('Whole-body view must be significantly further than face view');
+  await page.locator('#player').selectOption('vinicius');
+  await page.locator('[data-angle="side"]').click();
+  await page.locator('[data-view="face"]').click();
+  await page.locator('#zoom').fill('160');
+  if (!((await page.locator('#status').textContent()) || '').includes('Vinícius Júnior'))
+    throw new Error('Detail inspector did not update player identity');
+  const zoom = await page.evaluate(() => window.__CHARACTER_DIAG__.zoom());
+  if (zoom !== 1.6)
+    throw new Error('Camera zoom control did not update the 3D scene');
+  await page.screenshot({
+    path: new URL('real-madrid-vinicius-profile.png', out).pathname, timeout: 20000,
+  });
+    if (errors.length) throw new Error('Browser script errors: ' + errors.join(' | '));
   console.log('11v11 WebGL smoke passed: 22 actors, cameras, kickoff, 2D fallback, screenshots');
 } finally {
   await browser.close();
