@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createFootballer } from '../src/footballer.js';
 import { auditAthleteRig } from '../src/athlete-rig-audit.js';
-import { resolveRealMadridAppearance } from '../src/real-madrid-appearance.js';
+import { resolveRealMadridAppearance, resolveRealMadridKit } from '../src/real-madrid-appearance.js';
 
 test('Real Madrid character lab uses the actual rig across known player previews', t => {
   const old = Object.getOwnPropertyDescriptor(globalThis, 'document');
@@ -48,4 +48,31 @@ test('Real Madrid character lab uses the actual rig across known player previews
       }
     } finally { actor.dispose(); }
   }
+});
+
+test('Real Madrid kit stays consistent for an unrecognized teammate', t => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  globalThis.document = { createElement: () => ({ width: 0, height: 0,
+    getContext: () => ({ clearRect(){}, beginPath(){}, moveTo(){}, lineTo(){},
+      closePath(){}, stroke(){}, fillText(){} }),
+  }) };
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'document', original);
+    else delete globalThis.document;
+  });
+  const actor = createFootballer({
+    clubId: 'api-football:team:541', name: 'Unknown Squad Member', number: 44,
+  });
+  try {
+    let shirt;
+    actor.group.traverse(mesh => {
+      if(mesh.material?.name === 'Jersey fabric') shirt = mesh.material;
+    });
+    assert.ok(shirt);
+    assert.equal(shirt.color.getHexString(), resolveRealMadridKit({
+      clubId: 'api-football:team:541',
+    }).shirt.slice(1));
+    assert.equal(actor.group.userData.faceStyle, null);
+    assert.equal(actor.group.userData.visualPresetStatus, 'unverified-team-uniform-prototype');
+  } finally { actor.dispose(); }
 });

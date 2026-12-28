@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveRealMadridAppearance, REAL_MADRID_API_TEAM_ID } from '../src/real-madrid-appearance.js';
+import { resolveRealMadridAppearance, resolveRealMadridKit, REAL_MADRID_API_TEAM_ID } from '../src/real-madrid-appearance.js';
 
 test('Real Madrid appearance requires a verified club ID, never a shirt number alone', () => {
   assert.equal(REAL_MADRID_API_TEAM_ID, 541);
@@ -28,4 +28,17 @@ test('Mbappé and known teammates resolve reproducible visuals without player ra
   assert.ok(resolveRealMadridAppearance({ clubId: 541, name: 'Jude Bellingham' }));
   assert.ok(resolveRealMadridAppearance({ clubId: 541, name: 'Federico Valverde' }));
   assert.ok(resolveRealMadridAppearance({ clubId: 541, name: 'Arda Güler' }));
+});
+
+test('team identity resolves a uniform even when the face is not authored', () => {
+  const home = resolveRealMadridKit({ clubId: 'api-football:team:541' });
+  const keeper = resolveRealMadridKit({ clubId: 'api-football:team:541', isKeeper: true });
+  assert.equal(home.shirt, '#eeeae3');
+  assert.equal(keeper.shirt, '#2d704b');
+  assert.ok(Object.isFrozen(home));
+  for (const clubId of ['', null, 'real madrid', 'api-football:team:0541', 529])
+    assert.equal(resolveRealMadridKit({ clubId }), null);
+  assert.equal(resolveRealMadridAppearance({
+    clubId: 'api-football:team:541', name: 'Unlisted First Team Player',
+  }), null, 'unknown face should never be invented');
 });

@@ -23,19 +23,38 @@ const aliases = Object.freeze({
   'bellingham': 'jude bellingham', 'valverde': 'federico valverde',
   'guler': 'arda guler', 'courtois': 'thibaut courtois',
 });
-/** Never infer the player from a number or surname outside club 541. */
-export function resolveRealMadridAppearance({ clubId, name, isKeeper = false } = {}) {
-  // Both the validated roster namespace and numeric API ID are accepted.
-  // Reject lookalike IDs and never guess identity from shirt number alone.
-  const verifiedClub = clubId === REAL_MADRID_API_TEAM_ID
+// Only the immutable canonical team ID can select a uniform. Names,
+ // numbers and shirt colors from untrusted API data never activate this.
+export function isRealMadridClubId(clubId) {
+  return clubId === REAL_MADRID_API_TEAM_ID
     || clubId === String(REAL_MADRID_API_TEAM_ID)
     || clubId === `api-football:team:${REAL_MADRID_API_TEAM_ID}`;
-  if (!verifiedClub) return null;
+}
+const madridHomeKit = Object.freeze({
+  shirt: '#eeeae3', trim: '#b7a47b', shorts: '#eeece9',
+  socks: '#eeece9', ink: '#34333b',
+});
+const madridKeeperKit = Object.freeze({
+  shirt: '#2d704b', trim: '#d1e1b4', shorts: '#2d704b',
+  socks: '#2d704b', ink: '#ffffff',
+});
+/**
+ * Team-level consistency: every player from Real Madrid wears the same
+ * original approximation, even if no face preset was authored yet.
+ * This does not claim the 2026/27 licensed kit or official jersey details.
+ */
+export function resolveRealMadridKit({ clubId, isKeeper = false } = {}) {
+  return isRealMadridClubId(clubId) ? isKeeper ? madridKeeperKit : madridHomeKit : null;
+}
+
+/** Never infer a face from a shirt number or a generic club roster slot. */
+export function resolveRealMadridAppearance({ clubId, name, isKeeper = false } = {}) {
+  if (!isRealMadridClubId(clubId)) return null;
   const normalized = normalName(name);
   const preset = players[aliases[normalized] || normalized];
   if (!preset) return null;
-  const kit = isKeeper
-    ? { shirt: '#2d704b', trim: '#d1e1b4', shorts: '#2d704b', socks: '#2d704b', ink: '#ffffff' }
-    : { shirt: '#eeeae3', trim: '#b7a47b', shorts: '#eeece9', socks: '#eeece9', ink: '#34333b' };
-  return Object.freeze({ ...preset, kit: Object.freeze(kit), status: 'unverified-visual-prototype' });
+  return Object.freeze({
+    ...preset, kit: resolveRealMadridKit({ clubId, isKeeper }),
+    status: 'unverified-visual-prototype',
+  });
 }

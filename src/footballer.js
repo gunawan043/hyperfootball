@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { acquirePlayerSurfaceMaps } from './player-materials.js';
-import { resolveRealMadridAppearance } from './real-madrid-appearance.js';
+import { resolveRealMadridAppearance, resolveRealMadridKit } from './real-madrid-appearance.js';
 
 /**
  * Original, procedurally modelled athlete with a small articulated rig.
@@ -20,6 +20,7 @@ export function createFootballer({ number = 10, name = 'ARDI', team = 'home', is
   let disposed = false;
   const isHome = team === 'home';
   const realMadrid = resolveRealMadridAppearance({ clubId, playerId, name, isKeeper });
+  const realMadridKit = resolveRealMadridKit({ clubId, isKeeper });
   const kit = isKeeper
     ? isHome
       ? { shirt: '#dba329', trim: '#292d2c', shorts: '#1b2429', socks: '#dba329', ink: '#182329' }
@@ -27,7 +28,7 @@ export function createFootballer({ number = 10, name = 'ARDI', team = 'home', is
     : isHome
       ? { shirt: '#1763b5', trim: '#bde9e6', shorts: '#eef3ef', socks: '#133f7b', ink: '#f4fbf5' }
       : { shirt: '#c54e45', trim: '#f4b8a2', shorts: '#18212b', socks: '#b7433e', ink: '#fff5e8' };
-  if (realMadrid) Object.assign(kit, realMadrid.kit);
+  if (realMadridKit) Object.assign(kit, realMadridKit);
   const skinColor = realMadrid?.skin ?? (isKeeper ? '#bd8663' : number === 7 ? '#744a34' : isHome ? '#a67551' : '#c28b66');
   const makeMaterial = (options, physical = false) => {
     const material = physical ? new THREE.MeshPhysicalMaterial(options) : new THREE.MeshStandardMaterial(options);
@@ -727,11 +728,14 @@ export function createFootballer({ number = 10, name = 'ARDI', team = 'home', is
   update({ x: 0, z: 0, vx: 0, vz: 0, heading: Math.PI, action: 'idle', actionTimer: 0 }, 0, 0);
   group.userData.model = 'Original procedural articulated footballer';
   group.userData.heightMetres = 1.82;
-  group.userData.visualPresetStatus = realMadrid?.status ?? 'generic-procedural';
+  group.userData.visualPresetStatus = realMadrid?.status
+    ?? (realMadridKit ? 'unverified-team-uniform-prototype' : 'generic-procedural');
   group.userData.faceStyle = realMadrid?.face?.style ?? null;
   group.userData.number = number;
   group.userData.team = team;
-  group.userData.kit = isKeeper ? isHome ? 'Nusa keeper gold' : 'Samudra keeper violet' : isHome ? 'Nusa blue panels' : 'Samudra red diagonals';
+  group.userData.kit = realMadridKit ? 'Real Madrid visual approximation (unlicensed)'
+    : isKeeper ? isHome ? 'Nusa keeper gold' : 'Samudra keeper violet'
+      : isHome ? 'Nusa blue panels' : 'Samudra red diagonals';
   setDetail(quality, 0);
 
   return {
