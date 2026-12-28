@@ -14,8 +14,8 @@ const players = Object.freeze({
   'thibaut courtois': { skin: '#c09273', hair: '#34261f', boots: '#eeeeea' },
 });
 const normalName = value => typeof value === 'string'
-  ? value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase()
-      .replace(/[^a-z\\s]/g, ' ').replace(/\\s+/g, ' ').trim()
+  ? value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim()
   : '';
 const aliases = Object.freeze({
   'mbappe': 'kylian mbappe', 'k mbappe': 'kylian mbappe',
