@@ -143,36 +143,63 @@ export function createFootballer({ number = 10, name = 'ARDI', team = 'home', is
   const head = new THREE.Group();
   head.position.set(0, 0.6, 0.003);
   torso.add(head);
+  // A denser anthropometric head silhouette replaces the original coarse
+  // seven-ring / helmet-cap prototype. This remains authored topology, not a scan.
   shape(head, profile([
-    [0.003, 0.026, 0.034, 0.018], [0.024, 0.062, 0.058, 0.015],
-    [0.063, 0.082, 0.074, 0.007], [0.119, 0.092, 0.087],
-    [0.18, 0.09, 0.091, -0.006], [0.225, 0.07, 0.076, -0.007],
-    [0.252, 0.003, 0.005, -0.005],
-  ]), skin);
-  const hairGeometry = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.54);
-  const hairCap = shape(head, hairGeometry, hair, [0, 0.164, -0.008], [0.095, 0.095, 0.096]);
+    [0.003, 0.024, 0.031, 0.018],
+    [0.019, 0.052, 0.052, 0.013],
+    [0.046, 0.072, 0.069, 0.010],
+    [0.073, 0.084, 0.078, 0.007],
+    [0.101, 0.090, 0.083, 0.003],
+    [0.132, 0.091, 0.089, 0],
+    [0.163, 0.091, 0.091, -0.003],
+    [0.191, 0.088, 0.086, -0.004],
+    [0.219, 0.073, 0.075, -0.005],
+    [0.245, 0.037, 0.044, -0.006],
+    [0.258, 0.002, 0.003, -0.006],
+  ], 32), skin);
+  // Low fade / crop follows the skull's curved sections. Avoid a floating
+  // spherical helmet or exaggerated clumps covering the forehead.
+  const fadeHair = makeMaterial({
+    name: 'Short hair fade', color: new THREE.Color(skinColor).lerp(new THREE.Color(hair.color), 0.62),
+    roughness: 0.94,
+  });
+  shape(head, profile([
+    [0.185, 0.090, 0.087, -0.003],
+    [0.195, 0.090, 0.087, -0.003],
+    [0.203, 0.087, 0.084, -0.004],
+  ], 32), fadeHair);
+  const hairCap = shape(head, profile([
+    [0.199, 0.089, 0.085, -0.004],
+    [0.215, 0.078, 0.079, -0.005],
+    [0.237, 0.057, 0.062, -0.006],
+    [0.252, 0.030, 0.039, -0.006],
+    [0.264, 0.002, 0.003, -0.006],
+  ], 32), hair);
   if (realMadrid?.face) {
     // Morphology is an authored *stylization*, not a measured scan or likeness.
     // Scale the entire head detail hierarchy without disturbing rig contacts.
     const { width, depth, crown, style } = realMadrid.face;
     head.scale.set(width, 1, depth);
-    hairCap.scale.y *= crown;
+    hairCap.position.y = (crown - 1) * 0.012;
     const hairDetail = detailGroup(head, 'Real Madrid hair silhouette', 'medium');
     hairDetail.userData.style = style;
-    // Distinct short cut, textured crown and side-part silhouettes.
+    // Compact low-profile texture, never seven oversized floating tufts.
     if (style === 'textured' || style === 'side-part') {
-      for (let i = -3; i <= 3; i++) {
-        const offset = style === 'side-part' ? 0.014 : 0;
+      for (let i = -4; i <= 4; i++) {
+        const offset = style === 'side-part' ? 0.008 : 0;
         const curl = ellipsoid(hairDetail, hair,
-          [i * 0.023 + offset, 0.247 + (3 - Math.abs(i)) * 0.003, 0.009],
-          [0.018, 0.013 * crown, 0.034]);
-        curl.rotation.z = style === 'side-part' ? -0.28 : (i % 2) * 0.14;
+          [i * 0.017 + offset, 0.255 + (4 - Math.abs(i)) * 0.0015, -0.009],
+          [0.010, 0.005 * crown, 0.015]);
+        curl.rotation.z = style === 'side-part' ? -0.20 : (i % 2) * 0.08;
       }
     }
   }
-  ellipsoid(head, skin, [-0.091, 0.112, -0.002], [0.017, 0.033, 0.021]);
-  ellipsoid(head, skin, [0.091, 0.112, -0.002], [0.017, 0.033, 0.021]);
-  ellipsoid(head, skin, [0, 0.103, 0.089], [0.018, 0.03, 0.027]);
+  // Smaller ears and a bridge/tip nose rather than a single cartoon oval.
+  ellipsoid(head, skin, [-0.088, 0.112, -0.010], [0.012, 0.025, 0.017]);
+  ellipsoid(head, skin, [0.088, 0.112, -0.010], [0.012, 0.025, 0.017]);
+  ellipsoid(head, skin, [0, 0.121, 0.083], [0.010, 0.030, 0.011]);
+  ellipsoid(head, skin, [0, 0.089, 0.094], [0.017, 0.011, 0.014]);
   const simpleEyes = [
     ellipsoid(head, eye, [-0.034, 0.139, 0.082], [0.016, 0.006, 0.007]),
     ellipsoid(head, eye, [0.034, 0.139, 0.082], [0.016, 0.006, 0.007]),
@@ -180,22 +207,25 @@ export function createFootballer({ number = 10, name = 'ARDI', team = 'home', is
   ellipsoid(head, lip, [0, 0.05, 0.073], [0.025, 0.0035, 0.003]);
   const faceDetails = detailGroup(head, 'Face details', 'medium');
   for (const sign of [-1, 1]) {
-    ellipsoid(faceDetails, sclera, [sign * 0.034, 0.139, 0.086], [0.014, 0.0055, 0.004]);
-    ellipsoid(faceDetails, iris, [sign * 0.034, 0.139, 0.089], [0.0055, 0.0052, 0.002]);
-    ellipsoid(faceDetails, eye, [sign * 0.034, 0.139, 0.091], [0.0028, 0.0032, 0.001]);
-    const lid = ellipsoid(faceDetails, skin, [sign * 0.034, 0.145, 0.084], [0.017, 0.003, 0.006]);
+    ellipsoid(faceDetails, sclera, [sign * 0.034, 0.140, 0.088], [0.013, 0.0045, 0.003]);
+    ellipsoid(faceDetails, iris, [sign * 0.034, 0.140, 0.091], [0.0044, 0.0041, 0.0016]);
+    ellipsoid(faceDetails, eye, [sign * 0.034, 0.140, 0.092], [0.002, 0.0024, 0.001]);
+    const lid = ellipsoid(faceDetails, skin, [sign * 0.034, 0.148, 0.088], [0.015, 0.0027, 0.004]);
     lid.rotation.z = -sign * 0.06;
-    const brow = ellipsoid(faceDetails, hair, [sign * 0.034, 0.161, 0.08], [0.021, 0.0028, 0.0035]);
+    const brow = ellipsoid(faceDetails, hair, [sign * 0.034, 0.160, 0.082], [0.018, 0.0022, 0.003]);
     brow.rotation.z = sign * (number % 2 ? 0.04 : 0.08);
-    ellipsoid(faceDetails, lip, [sign * 0.094, 0.112, 0.01], [0.007, 0.018, 0.009]);
+    ellipsoid(faceDetails, lip, [sign * 0.090, 0.112, -0.004], [0.0035, 0.013, 0.004]);
   }
   const fineFaceDetails = detailGroup(head, 'Fine face details');
   for (const sign of [-1, 1]) ellipsoid(fineFaceDetails, lip, [sign * 0.009, 0.088, 0.108], [0.004, 0.003, 0.004]);
   ellipsoid(fineFaceDetails, lip, [0, 0.045, 0.074], [0.020, 0.0025, 0.0035]);
-  for (let i = 0; i < 5; i++) {
-    const ridge = ellipsoid(fineFaceDetails, hair, [(i - 2) * 0.022, 0.257 - Math.abs(i - 2) * 0.006, 0.007], [0.009, 0.007, 0.04]);
-    ridge.rotation.y = 0.18;
+  // Under-eye transition, subtle nostrils and upper lip read at closeup.
+  // They are tiered away at stadium distances to keep 22-player FPS stable.
+  for (const sign of [-1, 1]) {
+    ellipsoid(fineFaceDetails, skin, [sign * 0.034, 0.129, 0.083], [0.020, 0.003, 0.004]);
+    ellipsoid(fineFaceDetails, lip, [sign * 0.013, 0.083, 0.106], [0.004, 0.0025, 0.003]);
   }
+  ellipsoid(fineFaceDetails, lip, [0, 0.055, 0.073], [0.019, 0.002, 0.003]);
 
   const jerseyLabel = (back) => {
     const canvas = document.createElement('canvas');
