@@ -50,6 +50,7 @@ try {
     const observed = await page.evaluate(() => window.__VISUAL01_DIAG__.getState());
     if (!metric || completed.configuredAthletes !== athletes || observed.count !== athletes
       || metric.actualAthletes !== athletes || metric.athletes !== athletes || metric.quality !== quality
+      || metric.verifiedRigs !== athletes || metric.auditedVertices <= 0 || metric.likenessVerified !== false
       || metric.frames < 10 || metric.drawCalls <= 0 || metric.triangles <= 0 || metric.fps <= 0) {
       throw new Error('Invalid or stale benchmark: ' + quality + '/' + athletes
         + ': ' + JSON.stringify({metric, observed}));
@@ -79,7 +80,7 @@ try {
     || new Set(measurements.map(row => row.quality + '/' + row.actualAthletes)).size !== 8)
     throw new Error('Expected eight distinct real athlete/quality measurements');
   await writeFile(new URL('measurements.json', out), JSON.stringify(measurements, null, 2));
-  const columns = ['quality', 'athletes', 'actualAthletes', 'fps', 'fpsLow1Percent', 'frameMsP50', 'frameMsP95', 'drawCalls', 'triangles', 'viewport', 'dpr', 'webglVersion', 'webglRenderer', 'timestamp'];
+  const columns = ['quality', 'athletes', 'actualAthletes', 'fps', 'fpsLow1Percent', 'frameMsP50', 'frameMsP95', 'drawCalls', 'triangles', 'verifiedRigs', 'auditedVertices', 'likenessVerified', 'viewport', 'dpr', 'webglVersion', 'webglRenderer', 'timestamp'];
   await writeFile(new URL('measurements.csv', out),
     columns.join(',') + '\n' + measurements.map(item => columns.map(key => JSON.stringify(item[key] ?? '')).join(',')).join('\n') + '\n');
   const pixelEvidence = await page.evaluate(async () => {
