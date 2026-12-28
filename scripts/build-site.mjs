@@ -21,7 +21,8 @@ const buildRevision = sourceRevision();
 await build({ root, configFile: false, build: { outDir: client, emptyOutDir: true,
   // Preserve the original 5v5 route; the opt-in E2 prototype is a separate page.
   rollupOptions: { input: { index: resolve(root, 'index.html'),
-    eleven: resolve(root, 'full-match-lab.html') } },
+    eleven: resolve(root, 'full-match-lab.html'),
+    madridCharacters: resolve(root, 'real-madrid-character-lab.html') } },
 } });
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
 const assets = Object.create(null);
@@ -39,6 +40,7 @@ async function collect(directory) {
 await collect(client);
 assert.ok(assets['/index.html'], 'The game HTML must be included');
 assert.ok(assets['/full-match-lab.html'], 'E2 opt-in 11v11 lab must be a deploy asset');
+assert.ok(assets['/real-madrid-character-lab.html'], 'Real Madrid character lab must be a deploy asset');
 await rm(resolve(root, 'dist'), { recursive: true, force: true });
 await build({
   root, configFile: false, publicDir: false,

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1425">
+<title>Real Madrid · Hyperfootball Character Lab</title>
+<style>
+:root{font:15px system-ui,-apple-system,sans-serif;background:#090f1a;color:#f2f5fb}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(265px,340px)}
+main{min-height:100vh;position:relative;background:radial-gradient(ellipse at 50% 36%,#263f63,#101b30 65%,#081222)}
+canvas{display:block;width:100%;height:100%;touch-action:pan-y}
+.overlay{position:absolute;top:22px;left:24px;pointer-events:none}
+h1{font-size:clamp(22px,3vw,38px);line-height:1.1;margin:7px 0}
+small,.hint{color:#c2d0e6}
+.hint{font-size:12px;max-width:460px}
+.panel{padding:24px;background:#111c2f;border-left:1px solid #30435d;display:flex;flex-direction:column;gap:14px}
+.panel h2{font-size:18px;margin:0}
+label{display:grid;gap:6px;color:#d1d9e8;font-size:13px}
+select,button{font:inherit;min-height:42px;border:1px solid #5b7394;border-radius:10px;background:#1d304c;color:#fff;padding:9px 12px}
+button{cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid #90c7ff;outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.grid button{padding:8px 2px;font-size:13px}
+.grid button[aria-pressed="true"]{background:#e9edf7;color:#14233e;font-weight:700}
+.status{padding:12px;border:1px solid #4c617f;border-radius:10px;background:#192741;font-size:13px;line-height:1.55}
+.note{font-size:12px;line-height:1.55;color:#bed0e8;margin:0}
+a{color:#9acaff}
+@media(max-width:740px){body{display:flex;flex-direction:column}main{min-height:56vh;height:56vh}.panel{border-left:0;border-top:1px solid #30435d;padding:18px}.overlay{top:10px;left:15px}}
+</style>
+</head>
+<body>
+<main>
+<canvas id="character-stage" aria-label="Pratinjau model pemain prosedural 3D Real Madrid"></canvas>
+<div class="overlay">
+<small>HYPERFOOTBALL / CHARACTER LAB 01</small>
+<h1 id="player-heading">Kylian Mbappé</h1>
+<div class="hint">Prototipe rig 3D yang digunakan game. Putar sudut kamera untuk memeriksa model.</div>
+</div>
+</main>
+<section class="panel" aria-label="Kontrol karakter">
+<h2>Inspeksi pemain Real Madrid</h2>
+<label>Pemain
+<select id="player">
+<option value="mbappe">Kylian Mbappé</option>
+<option value="vinicius">Vinícius Júnior</option>
+<option value="bellingham">Jude Bellingham</option>
+<option value="valverde">Federico Valverde</option>
+<option value="guler">Arda Güler</option>
+<option value="courtois">Thibaut Courtois</option>
+</select>
+</label>
+<label>Kualitas detail
+<select id="quality"><option value="high">Tinggi</option><option value="medium">Sedang</option><option value="low">Rendah</option></select>
+</label>
+<label>Gerakan
+<select id="motion"><option value="idle">Diam</option><option value="walk">Jalan</option><option value="run">Lari</option><option value="dribble">Dribel</option><option value="kick">Tendang</option></select>
+</label>
+<div>Sudut kamera</div>
+<div class="grid" id="angles">
+<button data-angle="front" aria-pressed="true">Depan</button>
+<button data-angle="side" aria-pressed="false">Samping</button>
+<button data-angle="back" aria-pressed="false">Belakang</button>
+</div>
+<button id="reset">Reset tampilan</button>
+<div class="status" role="status" id="status">Memuat prototipe Three.js…</div>
+<p class="note">Identitas dan warna kostum di halaman ini adalah <strong>prototipe visual tidak terverifikasi</strong>. Ini bukan scan wajah, aset resmi Real Madrid, atau bukti kemiripan fotorealistis. Halaman tidak memanggil API-Football dan tidak menggunakan kuota API.</p>
+<p class="note"><a href="/">Kembali ke Training Ground</a> · <a href="/full-match-lab.html">11v11</a></p>
+</section>
+<script type="module" src="/src/real-madrid-character-lab.js"></script>
+</body>
+</html>
